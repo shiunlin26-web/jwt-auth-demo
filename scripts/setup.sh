@@ -111,6 +111,12 @@ if [ ! -f .env ]; then
   if [ -n "$ENV_FILE" ] && [ -f "$ENV_FILE" ]; then
     step "backend：從 $ENV_FILE 複製 .env"
     cp "$ENV_FILE" .env
+    # 【修正 2026-12】ENVIRONMENT 沒設會當成正式環境（config.py），本機起不來。舊的 jwt.env 沒有這行就補上。
+    # 先換行再寫：檔案最後一行沒有換行字元時才不會黏在一起
+    if ! grep -q '^ENVIRONMENT=' .env; then
+      printf '\nENVIRONMENT=development\n' >> .env
+      echo "$ENV_FILE 沒有 ENVIRONMENT，backend/.env 補上 ENVIRONMENT=development（也可以把這行加進 $ENV_FILE）"
+    fi
   else
     step "backend：建立 .env（兩個連線字串到 Neon 後台複製，原始格式貼上即可；JWT_SECRET 自動產生）"
     read -r -p "DATABASE_URL（Neon 的連線字串，直接貼）: " db_raw
@@ -125,7 +131,7 @@ if [ ! -f .env ]; then
     {
       echo "DATABASE_URL=$db"
       echo "JWT_SECRET=$secret"
-      echo "COOKIE_SECURE=false"
+      echo "ENVIRONMENT=development"
       [ -n "$test_db" ] && echo "TEST_DATABASE_URL=$test_db"
     } > .env
     echo "已寫入 backend/.env（JWT_SECRET 每次重建都不一樣，只影響本機的 token，沒關係）"

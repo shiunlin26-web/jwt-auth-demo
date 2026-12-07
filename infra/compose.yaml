@@ -62,6 +62,8 @@ services:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/jwtdemo
       # 只給本機用的假密鑰；要換就在 shell 先 export JWT_SECRET 再 up。config.py 要求至少 32 字元
       JWT_SECRET: ${JWT_SECRET:-compose-only-secret-not-for-production-0123456789abcdef}
+      # 【修正 2026-12】沒設會當成正式環境（config.py），本機是 http、沒有代理，要明確說是開發環境
+      ENVIRONMENT: development
       # Dockerfile 的 CMD 會讀 PORT，和 Render 注入 PORT 是同一個機制
       PORT: "8000"
       # 【關卡 22】開 /metrics 給 Prometheus 抓（backend/metrics.py）。線上不設，Vercel 也不會轉發 /metrics
@@ -185,6 +187,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/jwtdemo
       JWT_SECRET: ${JWT_SECRET:-compose-only-secret-not-for-production-0123456789abcdef}
+      ENVIRONMENT: development
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
     depends_on:
       backend:
@@ -202,6 +205,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/jwtdemo
       JWT_SECRET: ${JWT_SECRET:-compose-only-secret-not-for-production-0123456789abcdef}
+      ENVIRONMENT: development
       KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
     depends_on:
       backend:

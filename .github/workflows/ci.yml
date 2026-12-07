@@ -55,6 +55,8 @@ jobs:
       TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/jwtdemo_test
       # CI 用的假密鑰。真正的密鑰只放在部署平台的環境變數，永遠不進 git
       JWT_SECRET: ci-only-secret-not-for-production-0123456789abcdef
+      # 【修正 2026-12】沒設會當成正式環境（config.py）。測試跑在 http、沒有代理
+      ENVIRONMENT: development
 
     defaults:
       run:
@@ -112,9 +114,13 @@ jobs:
       #   PORT         模擬 Render 等平台會給的環境變數，驗證 Dockerfile 的 ${PORT:-8000} 有效
       - name: Docker run
         run: |
+          # 【修正 2026-12】用正式環境的模式跑（和 Render 一樣）：確認正式設定起得來。
+          # TRUSTED_PROXY_HOPS 正式環境一定要明確設，這裡前面沒有代理所以是 0；COOKIE_SECURE 不設，正式環境自動是 true
           docker run -d --name backend --network host \
             -e DATABASE_URL=$DATABASE_URL \
             -e JWT_SECRET=$JWT_SECRET \
+            -e ENVIRONMENT=production \
+            -e TRUSTED_PROXY_HOPS=0 \
             -e PORT=8000 \
             jwt-backend:ci
 
@@ -129,6 +135,12 @@ jobs:
               echo "--- /api/health ---"
               curl -fsS http://localhost:8000/api/health | tee health.json; echo
               grep -q '"db": *"ok"' health.json || { echo "❌ /api/health 說資料庫連不上"; exit 1; }
+              # 【修正 2026-12】正式環境不提供 API 文件（main.py）
+              for path in /docs /openapi.json; do
+                code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8000$path")
+                [ "$code" = "404" ] || { echo "❌ 正式環境的 $path 應該是 404，實際是 $code"; exit 1; }
+              done
+              echo "✅ 正式環境沒有 /docs、/openapi.json"
               exit 0
             fi
             sleep 1

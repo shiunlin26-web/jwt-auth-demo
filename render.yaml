@@ -26,7 +26,11 @@ services:
         sync: false
       - key: JWT_SECRET
         sync: false
-      # 正式環境一定是 https，cookie 要加 Secure
+      # 【修正 2026-12】正式環境。沒設也會當成 production（config.py），寫出來是讓人一眼看得到。
+      # 正式環境會檢查：COOKIE_SECURE 不能是 false、TRUSTED_PROXY_HOPS 一定要設；不符合就拒絕啟動（舊版繼續服務）
+      - key: ENVIRONMENT
+        value: production
+      # 正式環境一定是 https，cookie 要加 Secure（production 沒設也是 true，寫出來一樣是為了看得到）
       - key: COOKIE_SECURE
         value: "true"
       # 【關卡 11】log 輸出成 JSON，Render 的 Logs 分頁可以搜尋欄位

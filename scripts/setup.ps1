@@ -161,6 +161,12 @@ if (-not (Test-Path ".env")) {
     if ($EnvFile -ne "" -and (Test-Path $EnvFile)) {
         Step "backend：從 $EnvFile 複製 .env"
         Copy-Item $EnvFile ".env"
+        # 【修正 2026-12】ENVIRONMENT 沒設會當成正式環境（config.py），本機起不來。舊的 jwt.env 沒有這行就補上。
+        # 先換行再寫：檔案最後一行沒有換行字元時才不會黏在一起。用 .NET 寫，不會加 BOM（BOM 會讓第一個設定讀不到）
+        if (-not (Select-String -Path ".env" -Pattern "^ENVIRONMENT=" -Quiet)) {
+            [System.IO.File]::AppendAllText((Join-Path (Get-Location) ".env"), "`nENVIRONMENT=development`n")
+            Write-Host "$EnvFile 沒有 ENVIRONMENT，backend\.env 補上 ENVIRONMENT=development（也可以把這行加進 $EnvFile）"
+        }
     } else {
         Step "backend：建立 .env（兩個連線字串到 Neon 後台複製，原始格式貼上即可；JWT_SECRET 自動產生）"
         $db = Convert-NeonUrl (Read-Host "DATABASE_URL（Neon 的連線字串，直接貼）")
@@ -170,7 +176,7 @@ if (-not (Test-Path ".env")) {
         $lines = @(
             "DATABASE_URL=$db",
             "JWT_SECRET=$secret",
-            "COOKIE_SECURE=false"
+            "ENVIRONMENT=development"
         )
         if ($testDb -ne "") { $lines += "TEST_DATABASE_URL=$testDb" }
         Set-Content -Path ".env" -Value $lines -Encoding ascii

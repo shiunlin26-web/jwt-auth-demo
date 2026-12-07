@@ -32,8 +32,8 @@ logger = logging.getLogger("app")
 if settings.sentry_dsn:
     sentry_sdk.init(
         dsn=settings.sentry_dsn,
-        # 區分是哪個環境出錯。Render 會自動注入 RENDER=true 這個環境變數
-        environment="production" if settings.app_version else "development",
+        # 區分是哪個環境出錯。【修正 2026-12】以前用「有沒有版本號」猜，本機設了 APP_VERSION 就會被算成正式環境
+        environment=settings.environment,
         release=settings.app_version,
         # 不要把使用者的 IP、cookie、authorization header 送去 Sentry（隱私）
         send_default_pii=False,
@@ -71,7 +71,15 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await engine.dispose()
 
 
-app = FastAPI(lifespan=lifespan)
+# 【修正 2026-12】正式環境不提供 /docs、/redoc、/openapi.json：它們列出每個端點和欄位，等於把攻擊面的地圖送出去，
+# 正式網站的使用者也用不到。本機開發照樣有（http://localhost:8000/docs）。
+# 經過 Vercel 時只轉發 /api/*，本來就打不到；但直接打 Render 的網址打得到
+app = FastAPI(
+    lifespan=lifespan,
+    docs_url=None if settings.is_production else "/docs",
+    redoc_url=None if settings.is_production else "/redoc",
+    openapi_url=None if settings.is_production else "/openapi.json",
+)
 
 
 # 【關卡 17】頻率限制：slowapi 要從 app.state 找到 limiter；超過上限時用我們自己的 429 回應

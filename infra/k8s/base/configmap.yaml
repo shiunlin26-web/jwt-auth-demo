@@ -5,6 +5,7 @@ kind: ConfigMap
 metadata:
   name: backend-config
 data:
+  ENVIRONMENT: "development" # 【修正 2026-12】沒設會當成正式環境（config.py）。kind 沒有 HTTPS 和代理；正式叢集的 overlay 改 "production"
   LOG_JSON: "true" # 叢集裡的 log 會被收集器（例如 Loki、CloudWatch）撿走，JSON 一行一筆最好處理
   COOKIE_SECURE: "false" # kind 裡沒有 HTTPS。正式叢集前面有 Ingress 做 TLS 時改成 "true"
   TRUSTED_PROXY_HOPS: "0" # kind 裡沒有代理。正式叢集看 Ingress 幾層，說明見 rate_limit.py
