@@ -41,7 +41,7 @@
   2. **關卡 21～24 排在練習專案之後**（第 1 節第 5 步）：只走 VM 路線看 CI 的 job log，每關一小時、合計半天，任何時候都能做；Mac 動手是選配，有興趣的週末再做。這條路線（關卡 21～25：compose + E2E、指標與追蹤、Kubernetes、訊息佇列、架構地圖）2026-10-22 決定並同日做完：程式、CI job、`COACHING.md` 關卡 21～24 的腳本（Mac / VM 兩條路線）、`PLAIN.md`、`LEARNING.md` 關卡 21～24、`CHAIN.md` 環 8～11、`ARCHITECTURE.md` 都已合併到 main（PR #39～#57）；25-D 的 `deploy.yml` 也已合併（#63），要用時學習者自己到 Render 啟用（選配，步驟在 `deploy.yml` 開頭）。小塊清單、進度表、免費方案查證在 `docs/PLAN-INFRA.md`，**那條路線的進度只記在那裡**。
 - **觀念關的帶做進度**（2026-10-20）：關卡 18（Neon SQL 實驗、含第 5 段鎖的示範）和關卡 19（curl 看請求回應、cookie 存放處換票、舊票重用 401、Path 不帶 cookie、Bearer 打 `/api/me`、CORS 的 `Origin` 實驗）已帶學習者在本機親手跑過一遍；關卡 20 的 `docs/drills/` 演練當時沒做；重帶（上面那條）走到 20 時一起做，接手處看上面那條的進度。帶法照 `docs/COACHING.md`（一次一個指令，讓他貼輸出再解釋），程度校準見第 1 節。
 
-接手時先確認三件事：`git log --oneline -5` 的最新 commit 是哪一關、CI 是綠的（GitHub Actions 分頁）、線上 `/api/health` 的 `db` 是 `ok`（要開瀏覽器，本機確認不了）。最近一次確認：2026-10-22，main 的 CI 綠（關卡 21～25 的 PR 全部綠著合併）、線上 `/api/health` 的 `migration` 是 `0006`（學習者在 Render 確認）。
+接手時先確認三件事：`git log --oneline -5` 的最新 commit 是哪一關、CI 是綠的（GitHub Actions 分頁）、線上 `/api/health` 的 `db` 是 `ok`、**`version` 是 main 最新的 commit、`migration` 是最新的遷移**（要開瀏覽器，本機確認不了）。只看 `db` 不夠：2026-10-28～12-07 線上停在舊版，`db` 一直是 `ok`（第 9 節）。每天的 Live version workflow 也會比對，Actions 分頁看它是不是綠的。最近一次確認：2026-12-07，main 的 CI 綠、線上 `migration` 是 `0008`、`version` 是 `46e10c0`（PR #137 合併後，學習者在 Render 手動部署並開回 Auto-Deploy 之後確認）。
 
 ## 3. 一關要長什麼樣（給 AI 產出新關卡用）
 
@@ -83,7 +83,7 @@
 3. 技術棧固定：FastAPI + SQLModel + Alembic + pytest + uv + ruff + pyright + slowapi；React 19 + Vite + React Router + Zustand + axios + TanStack Query + React Hook Form + Zod + Tailwind + Vitest + MSW + Prettier。**練習專案用同一套**（2026-10-27 再次確認）；Node 後端、Next.js 列為選配，練習專案做完再說（`PLAN-FULLSTACK.md` 第 0 節）。
 4. 正式環境**前後端同站**：Vercel rewrites 把 `/api/*` 轉到 Render，cookie 保持 `SameSite=Lax`。不用 `SameSite=None` 硬撐（理由見 `QA.md`）。
 5. 遷移在容器啟動時跑（`alembic upgrade head && uvicorn ...`），不用付費的 Pre-Deploy。
-6. CI 綠了才部署；main 有 branch protection，一律走 PR。「CI 綠了才部署」是用 Render Dashboard 的 Auto-Deploy: After CI Checks Pass（`ci.yml` 裡沒有 Deploy Hook，所以不是那條備案）。接手時到 Render → Settings → Build & Deploy 看一眼確認。
+6. CI 綠了才部署；main 有 branch protection，一律走 PR。「CI 綠了才部署」是用 Render Dashboard 的 Auto-Deploy: After CI Checks Pass（`ci.yml` 裡沒有 Deploy Hook，所以不是那條備案）。接手時到 Render → Settings → Build & Deploy 看一眼確認。**在 Dashboard 按 Rollback 或指定 commit 部署，Render 會自動把它關掉**，要自己改回來（`RUNBOOK.md` 第 2 節第 5 步）。
 7. 刻意不碰：Terraform、前端 Dockerfile、自訂網域、線上的 Kubernetes 叢集與託管 Kafka。（slowapi 原本也在這裡，後來做成關卡 17；**Kubernetes 與 docker compose 原本也在這裡，2026-10-22 學習者決定改為做在 `infra/`、只在 CI 和 Mac 上跑、線上不碰**，見 `docs/PLAN-INFRA.md` 第 0 節。）GitHub Codespaces 評估過，學習者偏好本機腳本，不用；有 Mac 之後也不需要。
 8. 範例專案凍結。練習專案題目由學習者決定，AI 不要代選（`PLAN.md` 原本寫「待辦含分類」，2026-10-15 改為另行決定，PLAN 本文保留歷史）；2026-10-27 他從 AI 列的三個候選裡選了記帳本（`PLAN-FULLSTACK.md` 第 6 節）。環 1～6 跟題目無關，可以先走。
 9. 文件全中文；AI 指引放 `AGENTS.md`，`CLAUDE.md` 只指向它，避免綁定單一工具。
@@ -182,6 +182,7 @@
 - 【2026-12 已修】兩個分頁同時換票原本會觸發重複使用偵測而登出（關卡 1 Q2、關卡 6 Q4 的答案是修之前的情況）：前端用 `navigator.locks` 讓分頁排隊（`client.ts`），後端偵測到重用只撤銷那次登入（`family_id`）。e2e 有一條用真瀏覽器開兩個分頁測。
 - 【2026-12 已修】同一個人同時有兩個請求在改 refresh token 時，撤銷會漏票：換票換到一半，另一個請求偵測到重用（或登出所有裝置、改密碼），剛換出來的新票沒被刪到。現在會改票的操作都先鎖使用者那一列（`routes/auth.py` 的 `lock_user`），`test_auth.py` 有讓兩個請求真的交錯的測試。登出也改成刪掉那次登入的整組票。
 - 登入的頻率限制還擋不住 **password spraying**（一組常見密碼輪流試很多個帳號，每個帳號只錯一兩次）：每個帳號的限制（`rate_limit.py` 下半）數不到；IP 的限制在有人跳過 Vercel、直接打 Render 的網址並自己填 `X-Forwarded-For` 時會被繞過（hops=2 假設請求一定經過 Vercel）。要補得讓 Render 只接受經過 Vercel 的請求（例如 Vercel 轉發時帶一個秘密標頭、後端比對）。Vercel 的 rewrites 能不能加請求標頭、免費方案能不能用都還沒查證，還沒做。
+- 【2026-12-07 已修】**2026-10-28～12-07 後端沒有部署**：關卡 11 的 Render 退版演練（10-28）在 Dashboard 按了 Rollback，Render 自動把 Auto-Deploy 關掉，演練步驟沒有寫要改回來。這段時間合併的後端（關卡 17 起的 `--no-proxy-headers`、email 轉小寫的 0007、500 回 JSON、批次 1、批次 2）都沒上線，前端（Vercel）有，新前端配舊後端跑了五週；`deploy.yml` 沒設 Deploy Hook 時只印跳過，也沒發現。12-07 驗證 `/api/health` 時看到 `migration` 0006、`version` 停在 10-28 的 `13fdfc2`，手動部署（0006 → 0008 一次跑完）、Auto-Deploy 改回 After CI Checks Pass。之後：RUNBOOK 第 2 節的退版步驟加上「改回 Auto-Deploy」，加了每天比對線上版本的 `live-version.yml`。**這段時間在正式環境做的驗證，測到的是 10-28 的後端**。
 - 免費方案的條款會變；查證表在 `PLAN-INFRA.md` 第 8 節（2026-10-12 與 10-22 的結果）。
 - 各關卡文件裡的「測試有幾個」是當時的數字（關卡 4 寫 34、關卡 11 寫 39、關卡 13 寫 42、關卡 17 寫 51、關卡 19 寫 52、關卡 24 起 67、PR #115 起 70、2026-12 起 92；前端關卡 16 寫 11、2026-12 起 16），以 `uv run pytest -q`、`npm test` 的輸出為準。
 - `LEARNING.md` 的「驗證方式」是寫給人自己照著做的清單，不是帶做腳本；帶做用 `COACHING.md`。兩邊若對不上，以現在的程式為準，修 `COACHING.md`，`LEARNING.md` 只加註記。

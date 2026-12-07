@@ -23,6 +23,7 @@ frontend/src/       React + Vite。api/（axios、TanStack Query 快取）、aut
 .github/workflows/  ci.yml：後端 ruff（lint + format）、pyright、alembic check、pytest、Docker build/run/smoke；前端 eslint、prettier、vitest、tsc + build
                     infra.yml（只在 PR 跑）：compose、e2e（Playwright）、observability（Prometheus / Grafana / OTel）、k8s（kind）、messaging（Redpanda）
                     codeql.yml（SAST，PR 與每週）、audit.yml（每週 pip-audit / npm audit，不擋 PR）、deploy.yml（選配的部署追蹤，沒設 secret 就跳過）
+                    live-version.yml（每天比對線上 /api/health 的 version 和 main，對不上就紅）
 infra/              關卡 21～24 的基礎設施：compose.yaml（profiles：observability、messaging）、k8s/（kustomize）、prometheus/、grafana/、otel/。搬登入模板可以不搬
 backend/            另有 metrics.py（/metrics）、tracing.py（OpenTelemetry）、outbox.py + worker.py + consumer.py（transactional outbox、Kafka）
 render.yaml         Render 後端設定；frontend/vercel.json：Vercel 轉發 /api 到 Render
@@ -56,6 +57,7 @@ npm run format && npm run lint && npm run typecheck && npm test && npm run build
 
 ## 慣例
 
+- **和學習者對話一律用繁體中文**：回報、提問、表格、清單都是。程式碼、指令、錯誤訊息、檔名照原文。對話很長被壓縮、換工具或換 session 之後也一樣（曾經壓縮之後就換成英文回）。
 - **一關一個 commit**，commit 訊息用中文、開頭標關卡（例：`關卡 11：維護。...`）。文件類用 `docs：`、修正用 `修正：`。
 - 程式裡的註解用中文，說「為什麼」不說「做什麼」；新加的東西標 `【關卡 N】`。
 - 改了 `models.py` **一定**要產生遷移檔；不手改既有的遷移檔；不用 `create_all`。

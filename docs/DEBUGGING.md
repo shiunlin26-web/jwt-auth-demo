@@ -66,13 +66,13 @@
 | 經過 Vercel 的 `/api/...` 全部 404，Response 是純文字 `Not Found`、標頭有 `x-render-routing: no-server`，但直接打 Render 網址是通的 | Vercel 轉發到了一個 Render 不認識的主機名稱。最常見是在 Deployments 按 Redeploy 時選到**最早 Import 的那筆**，它的 `vercel.json` 還是佔位字串 | 推一個 commit 到 main 讓 Vercel 從 git 重新部署；或 Deployments 找最新的 git 部署按 Promote to Production。之後 Redeploy 永遠選最上面那筆 | 10 |
 | 改了 Vercel 的環境變數，網站沒變 | `VITE_*` 變數是 **build 時**打包進去的，改了要重新 build | Deployments → 最新那筆 → Redeploy | 10 |
 | Render Dashboard 找不到以前的服務，以為被新的蓋掉 | 新服務在 Overview 的 Ungrouped Services，舊服務在某個 Project 裡；Project 只是分組 | 點 My projects；或把新服務 Move to project | 10 |
-| 推了程式碼，Vercel 有部署、Render 沒有 | Render 只看 `render.yaml` 的 `branch: main`；或 Render 的 Auto-Deploy 被關掉 | 確認推的是 main；Render 服務 Settings → Build & Deploy → Auto-Deploy | 10 |
+| 推了程式碼，Vercel 有部署、Render 沒有 | Render 只看 `render.yaml` 的 `branch: main`；或 Render 的 Auto-Deploy 被關掉（在 Dashboard 按過 Rollback 或指定 commit 部署，Render 會自動關掉） | 確認推的是 main；Render 服務 Settings → Build & Deploy → Auto-Deploy 改回 After CI Checks Pass，再 Manual Deploy → Deploy latest commit（`RUNBOOK.md` 第 2 節） | 10 |
 
 ## 維護（關卡 11）
 
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
-| `/api/health` 的 `version` 和 main 最新 commit 對不上 | Render 還沒部署完、Auto-Deploy 設成 After CI Checks Pass 但 CI 紅了、或 Auto-Deploy 是 Off | Render Events 看最近一次部署；GitHub Actions 看 CI | 11 |
+| `/api/health` 的 `version` 和 main 最新 commit 對不上（每天的 Live version workflow 紅） | Render 還沒部署完、Auto-Deploy 設成 After CI Checks Pass 但那個 commit 有一個檢查沒過、或 Auto-Deploy 是 Off（Dashboard 退版後會自動變 Off；2026-10-28～12-07 就是這樣） | Render Events 看最近一次部署；GitHub 看 main 最新 commit 的檢查；Render Settings 看 Auto-Deploy | 11 |
 | `/api/health` 回 503，`db` 是 `error`（2026-12 以前狀態碼是 200） | 資料庫連不上：`DATABASE_URL` 錯、Neon 專案被刪或暫停、剛換密碼 | Render Logs 找 `health check: database unreachable` 那筆的 traceback | 11 |
 | `/api/health` 的 `migration` 不是最新 | 啟動時的 `alembic upgrade head` 沒成功 | Render Logs 找 alembic 段的錯誤；見 RUNBOOK 第 3 節 | 11 |
 | Sentry 沒收到任何東西 | `SENTRY_DSN` 沒設或設錯；或程式有接住例外（接住的不會送） | Render Logs 啟動時有沒有 `Sentry 已啟用`；用 `/api/_boom` 測 | 11 |
