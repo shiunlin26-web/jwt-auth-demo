@@ -16,6 +16,8 @@
 
 - **認證**（你是誰）：請求帶 `Authorization: Bearer <access token>`；端點用 `Depends(get_current_user)` 拿到 `User`（`dependencies.py`）。access token 30 分鐘（`config.py` 的 `jwt_expire_minutes`），過期回 401，前端的 `api` 實例收到 401 會自動打 `/api/auth/refresh` 再重送一次（`client.ts` 的回應攔截器，只重送一次）。
 - refresh token 放 httpOnly cookie，`path=/api/auth`、`SameSite=Lax`、正式環境 `Secure`。前端的 JS 碰不到它，也不用管它。
+- **access token 裡有什麼**（2026-12 起）：`sub`（user id）、`iat`、`exp`、`iss`（`JWT_ISSUER`，誰簽的）、`aud`（`JWT_AUDIENCE`，給誰用的）、`ver`（簽發當下這個人的 `token_version`）。驗的時候六個都要有、`iss` 和 `aud` 要對、`ver` 要等於資料庫裡現在的 `token_version`，哪一項不對都回同一句 401 `Invalid or expired token`（`security.py`、`dependencies.py`）。搬到新專案時 `JWT_ISSUER`、`JWT_AUDIENCE` 改成新專案的名字。
+- **會讓舊登入失效的動作，要把 `token_version` 加一**：這個人手上所有的 access token 下一個請求就 401。模板裡是登出所有裝置、改密碼；練習專案之後加「改 email」「停權」「刪帳號」也要。寫法照 `routes/auth.py` 的 `change_password`：先 `lock_user` 拿到最新的版本號，再加一，和其他改動同一個 commit。花時間的檢查（例如 bcrypt 驗密碼）放在鎖之前，鎖住之後把版本號和 `current_user.token_version` 再對一次，不一樣就 401：那段時間裡這張 token 可能已經被撤銷了。單一裝置登出不加（只是丟掉這台的票，加了會讓其他裝置白白多換一次票）。
 - **授權**（你能不能動這一筆）：模板只有「登入才能看 `/me`」，沒有別人的資料可以越權，所以**練習專案的第一個功能就要定**：
   - 查詢一律帶 `WHERE owner_id = current_user.id`（SQLModel：`select(Todo).where(Todo.id == id, Todo.owner_id == user.id)`）。
   - **不存在、或存在但不是你的 → 404**，訊息一樣（`"Not found"`）。不回 403，免得讓人知道那個 id 有東西。
@@ -71,6 +73,7 @@ email 一律轉小寫再存、再比對（`schemas.py` 的 `normalize_email`，2
 
 - `X-Request-ID`：每個回應都有。請求帶了就用你的，沒帶後端產一個（12 碼）。log 的每一行都有它，使用者回報「剛剛出錯」時請他附上 ID，`RUNBOOK.md` 第 1 節。
 - `Cache-Control: no-store`：所有 `/api` 回應預設都有（登入相關的 API 不能被任何地方快取）。之後公開的、可快取的列表再個別覆寫。
+- 前端網頁的安全標頭（CSP、`X-Frame-Options` 等）在 `frontend/vercel.json`，不在後端：HTML 是 Vercel 給的，後端只回 JSON。新功能要載入別的網域的東西（圖片、字型、第三方 API）時記得改 CSP，`DEBUGGING.md` 有症狀。
 - 頻率限制：`@limiter.limit("10/minute")` 寫在端點上；代理後面要設 `TRUSTED_PROXY_HOPS` 才會算到真正的客戶端 IP（`rate_limit.py`、`/api/_ip`）。新功能裡「會寄信、會花錢、會猜」的端點都要加。
 
 ## 7. 健康、除錯、文件
@@ -78,7 +81,7 @@ email 一律轉小寫再存、再比對（`schemas.py` 的 `normalize_email`，2
 - `GET /api/ping`：活著嗎，不碰資料庫，Render 的 health check 打這個。
 - `GET /api/health`：能服務嗎，回 `status`、`db`、`migration`（alembic 版本）、`version`（commit）。部署後第一個看的東西（`RUNBOOK.md` 第 0 節）。
 - `GET /api/_boom`、`GET /api/_ip`：演練與除錯，`ENABLE_DEBUG_ENDPOINTS=true` 才開，平常回 404。
-- 自動文件：本機 <http://localhost:8000/docs>（互動頁）和 `/openapi.json`。**在根路徑不在 `/api` 底下**，所以正式環境從前端網域開不到，要用 Render 的網址開。
+- 自動文件：本機 <http://localhost:8000/docs>（互動頁）和 `/openapi.json`，**只有 `ENVIRONMENT=development` 才有**；正式環境三個（含 `/redoc`）都 404（2026-12 起，`main.py`：那是每個端點和欄位的地圖，使用者用不到）。在根路徑不在 `/api` 底下。
 - 從 OpenAPI 產前端型別（模板還沒做，功能 1 做完可以加）：`npx openapi-typescript http://localhost:8000/openapi.json -o src/api/schema.d.ts`（免費、不用裝任何服務；實測過：對本模板產出約 500 行，前端 `tsc` 吃得下），之後 `src/api/todos.ts` 的請求／回應型別從它 import，後端改了欄位前端 `tsc` 會紅。
 
 ## 8. 新端點檢查表（每個 PR 的 review 照這個看）
@@ -90,7 +93,8 @@ email 一律轉小寫再存、再比對（`schemas.py` 的 `normalize_email`，2
 5. 列表有分頁、`page_size` 上限、排序白名單；排序欄位有索引（改 `models.py` 就要產遷移）。
 6. 會寄信、會花錢、會被猜的端點有 `@limiter.limit`。
 7. 測試至少：成功、401、404（別人的）、422（一個壞輸入）。
-8. 前端：API 呼叫放 `src/api/<資源>.ts`、用 `api`（會自動 refresh）；query／mutation 的 hook 放 `src/features/<功能>/queries.ts`，query key 照 `useMe.ts` 的樣子（`CHAIN.md` 附錄 A）；錯誤顯示用 `getErrorMessage`。
+8. 會讓舊登入失效的（改 email、停權、刪帳號）有把 `token_version` 加一，並有「舊 access token 變 401」的測試（第 2 條）。
+9. 前端：API 呼叫放 `src/api/<資源>.ts`、用 `api`（會自動 refresh）；query／mutation 的 hook 放 `src/features/<功能>/queries.ts`，query key 照 `useMe.ts` 的樣子（`CHAIN.md` 附錄 A）；錯誤顯示用 `getErrorMessage`。
 
 ## 9. 一個完整的例子：待辦事項
 

@@ -13,7 +13,7 @@
 ### 1.1 請求路徑：使用者按下「登入」之後
 
 ```
-瀏覽器（React，Vercel）
+瀏覽器（React，Vercel；網頁帶 CSP 等安全標頭，vercel.json）
    │  只打自己網域的 /api/*（同站，cookie 才帶得上）
    ▼
 Vercel rewrites  ──/api/*──▶  Render（Docker 容器，backend/Dockerfile）
@@ -22,7 +22,7 @@ Vercel rewrites  ──/api/*──▶  Render（Docker 容器，backend/Dockerf
                                  │   ├ /api/auth/login：bcrypt 驗密碼 → access token（JWT，回 body）
                                  │   │                  + refresh token（隨機字串、DB 存雜湊、HttpOnly cookie、Path=/api/auth）
                                  │   ├ /api/auth/refresh：輪替 + 重複使用偵測
-                                 │   └ /api/me：Bearer access token
+                                 │   └ /api/me：Bearer access token（驗簽章、iss/aud，ver 要等於 user.token_version）
                                  ▼
                                Neon Postgres（user、refreshtoken、outboxevent、processedevent；Alembic 管 schema）
 ```

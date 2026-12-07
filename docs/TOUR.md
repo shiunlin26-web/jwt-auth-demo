@@ -217,8 +217,8 @@ user                              refreshtoken
 | 函式 | 做什麼 | 比喻 |
 |---|---|---|
 | `hash_password` / `verify_password` | bcrypt 雜湊、比對密碼 | 把密碼打成果汁：打得出來，倒不回去 |
-| `create_access_token` | 簽一張 JWT：`{"sub": "5", "exp": 到期時間}` | 開通行證，蓋上**只有後端有的印章**（`JWT_SECRET`） |
-| `decode_access_token` | 驗簽名、驗過期 | 警衛看印章是不是真的、過期了沒 |
+| `create_access_token` | 簽一張 JWT：`{"sub": "5", "iat": 簽發時間, "exp": 到期時間, "iss": 誰簽的, "aud": 給誰用, "ver": 版本號}` | 開通行證，蓋上**只有後端有的印章**（`JWT_SECRET`） |
+| `decode_access_token` | 驗簽名、驗過期、驗 `iss` 和 `aud` | 警衛看印章是不是真的、過期了沒 |
 | `create_refresh_token` | 產生 32 bytes 隨機字串 | 做一張會員卡 |
 | `hash_token` | SHA-256 雜湊 | 資料庫只存會員卡的「指紋」 |
 
@@ -298,6 +298,7 @@ user                              refreshtoken
 → HTTPBearer 取出 token（沒帶 → 401/403）
 → decode_access_token 驗簽名、驗過期（失敗 → 401）
 → 用 payload["sub"] 去 DB 找 user（找不到 → 401）
+→ payload["ver"] 和 user.token_version 不一樣（登出所有裝置、改密碼之前發的）→ 401
 → 把 user 交給 API 函式
 ```
 
@@ -377,11 +378,11 @@ cookie 裡的 refresh token
 
 ### 重點
 
-**⭐⭐⭐ 一定要知道的限制**（詳見 LEARNING.md 關卡 3）
-- 「登出所有裝置」之後，其他裝置手上的 **access token 還能用到過期**（最多 30 分鐘）
-- 因為警衛檢查 access token **不查資料庫**，沒辦法提前作廢
-- 等它過期、去換新的時候，才會發現會員卡沒了而被登出
-- 這是 JWT 的取捨：換來「不用每次查 DB」的速度。想要立刻生效，就得付出查 DB 的代價（例如黑名單）
+**⭐⭐⭐ 原本的限制，2026-12 補上了**（LEARNING.md 關卡 3 寫的是補之前的情況）
+- 原本「登出所有裝置」之後，其他裝置手上的 **access token 還能用到過期**（最多 30 分鐘）：警衛只看印章，沒辦法提前作廢
+- 現在每個會員有一個**版本號**（`user.token_version`），印在通行證上（`ver`）。登出所有裝置、改密碼時版本號加一，舊通行證下一個請求就 401
+- 不用黑名單表：警衛本來就要用 `sub` 去名冊找這個人，順便對一下版本號，沒有多一次查詢
+- 單一裝置登出不加版本號：只是丟掉這台的會員卡，其他裝置照常
 
 **⭐⭐ 改密碼打錯舊密碼回 400，不是 401**：回 401 的話，前端會以為通行證過期而跑去 refresh（第 6 站的暗號）。
 
@@ -606,15 +607,15 @@ axios 不是元件，以前用 React Context 拿不到 token，Zustand 兩邊都
 ### 重點
 
 - **⭐ 表單的固定寫法**（`LoginForm`，詳見 LEARNING.md 關卡 14）：
-  - `useForm({ resolver: zodResolver(schema), mode: "onChange" })`：規則交給 Zod，欄位狀態交給 React Hook Form
-  - `<input {...register("email")} />`：把欄位接上表單
+  - `useForm({ resolver: zodResolver(schema), mode: "onTouched" })`：規則交給 Zod，欄位狀態交給 React Hook Form；離開欄位才第一次驗，之後邊打邊更新
+  - `<TextField label="Email" error={errors.email?.message} {...register("email")} />`：把欄位接上表單；`TextField` 幫你接好 label 和錯誤訊息（`aria-describedby`）
   - `<form onSubmit={handleSubmit(onSubmit)}>`：驗證全過才呼叫 `onSubmit`，按 Enter 也能送出
   - `onSubmit` 裡 `try` 呼叫 `useAuth` 的函式，`catch` 把 `getErrorMessage(error)` 放進元件自己的 `useState`（不進表單狀態，理由見 LEARNING.md 關卡 15）
-  - 按鈕 `disabled={!isValid || isSubmitting}`
+  - 按鈕 `disabled={isSubmitting}`：只在送出中擋連點。不用「沒填好就灰掉」（2026-12 改的）：灰掉的按鈕鍵盤跳不到、螢幕閱讀器說不出為什麼；按下去才驗證，錯的欄位標紅、游標跳過去
 - **⭐ 註冊完帶 email 到登入頁**：`navigate("/login", { state: { registeredEmail } })`，登入頁用 `useLocation().state` 讀出來
 - **⭐ `schemas/auth.ts`**：Zod schema，跟後端 `schemas.py` 一樣的規則，只為了**即時提示**，真正把關的是後端。`z.infer` 同時產生型別
 - `UserPanel` 顯示 token 前 40 字是**學習用**，正式專案要拿掉
-- **⭐ `components/ui.tsx`**：`TextInput`、`Button`、`Hint`、`Alert` 四個共用元件，Tailwind 的 class 集中在這裡（詳見 LEARNING.md 關卡 15）
+- **⭐ `components/ui.tsx`**：`TextField`（label + 輸入框 + 提示或錯誤，2026-12 加的）、`TextInput`、`Button`、`Hint`、`Alert` 五個共用元件，Tailwind 的 class 集中在這裡（詳見 LEARNING.md 關卡 15）
 
 ### 自我檢查
 

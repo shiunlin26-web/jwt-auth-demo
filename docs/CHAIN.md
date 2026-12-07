@@ -124,7 +124,7 @@
 - [ ] iPhone Safari 也要過（它對第三方 cookie 最嚴）
 - [ ] 直接開一個深層網址（例如 `/settings`）不是 404
 - [ ] 後端網址的 `/api/ping` 直接打得通；前端網址的 `/api/ping` 也打得通，Network 裡看到的是前端網域
-- [ ] 平台上的環境變數有 `DATABASE_URL`、`JWT_SECRET`、`COOKIE_SECURE=true`；repo 裡 grep 不到密鑰
+- [ ] 平台上的環境變數有 `DATABASE_URL`、`JWT_SECRET`、`ENVIRONMENT=production`、`COOKIE_SECURE=true`、`TRUSTED_PROXY_HOPS`（後三個 `render.yaml` 有）；repo 裡 grep 不到密鑰
 - [ ] 閒置 20 分鐘後再開：第一個請求慢（冷啟動）但會成功，第二個就正常
 
 **常見錯誤**
@@ -384,7 +384,7 @@
 | 檔案 | 搬過去要改什麼 |
 | --- | --- |
 | `pyproject.toml`、`uv.lock`、`.python-version` | 改 `name`、`description`；套件清單、ruff / pyright 設定不用改。搬完跑 `uv sync` |
-| `config.py` | 不用改。所有設定都從這裡讀，新專案的新設定加在這裡 |
+| `config.py` | `jwt_issuer`、`jwt_audience` 的預設值改成新專案的名字（例：`ledger`、`ledger-api`），其他不用改。所有設定都從這裡讀，新專案的新設定加在這裡。`ENVIRONMENT` 沒設會當成正式環境，本機 `.env` 一定要有 `ENVIRONMENT=development`（`.env.example` 有） |
 | `database.py` | 不用改 |
 | `models.py` | `User`、`RefreshToken`、`OutboxEvent`、`ProcessedEvent` 四張都保留（後兩張是關卡 24 的，註冊時會寫 outbox，拆掉要連 `outbox.py` 一起改，先不要）；練習專案的表加在後面，都要有指向 `user.id` 的 `owner_id` 外鍵（命名照 `API.md` 第 2 條；模板自己的 `refreshtoken` 用 `user_id` 是舊名，不用改） |
 | `schemas.py` | 保留；新功能的請求 / 回應格式加在後面 |
@@ -395,25 +395,25 @@
 | `logging_config.py` | 不用改 |
 | `metrics.py`、`tracing.py`、`outbox.py` | **要搬，不用改**。`main.py` 直接 import `metrics` 和 `tracing`，`routes/auth.py` 直接 import `outbox`，少一個後端起不來（ruff 也會因為 import 分組錯而報 I001）。全靠環境變數開關：什麼都不設就是「`/metrics` 有、追蹤不送、註冊事件只印到 log」 |
 | `alembic.ini`、`migrations/env.py`、`migrations/script.py.mako` | 不用改。**不要**複製 `migrations/versions/` 裡的檔案，新專案從頭產生：`uv run alembic revision --autogenerate --rev-id 0001 -m "init"` |
-| `tests/` 整個資料夾（`conftest.py`、`helpers.py`、`test_auth.py`、`test_rules.py`、`test_tokens.py`、`test_health.py`、`test_rate_limit.py`、`test_register_cap.py`、`test_metrics.py`、`test_outbox.py`、`test_tracing.py`）、`pytest.ini` | 不用改。`conftest.py` 的 `TRUNCATE` 那行要把新專案的表名加進去（現在已經有四張） |
+| `tests/` 整個資料夾（`conftest.py`、`helpers.py`、`test_auth.py`、`test_rules.py`、`test_tokens.py`、`test_health.py`、`test_rate_limit.py`、`test_register_cap.py`、`test_settings.py`、`test_metrics.py`、`test_outbox.py`、`test_tracing.py`）、`pytest.ini` | 不用改。`conftest.py` 的 `TRUNCATE` 那行要把新專案的表名加進去（現在已經有四張） |
 | `Dockerfile`、`.dockerignore`、`.env.example` | 不用改 |
 
-搬完先跑：`uv sync` → 設 `.env`（`DATABASE_URL`、`JWT_SECRET`、`TEST_DATABASE_URL`；`.env.example` 裡 `TEST_DATABASE_URL` 那行是註解掉的，取消註解再填）→ `uv run alembic revision --autogenerate --rev-id 0001 -m "init"`（預期印出 Detected added table 四次：`outboxevent`、`processedevent`、`user`、`refreshtoken`）→ `uv run alembic upgrade head` → `uv run alembic check`（預期 `No new upgrade operations detected.`）→ `uv run pytest -q`（70 個測試應該全綠，數字以輸出為準）→ `uv run uvicorn main:app --reload --port 8000`，開 `/api/health` 要看到 `"migration":"0001"`。
+搬完先跑：`uv sync` → 設 `.env`（`DATABASE_URL`、`JWT_SECRET`、`TEST_DATABASE_URL`、`ENVIRONMENT=development`；`.env.example` 裡 `TEST_DATABASE_URL` 那行是註解掉的，取消註解再填）→ `uv run alembic revision --autogenerate --rev-id 0001 -m "init"`（預期印出 Detected added table 四次：`outboxevent`、`processedevent`、`user`、`refreshtoken`）→ `uv run alembic upgrade head` → `uv run alembic check`（預期 `No new upgrade operations detected.`）→ `uv run pytest -q`（118 個測試應該全綠，數字以輸出為準）→ `uv run uvicorn main:app --reload --port 8000`，開 `/api/health` 要看到 `"migration":"0001"`。
 
 ### 前端（`frontend/`）
 
 | 檔案 | 搬過去要改什麼 |
 | --- | --- |
 | `package.json`、`package-lock.json`、`.nvmrc`、`.env.example` | 改 `name`。搬完 `npm ci` |
-| `vite.config.ts`、`vitest.config.ts`、`vercel.json`、`tsconfig*.json`、`eslint.config.js`、`.prettierrc`、`.prettierignore`、`index.html` | `vercel.json` 的 `destination` 改成新的 Render 網址（是 `render.yaml` 的 `name` 加 `.onrender.com`）；`index.html` 的 `<title>`；其他不用改。`tsconfig.node.json` 的 include 有列 `playwright.config.ts` 和 `e2e`，環 8 前不搬那兩個也沒關係，tsc 不會因為找不到而報錯 |
-| `src/test/setup.ts`、`src/test/server.ts`、`src/api/client.test.ts`、`src/api/refresh.test.ts`、`src/auth/RequireAuth.test.tsx`、`src/components/LoginForm.test.tsx` | 不用改。新功能的測試照 `LoginForm.test.tsx` 的樣子寫在被測檔案旁邊；`server.ts` 的 `handlers` 加新 API 的預設回應 |
+| `vite.config.ts`、`vitest.config.ts`、`vercel.json`、`vercel.test.ts`、`tsconfig*.json`、`eslint.config.js`、`.prettierrc`、`.prettierignore`、`index.html` | `vercel.json` 的 `destination` 改成新的 Render 網址（是 `render.yaml` 的 `name` 加 `.onrender.com`）；`index.html` 的 `<title>`；其他不用改。`vercel.json` 的 `headers` 是安全標頭（CSP 等），新功能要載入別的網域的東西時才改它（`DEBUGGING.md` 有症狀）；`vite.config.ts` 會讀它，兩個一起搬。`tsconfig.node.json` 的 include 有列 `playwright.config.ts` 和 `e2e`，環 8 前不搬那兩個也沒關係，tsc 不會因為找不到而報錯 |
+| `src/test/setup.ts`、`src/test/server.ts`、`src/api/client.test.ts`、`src/api/refresh.test.ts`、`src/auth/RequireAuth.test.tsx`、`src/components/` 的四個 `*.test.tsx`（LoginForm、RegisterForm、ChangePasswordForm、ui） | 不用改。新功能的測試照 `LoginForm.test.tsx` 的樣子寫在被測檔案旁邊；`server.ts` 的 `handlers` 加新 API 的預設回應 |
 | `src/main.tsx` | 不用改（`initializeAuth()`、`QueryClientProvider`、`RouterProvider`） |
 | `src/api/client.ts`、`src/api/auth.ts`、`src/api/queryClient.ts` | 不用改。新功能的 API 另開 `src/api/todos.ts`，用 `api.get` / `api.post`（會自動帶 token、自動 refresh） |
 | `src/auth/authStore.ts`、`authService.ts`、`useAuth.ts`、`useMe.ts`、`RequireAuth.tsx`、`GuestOnly.tsx` | 不用改。新功能的 query / mutation 照 `useMe.ts` 的樣子另開 `src/features/<功能>/queries.ts`（`LEARNING.md` 關卡 12 有範例） |
 | `src/app/router.tsx`、`src/app/AppLayout.tsx` | 加新頁面的路由（要登入的放在 `RequireAuth` 底下）、導覽列加連結 |
 | `src/pages/`（Login、Register、Home、Settings、NotFound） | 保留；Home 改成你的功能頁或留著 |
 | `src/components/`（LoginForm、RegisterForm、ChangePasswordForm、UserPanel、ui.tsx） | 保留；`ui.tsx` 是共用的 Tailwind 元件，新頁面也用它；`UserPanel` 顯示 token 的那行是學習用，正式專案拿掉 |
-| `src/schemas/auth.ts`、`src/index.css`、`public/favicon.svg` | 不用改（`index.css` 只有 Tailwind 的 import 和 body 底色；`favicon.svg` 被 `index.html` 引用，不搬會 404）。新功能的表單規則照 `schemas/auth.ts` 的樣子另開 `src/schemas/<功能>.ts` |
+| `src/schemas/auth.ts`、`src/schemas/zodConfig.ts`、`src/index.css`、`public/favicon.svg` | 不用改（`zodConfig.ts` 必搬：`main.tsx` 第一個 import 它，關掉 zod 用 `new Function` 的探測，不然 CSP 會在 Console 報錯；`index.css` 只有 Tailwind 的 import 和 body 底色；`favicon.svg` 被 `index.html` 引用，不搬會 404）。新功能的表單規則照 `schemas/auth.ts` 的樣子另開 `src/schemas/<功能>.ts` |
 
 ### 其他
 
@@ -432,7 +432,7 @@
 | `scripts/setup.sh`、`scripts/doctor.sh`、`scripts/doctor.ps1` | 不用改（裡面沒有 repo 網址，都是從目前所在的 repo 動作） |
 | `.vscode/settings.json` | 不用改。讓 VS Code 每個新終端機都找得到 `setup.ps1` 裝的 uv、Node、git（`setup.ps1` 印的「完成」提示會提到它；`.gitignore` 的 `!.vscode/settings.json` 就是為它留的）。2026-11-09 搬 ledger 時發現原本漏列 |
 | `infra/`、`.github/workflows/infra.yml` | 環 8～11 才要，可以先不搬。搬的話：compose 的 `name`、k8s 的 namespace、image 名、Grafana 儀表板 JSON 的 `uid` 與 `title` 改成新專案的 |
-| `frontend/e2e/`、`frontend/playwright.config.ts` | 環 8 才要；測試裡的文案（按鈕、標題、placeholder）換成新專案的 |
+| `frontend/e2e/`、`frontend/playwright.config.ts` | 環 8 才要；測試裡的文案（按鈕、標題、欄位的 label）換成新專案的，共用的在 `e2e/helpers.ts`。`security-headers.spec.ts` 跑在 `npm run preview`（`playwright.config.ts` 的第二個 webServer），不用改 |
 | `backend/worker.py`、`consumer.py` | 環 11 才要（compose 裡獨立的 worker 與 consumer 程序）；不用改。`metrics.py`、`tracing.py`、`outbox.py` 不在這裡，它們是必搬的，見後端表 |
 
 ### 搬家後第一次要做的外部步驟

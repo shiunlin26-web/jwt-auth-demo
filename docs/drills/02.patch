@@ -1,13 +1,13 @@
 diff --git a/backend/security.py b/backend/security.py
-index a377048..661bbb2 100644
+index b38a7f7..cbfc994 100644
 --- a/backend/security.py
 +++ b/backend/security.py
-@@ -47,7 +47,7 @@ def create_access_token(user_id: int) -> str:
+@@ -61,7 +61,7 @@ def create_access_token(user_id: int, token_version: int) -> str:
      payload = {
          "sub": str(user_id),
-         "iat": now,  # 【關卡 13】簽發時間。除錯和之後要做「某時間點前的 token 全部作廢」會用到
+         "iat": now,  # 【關卡 13】簽發時間。除錯時看得出是什麼時候發的
 -        "exp": now + timedelta(minutes=settings.jwt_expire_minutes),
 +        "exp": now + timedelta(seconds=settings.jwt_expire_minutes),
-     }
-     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
- 
+         # 【修正 2026-12】誰簽的、給誰用的（config.py 的 jwt_issuer 有說明為什麼要）
+         "iss": settings.jwt_issuer,
+         "aud": settings.jwt_audience,
