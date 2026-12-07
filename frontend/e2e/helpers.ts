@@ -21,8 +21,8 @@ export async function registerViaApi(page: Page, email: string): Promise<void> {
 /** 走登入畫面：填表單、按登入、等首頁出現 */
 export async function loginViaUi(page: Page, email: string): Promise<void> {
   await page.goto("/login");
-  await page.getByPlaceholder("Email").fill(email);
-  await page.getByPlaceholder("Password").fill(PASSWORD);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("密碼", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "登入" }).click();
   await expect(page.getByRole("heading", { name: `嗨，${email}` })).toBeVisible();
 }

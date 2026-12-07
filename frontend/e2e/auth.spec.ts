@@ -4,8 +4,10 @@
  * 這三條就是 docs/RUNBOOK.md 第 0 節「部署後檢查」和 CHAIN.md 環 2 驗收標準的自動化版。
  * 每個測試註冊一個新帳號（email 帶時間戳），所以測試之間不共用資料、可以平行跑、重跑不會撞「email 已存在」。
  *
- * 怎麼找元素：優先用使用者看得到的東西（placeholder、按鈕文字、標題），不用 CSS class 或 id，
+ * 怎麼找元素：優先用使用者看得到的東西（欄位的 label、按鈕文字、標題），不用 CSS class 或 id，
  * 改樣式不會讓測試壞掉，改文案才會（那本來就該重新確認）。
+ * 【修正 2026-12】原本用 placeholder 找欄位；表單加了 label 之後改用 label（getByLabel），
+ * 這也順便確認 label 真的接在欄位上：沒接好，螢幕閱讀器念不出來，這裡也找不到
  */
 import { expect, test, type Page } from "@playwright/test";
 import { PASSWORD, loginViaUi, registerViaApi, uniqueEmail } from "./helpers.ts";
@@ -14,16 +16,16 @@ test("註冊 → 登入 → 首頁看到自己的 email", async ({ page }, testI
   const email = uniqueEmail(testInfo.workerIndex);
 
   await page.goto("/register");
-  await page.getByPlaceholder("Email").fill(email);
-  await page.getByPlaceholder("Password").fill(PASSWORD);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("密碼", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "註冊" }).click();
 
   // RegisterPage：成功後導到 /login，並把 email 帶過去填好
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByText("註冊成功，請登入")).toBeVisible();
-  await expect(page.getByPlaceholder("Email")).toHaveValue(email);
+  await expect(page.getByLabel("Email")).toHaveValue(email);
 
-  await page.getByPlaceholder("Password").fill(PASSWORD);
+  await page.getByLabel("密碼", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "登入" }).click();
 
   // GuestOnly：登入後自動導到首頁；HomePage 的標題用 /api/me 的資料

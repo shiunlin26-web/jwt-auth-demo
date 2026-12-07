@@ -34,11 +34,11 @@ test("正式 build 套上安全標頭，註冊 → 登入 → 重新整理 → �
   expect(headers["content-security-policy"]).toContain("frame-ancestors 'none'");
   expect(headers["x-content-type-options"]).toBe("nosniff");
 
-  await page.getByPlaceholder("Email").fill(email);
-  await page.getByPlaceholder("Password").fill(PASSWORD);
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("密碼", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "註冊" }).click();
   await expect(page.getByText("註冊成功，請登入")).toBeVisible();
-  await page.getByPlaceholder("Password").fill(PASSWORD);
+  await page.getByLabel("密碼", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "登入" }).click();
   await expect(page.getByRole("heading", { name: `嗨，${email}` })).toBeVisible();
 
