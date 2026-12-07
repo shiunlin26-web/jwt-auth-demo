@@ -86,7 +86,7 @@ class Settings(BaseSettings):
     # 【關卡 17】登入與註冊的頻率限制（slowapi 的格式："10/minute"、"100/hour"）
     rate_limit_enabled: bool = True
     auth_rate_limit: str = "10/minute"
-    # 【修正 2026-12】每個帳號的登入「失敗」上限，跟 IP 無關（見 rate_limit.py 的 login_failure_retry_after）。
+    # 【修正 2026-12】每個帳號的登入「失敗」上限，跟 IP 無關（見 rate_limit.py 的 reserve_login_attempt）。
     # OWASP 測試指南：一般門檻是 5～10 次。10 次是給常打錯字的人留空間；
     # 換算一個帳號一小時最多被猜 40 次，比 OWASP ASVS 4.0 2.2.1 的「每小時不超過 100 次」嚴
     login_failure_limit: str = "10/15 minutes"

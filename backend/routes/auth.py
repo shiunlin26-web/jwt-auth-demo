@@ -15,8 +15,7 @@ from outbox import enqueue, wake_worker
 from rate_limit import (
     clear_login_failures,
     limiter,
-    login_failure_retry_after,
-    record_login_failure,
+    reserve_login_attempt,
 )
 from schemas import ChangePasswordRequest, Token, UserCreate, UserLogin, UserRead
 from security import (
@@ -163,8 +162,9 @@ async def login(
     response: Response,
     session: AsyncSession = Depends(get_session),
 ):
-    # 【修正 2026-12】這個帳號最近失敗太多次：先擋，連密碼都不比對（rate_limit.py 有說明為什麼 IP 限制不夠）
-    retry_after = login_failure_retry_after(data.email)
+    # 【修正 2026-12】這個帳號最近失敗太多次：先擋，連密碼都不比對（rate_limit.py 有說明為什麼 IP 限制不夠）。
+    # 沒擋的話這次先算一次失敗、成功再清掉：先佔名額，同時送來的猜測才不會一起溜過去
+    retry_after = reserve_login_attempt(data.email)
     if retry_after is not None:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -180,12 +180,11 @@ async def login(
     hashed = user.hashed_password if user else DUMMY_PASSWORD_HASH
     password_ok = await verify_password(data.password, hashed)
     if not user or not password_ok:
-        record_login_failure(data.email)  # 【修正 2026-12】帳號不存在也算，回應才跟存在的帳號一樣
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
-    clear_login_failures(data.email)
+    clear_login_failures(data.email)  # 【修正 2026-12】成功了：剛剛佔的名額和之前打錯的都不再算
     # 【關卡 13】User.id 的型別是 int | None（新物件還沒存進 DB 時是 None），
     # 從 DB 查出來的一定有值。assert 告訴型別檢查器這件事，也在不該發生時立刻炸出來
     assert user.id is not None

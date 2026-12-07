@@ -1,5 +1,7 @@
 """【關卡 17】頻率限制：第 11 次登入回 429；客戶端 IP 從 X-Forwarded-For 正確取出"""
 
+import asyncio
+
 import pytest
 from helpers import EMAIL, PASSWORD, login, register
 from starlette.requests import Request
@@ -12,7 +14,7 @@ from rate_limit import get_client_ip, limiter, reset_login_failures
 def rate_limited():
     """conftest 預設把限制關掉；這裡暫時打開，並清空計數，測完再關回去
 
-    【修正 2026-12】每個帳號的失敗次數（rate_limit.py 的 login_failure_retry_after）也一起清
+    【修正 2026-12】每個帳號的失敗次數（rate_limit.py 的 reserve_login_attempt）也一起清
     """
     limiter.enabled = True
     limiter.reset()
@@ -55,8 +57,44 @@ async def test_偽造X_Forwarded_For每次換IP_同一個帳號還是會被擋(c
     assert 429 in statuses
     first_block = statuses.index(429)
     assert statuses[:first_block] == [401] * first_block
-    assert first_block <= 10  # settings.login_failure_limit 是每 15 分鐘 10 次
+    assert first_block == 10  # settings.login_failure_limit 是每 15 分鐘 10 次
     assert int(responses[first_block].headers["retry-after"]) > 0
+
+
+async def test_同時送很多個猜測_也只有10個拿去比對密碼(client, rate_limited, monkeypatch):
+    # 【修正 2026-12】攻擊者不會乖乖一個一個送。檢查與記錄之間隔著 bcrypt（要等上百毫秒），
+    # 如果是「先看有沒有到上限、比完密碼才記一次失敗」，同時送出的猜測全部都會通過檢查
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 2)
+    await register(client)
+    responses = await asyncio.gather(
+        *(
+            client.post(
+                "/api/auth/login",
+                json={"email": EMAIL, "password": "wrong-password"},
+                headers={"X-Forwarded-For": f"6.6.{i}.1, 7.7.7.7"},
+            )
+            for i in range(30)
+        )
+    )
+    statuses = sorted(res.status_code for res in responses)
+
+    assert statuses == [401] * 10 + [429] * 20
+
+
+async def test_不存在的email也一樣計數_一樣擋(client, rate_limited, monkeypatch):
+    # 不存在的帳號如果不計數（或計數方式不同），攻擊者看「第 11 次是不是 429」就知道這個 email 有沒有註冊
+    monkeypatch.setattr(settings, "trusted_proxy_hops", 2)
+    responses = [
+        await client.post(
+            "/api/auth/login",
+            json={"email": "nobody@example.com", "password": "wrong-password"},
+            headers={"X-Forwarded-For": f"6.6.{i}.1, 7.7.7.7"},
+        )
+        for i in range(11)
+    ]
+
+    assert [res.status_code for res in responses] == [401] * 10 + [429]
+    assert int(responses[10].headers["retry-after"]) > 0
 
 
 async def test_帳號被擋時密碼正確也一樣擋_換別的帳號不受影響(client, rate_limited, monkeypatch):

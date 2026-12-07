@@ -11,7 +11,7 @@ slowapi 是 flask-limiter 的 FastAPI 版：
 
 最難的一題是「客戶端 IP 是哪個」，見 get_client_ip。
 
-【修正 2026-12】只靠 IP 擋不住：見檔案最後的 login_failure_retry_after（每個帳號的失敗次數）。
+【修正 2026-12】只靠 IP 擋不住：見檔案最後的 reserve_login_attempt（每個帳號的失敗次數）。
 """
 
 import math
@@ -85,23 +85,24 @@ _LOGIN_FAILURE_LIMIT = parse(settings.login_failure_limit)
 _NAMESPACE = "login-failure"
 
 
-def login_failure_retry_after(email: str) -> int | None:
-    """這個帳號的失敗次數到上限了嗎？到了回傳要等幾秒（放進 Retry-After），沒到回 None
+def reserve_login_attempt(email: str) -> int | None:
+    """比對密碼之前，先替這次登入佔一個「失敗」的名額。佔到了回 None；名額用完回要等幾秒（放進 Retry-After）
+
+    為什麼是先佔、不是「先看有沒有到上限、比完密碼才記一次失敗」：比對密碼要等 bcrypt（上百毫秒），
+    同時送出的猜測在那段時間裡全部都會通過檢查，上限形同虛設（tests/test_rate_limit.py 有一個同時送 30 個的測試）。
+    hit() 是「檢查 + 記一次」一起做、中間沒有 await，同一個程序裡不會被別的請求插隊；
+    換成 Redis 也一樣，moving window 在 Redis 裡是一個 Lua 腳本，同樣不可分割。
+    登入成功再用 clear_login_failures 清掉，所以算到的只有失敗。
 
     密碼檢查之前就要問：被擋的期間密碼正確也一樣擋，不然攻擊者看「這次不是 429」就知道猜中了。
     不存在的 email 也照樣計數、照樣擋，回應跟存在的帳號一模一樣，不會洩漏哪些 email 有註冊。
     """
     if not limiter.enabled:
         return None
-    if _login_failures.test(_LOGIN_FAILURE_LIMIT, _NAMESPACE, email):
+    if _login_failures.hit(_LOGIN_FAILURE_LIMIT, _NAMESPACE, email):
         return None
     stats = _login_failures.get_window_stats(_LOGIN_FAILURE_LIMIT, _NAMESPACE, email)
     return max(1, math.ceil(stats.reset_time - time.time()))
-
-
-def record_login_failure(email: str) -> None:
-    if limiter.enabled:
-        _login_failures.hit(_LOGIN_FAILURE_LIMIT, _NAMESPACE, email)
 
 
 def clear_login_failures(email: str) -> None:
