@@ -23,30 +23,54 @@ const headers = Object.fromEntries(
   ]),
 );
 
-/** "default-src 'self'; frame-ancestors 'none'" → { "default-src": ["'self'"], "frame-ancestors": ["'none'"] } */
-function parseCsp(policy: string): Record<string, string[]> {
-  return Object.fromEntries(
-    policy
-      .split(";")
-      .map((directive) => directive.trim().split(/\s+/))
-      .filter(([name]) => name)
-      .map(([name, ...sources]) => [name, sources]),
-  );
+const directives = (headers["content-security-policy"] ?? "")
+  .split(";")
+  // CSP 的指令名稱和 'self' 這類關鍵字不分大小寫：'UNSAFE-INLINE' 一樣有效，先全部轉小寫再比
+  .map((directive) => directive.trim().toLowerCase().split(/\s+/))
+  .filter(([name]) => name);
+
+/**
+ * "default-src 'self'; frame-ancestors 'none'" → { "default-src": ["'self'"], "frame-ancestors": ["'none'"] }
+ * 同一條寫兩次時留第一次（和瀏覽器一樣）；寫兩次本身另外有測試擋
+ */
+function parseCsp(): Record<string, string[]> {
+  const csp: Record<string, string[]> = {};
+  for (const [name, ...sources] of directives) csp[name] ??= sources;
+  return csp;
 }
 
 describe("vercel.json 的安全標頭", () => {
-  const csp = parseCsp(headers["content-security-policy"] ?? "");
+  const csp = parseCsp();
 
   it("CSP 預設只准自己網站的資源（JS、CSS、API 都是）", () => {
     expect(csp["default-src"]).toEqual(["'self'"]);
   });
 
   it("CSP 沒有放寬：不准 inline script、eval、任意網域", () => {
-    // 'unsafe-inline' 一加，XSS 塞進頁面的 <script> 就能跑，CSP 等於沒設；'unsafe-eval' 同理（字串當程式跑）
-    const all = Object.values(csp).flat();
-    for (const loose of ["'unsafe-inline'", "'unsafe-eval'", "*", "http:", "https:", "data:"]) {
-      expect(all, `CSP 不該有 ${loose}`).not.toContain(loose);
+    // 'unsafe-inline' 一加，XSS 塞進頁面的 <script> 就能跑，CSP 等於沒設；'unsafe-eval' 同理（字串當程式跑）。
+    // 'unsafe-hashes'、'wasm-unsafe-eval' 是同一類的小口子；http:、https:、data:、blob: 等於「哪裡來的都可以」
+    const loose = [
+      "'unsafe-inline'",
+      "'unsafe-eval'",
+      "'unsafe-hashes'",
+      "'wasm-unsafe-eval'",
+      "http:",
+      "https:",
+      "data:",
+      "blob:",
+    ];
+    for (const source of Object.values(csp).flat()) {
+      expect(loose, `CSP 不該有 ${source}`).not.toContain(source);
+      // 萬用字元（*、https://*.example.com）：那個網域底下誰都能放東西進來
+      expect(source, `CSP 不該有萬用字元：${source}`).not.toContain("*");
+      expect(source, `CSP 不該允許沒加密的網址：${source}`).not.toMatch(/^http:\/\//);
     }
+  });
+
+  it("CSP 每條指令只寫一次", () => {
+    // 同一條寫兩次時，瀏覽器只看第一次、後面的整條忽略：看起來收緊了，其實沒生效
+    const names = directives.map(([name]) => name);
+    expect(names).toEqual([...new Set(names)]);
   });
 
   it("CSP 補上不會從 default-src 繼承的那幾條", () => {
