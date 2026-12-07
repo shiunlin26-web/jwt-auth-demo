@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 
 from conftest import test_engine
 from helpers import EMAIL, PASSWORD, auth_header, login, register
+from sqlalchemy import text
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -156,6 +157,29 @@ async def test_重複使用偵測只撤銷那一次登入_其他裝置不受影�
     assert (await phone.post("/api/auth/refresh")).status_code == 401
     # 另一次登入（laptop）不受影響
     assert (await laptop.post("/api/auth/refresh")).status_code == 200
+
+
+async def test_部署換版時舊版程式寫入refresh_token也不會失敗(client):
+    # 【修正 2026-12】Render、k8s 換版都是先起新版（啟動時先跑遷移）、確認活著才切流量，切之前舊版還在服務。
+    # 舊版的 INSERT 不知道有 family_id 這欄；資料庫沒有預設值的話，那幾十秒內舊版處理的登入、換票全部 500。
+    # 這裡直接送舊版會送的那句 SQL（欄位清單和改版前的 RefreshToken 一樣）
+    await register(client)
+    async with test_engine.begin() as conn:
+        user_id = (await conn.execute(text('SELECT id FROM "user"'))).scalar_one()
+        await conn.execute(
+            text(
+                "INSERT INTO refreshtoken (token_hash, user_id, revoked, expires_at, created_at) "
+                "VALUES ('old-version', :user_id, false, now() + interval '1 day', now())"
+            ),
+            {"user_id": user_id},
+        )
+        family_id = (
+            await conn.execute(
+                text("SELECT family_id FROM refreshtoken WHERE token_hash = 'old-version'")
+            )
+        ).scalar_one()
+
+    assert isinstance(family_id, uuid.UUID)  # 資料庫自己補了一個，舊版發的每張票自成一組
 
 
 async def test_同一個token同時refresh只有一個成功(client, make_client):
