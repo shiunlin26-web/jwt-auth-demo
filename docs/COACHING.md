@@ -70,7 +70,7 @@
 
 ### 關卡 0：密碼規則
 
-**搭配看的程式**：`backend/schemas.py` 第 13～67 行（`PRINTABLE_ASCII`、`check_password_chars`、`UserCreate`、`UserLogin`）；`backend/routes/auth.py` 第 103～154 行（`register`；關卡 24 在裡面多了上限檢查、flush、outbox、叫醒 worker 這幾段）；`backend/security.py` 的 `hash_password`、`verify_password`；`frontend/src/schemas/auth.ts` 的 `passwordSchema`
+**搭配看的程式**：`backend/schemas.py` 第 13～67 行（`PRINTABLE_ASCII`、`check_password_chars`、`UserCreate`、`UserLogin`）；`backend/routes/auth.py` 第 134～185 行（`register`；關卡 24 在裡面多了上限檢查、flush、outbox、叫醒 worker 這幾段）；`backend/security.py` 的 `hash_password`、`verify_password`；`frontend/src/schemas/auth.ts` 的 `passwordSchema`
 
 **前置**：後端跑起來。
 
@@ -94,7 +94,7 @@
 
 ### 關卡 1：Refresh token 輪替與重複使用偵測
 
-**搭配看的程式**：`backend/routes/auth.py` 的 `set_refresh_cookie`（35）、`issue_refresh_token`（48）、`revoke_refresh_token_family`（78）、`login`（160）、`refresh`（213）；`backend/security.py` 的 `_hash_password_sync`（29）、`create_access_token`（59）、`decode_access_token`（69）、`create_refresh_token`（80）、`hash_token`（89）；`backend/models.py` 的 `RefreshToken`（32 行 `family_id`）；`frontend/src/api/client.ts` 的 `postRefresh`（53）、`refreshAccessToken`（65～75：single-flight 與跨分頁的 `navigator.locks`）與 response 攔截器（95～120）
+**搭配看的程式**：`backend/routes/auth.py` 的 `set_refresh_cookie`（34）、`issue_refresh_token`（47）、`revoke_refresh_token_family`（77）、`lock_user`（100，2026-12 加的）、`login`（191）、`refresh`（247）；`backend/security.py` 的 `_hash_password_sync`（29）、`create_access_token`（59）、`decode_access_token`（69）、`create_refresh_token`（80）、`hash_token`（89）；`backend/models.py` 的 `RefreshToken`（35 行 `family_id`）；`frontend/src/api/client.ts` 的 `postRefresh`（53）、`refreshAccessToken`（65～75：single-flight 與跨分頁的 `navigator.locks`）與 response 攔截器（95～120）
 
 **前置**：後端跑起來、帳號存在。這關和關卡 19 共用同一套 curl，先帶哪一關都可以。
 
@@ -110,7 +110,7 @@
 | --- | --- | --- | --- |
 | 1 | `curl.exe -s -c jar.txt localhost:8000/api/auth/login -H "Content-Type: application/json" -d '{\"email\":\"t@test.com\",\"password\":\"Passw0rd!x\"}'` 然後 `type jar.txt` | JSON 有 `access_token`；cookie 存放處最後一行 `#HttpOnly_localhost FALSE /api/auth FALSE <秒數> refresh_token <43 字>` | cookie 存放處 = curl 的 cookie jar（`-c`/`--cookie-jar` 寫入、`-b` 讀出），本機就是 `jar.txt`，模擬瀏覽器的 DevTools → Application → Cookies。**不要再自創「罐子」這種詞**，學習者問「罐子是什麼、你自創的？」。只問 `/api/auth`（Path：只有打這路徑才帶）和**第二個** `FALSE`（Secure 沒開，http 也送；正式是 TRUE）。第一個 FALSE 是 curl 內部欄位，**不要問**。43 字 = `secrets.token_urlsafe(32)`：32 個隨機 byte 用 base64 印成可讀的字（3 byte → 4 字，所以 43）。`set-cookie` = 後端請瀏覽器把這張存起來 |
 | 2 | `curl.exe -v -b jar.txt -c jar.txt -X POST localhost:8000/api/auth/refresh` | `>` 有 `Cookie: refresh_token=舊值`；`<` 有 `set-cookie: refresh_token=新值`；`* Replaced cookie` | `-b`/`--cookie` 從 cookie 存放處帶出去、`-c`/`--cookie-jar` 存回來，是 curl 自己的參數（`curl.exe --help all \| Select-String cookie`）。後端五段：`Cookie(...)` 取票（216）→ `hash_token` 查表、`with_for_update` 鎖（228～233）→ 舊的 `revoked = True`（270）→ `issue_refresh_token` 發新的，沿用同一個 `family_id`（271）→ `set_refresh_cookie` + 新 access token（274～278）。瀏覽器平常同時做 `-b` 和 `-c`，自動的 |
-| 3 | 舊值已不在 cookie 存放處裡，用字串帶：`curl.exe -s -i -b "refresh_token=<步驟 1 的 43 字>" -X POST localhost:8000/api/auth/refresh` | `401`，`Refresh token reused` | 票**還在**表裡，`revoked = true` 又被送來 → 當成被偷 → `revoke_refresh_token_family` 把**這次登入**換出來的 refresh token（同一個 `family_id`，剛發的新票也在內）**刪掉**（86 行是 `delete`，不是標記）。別的瀏覽器、別台裝置是別次登入，不受影響（2026-12 以前是刪這個人全部的票）。先讓他猜：cookie 存放處裡的新票還能用嗎 |
+| 3 | 舊值已不在 cookie 存放處裡，用字串帶：`curl.exe -s -i -b "refresh_token=<步驟 1 的 43 字>" -X POST localhost:8000/api/auth/refresh` | `401`，`Refresh token reused` | 票**還在**表裡，`revoked = true` 又被送來 → 當成被偷 → `revoke_refresh_token_family` 把**這次登入**換出來的 refresh token（同一個 `family_id`，剛發的新票也在內）**刪掉**（85 行是 `delete`，不是標記）。別的瀏覽器、別台裝置是別次登入，不受影響（2026-12 以前是刪這個人全部的票）。先讓他猜：cookie 存放處裡的新票還能用嗎 |
 | 4 | `curl.exe -s -i -b jar.txt -X POST localhost:8000/api/auth/refresh` | `401`，`Invalid refresh token` | 票**不在**表裡（235 行）。兩句 401：`reused` = 還在但蓋章，`Invalid` = 查不到。輪替是標記（留證據），重用偵測是刪除（那次登入整組清掉） |
 | 5 | Neon SQL Editor **先確認選的是 `DATABASE_URL` 那個資料庫**（關卡 18 用的是 `TEST_DATABASE_URL`，Editor 會停在那裡；`Get-Content backend\.env \| Select-String DATABASE_URL` 看資料庫名）。跑 `SELECT count(*) FROM refreshtoken WHERE user_id = <他的 id>;` | `0`；瀏覽器也登入著的話會剩那邊的票 | 和步驟 4 對上。剩下的票是別次登入：`SELECT family_id, revoked FROM refreshtoken WHERE user_id = <id>;` 看得到 `family_id` 不一樣，重用偵測只刪被重用的那組。資料庫不對會查到「都沒有」 |
 | 6 | 重新登入（步驟 1），再查 `SELECT token_hash, revoked, created_at FROM refreshtoken WHERE user_id = <id>;`，然後在 `backend` 跑 `uv run python -c "from security import hash_token; print(hash_token('<cookie 存放處裡的 43 字>'))"` | 一筆 `revoked = f`，`token_hash` 64 字；自己算出來的跟資料庫**一模一樣** | 資料庫只有 SHA-256 亂碼，沒有原值。後端收到 cookie 就是這樣找到那筆：原值 → SHA-256 → `WHERE token_hash =`。`hashlib.sha256(token.encode()).hexdigest()`：文字變 byte → 雜湊 32 byte → 印成 64 個 16 進位字 |
@@ -129,7 +129,7 @@
 | 2 | `uv run python -c "import hashlib,time; t=time.time(); [hashlib.sha256(b'Passw0rd!%d' % i).hexdigest() for i in range(1000000)]; print(round(time.time()-t,2))"` | 一個數字（實際 `2.28`） | 100 萬個 2 秒多，一個約 0.000002 秒；破解工具用顯示卡每秒幾十億個 |
 | 3 | `uv run python -c "import bcrypt,time; t=time.time(); bcrypt.hashpw(b'Passw0rd!x', bcrypt.gensalt()); print(round(time.time()-t,2))"` | 一個數字（實際 `0.33`） | 慢約 14 萬倍；使用者登入一次感覺不到，小偷猜 100 萬次一顆 CPU 將近 4 天、還只破一個人。成本 12 = 2¹² = 4096 輪，加 1 翻倍。順帶關卡 13 的 `to_thread` |
 | 4 | `uv run python -c "import bcrypt; print(bcrypt.hashpw(b'Passw0rd!x', bcrypt.gensalt()).decode()); print(bcrypt.hashpw(b'Passw0rd!x', bcrypt.gensalt()).decode())"` | 兩行各 60 字、都 `$2b$12$` 開頭、後面完全不同 | 拆一行成四段表：`$2b$` 版本、`12$` 成本、22 字鹽、31 字結果 |
-| 5 | `uv run python -c "import bcrypt; h=bcrypt.hashpw(b'Passw0rd!x', bcrypt.gensalt()); print(h.decode()); print(bcrypt.hashpw(b'Passw0rd!x', h).decode()); print(bcrypt.checkpw(b'Passw0rd!y', h))"` | 第 1、2 行一模一樣，第 3 行 `False` | 這就是 `security.py:42` 的 `checkpw`：從字串讀出鹽和成本、用同一把鹽重絞、比後 31 字；網站從頭到尾不知道原始密碼。對回 `routes/auth.py:176～181`（先用 email 找人再比對） |
+| 5 | `uv run python -c "import bcrypt; h=bcrypt.hashpw(b'Passw0rd!x', bcrypt.gensalt()); print(h.decode()); print(bcrypt.hashpw(b'Passw0rd!x', h).decode()); print(bcrypt.checkpw(b'Passw0rd!y', h))"` | 第 1、2 行一模一樣，第 3 行 `False` | 這就是 `security.py:42` 的 `checkpw`：從字串讀出鹽和成本、用同一把鹽重絞、比後 31 字；網站從頭到尾不知道原始密碼。對回 `routes/auth.py:208～213`（先用 email 找人再比對） |
 
 最後不跑指令，講 refresh token 為什麼用 SHA-256：電腦隨機產生、2²⁵⁶ 種猜不完，慢沒有意義；手上只有票，只能拿雜湊直接查表（關卡 18 的 `ix_refreshtoken_token_hash`），bcrypt 每次不同就查不到。仍要雜湊是為了資料庫被偷時拿不到可用的票。
 
@@ -148,7 +148,7 @@
 
 ### 關卡 2：設定管理
 
-**搭配看的程式**：`backend/config.py` 的 `Settings`（20～100，每個欄位一個設定；25 行 `env_file`、26 行 `extra="ignore"`、98 行 `cors_origin_list`、106 行 `settings = Settings()`）；`backend/.env.example`；`backend/routes/auth.py:43`（`max_age` 用設定算）；`backend/security.py:85`（`refresh_token_expiry` 用同一個設定）；`backend/main.py` 的 `CORSMiddleware`；`frontend/vite.config.ts:32` 的 `proxy`
+**搭配看的程式**：`backend/config.py` 的 `Settings`（20～100，每個欄位一個設定；25 行 `env_file`、26 行 `extra="ignore"`、98 行 `cors_origin_list`、106 行 `settings = Settings()`）；`backend/.env.example`；`backend/routes/auth.py:42`（`max_age` 用設定算）；`backend/security.py:85`（`refresh_token_expiry` 用同一個設定）；`backend/main.py` 的 `CORSMiddleware`；`frontend/vite.config.ts:32` 的 `proxy`
 
 **前置**：後端能跑。**每一步改完 `.env` 都要 `Ctrl+C` 手動重啟**，`--reload` 只監看 `.py`，不看 `.env`（曾經改了 `.env` 以為沒效果，其實沒重啟）。
 
@@ -158,7 +158,7 @@
 | --- | --- | --- | --- |
 | 1 | `backend\.env` 的 `JWT_SECRET=` 那行**行首**加 `#`，存檔，`Ctrl+C`，`uv run uvicorn main:app --reload --port 8000` | 起不來，最後三行 `ValidationError: 1 validation error for Settings` / `jwt_secret` / `Field required [type=missing, ...]` | fail fast：錯在 import 那一刻（traceback 裡 `main.py` 的 `from config import settings` → `config.py:102`），伺服器沒開始聽 8000。**`#` 加在 `=` 後面不算註解**，會變成密鑰的一部分照樣合法（學習者撞過）。順便教 traceback：從最後一行往上，只看「專案路徑且沒有 `.venv`」的那幾組，`.venv\Lib\site-packages\` 是裝在專案裡的套件、`AppData\...\python` 是 Python 本身、`<frozen importlib>` 是 import 機制，全部跳過；啟動錯誤的 traceback 特別長（疊了 uvicorn 子程序和 import 鏈），平常請求出錯大約 10 行。`input_value={...}` 會印出其他設定的一部分，正式環境 log 不能隨便貼 |
 | 2 | 拿掉 `#`，加 `DB_ECHO=true`，重啟，另一個視窗 curl 登入一次 | uvicorn 視窗：啟動時三句 `select pg_catalog.version()`、`current_schema()`、`show standard_conforming_strings`（SQLAlchemy 第一次連線問版本，跳過）；登入那下 `BEGIN` → `SELECT "user"... WHERE email = $1` → `UPDATE "user" SET last_login_at` → `DELETE FROM refreshtoken WHERE ... expires_at <` → `INSERT INTO refreshtoken (token_hash, ...)` → `COMMIT` | 一句 SQL 對一行 `login`：SELECT = 143 行找人；bcrypt 和簽章沒有 SQL（Python 裡做）；UPDATE = 163 行改屬性 ORM 自動變 UPDATE；DELETE = 166 行清過期；INSERT = 169 行存雜湊；COMMIT = 170 行才真的寫。INSERT 參數裡印出 64 字 token 雜湊 → 這就是 `DB_ECHO` 只能本機開的理由（另一個理由：正式環境每個請求幾行 SQL 會灌爆 log）。`$1::VARCHAR` 是參數化，SQL injection 擋在這。第一次登入 `duration_ms` 幾千是 Neon 冷啟動，再打一次會掉到 100 多 |
-| 3 | 加 `REFRESH_TOKEN_EXPIRE_DAYS=1`，重啟，`curl.exe -s -i` 登入 | `set-cookie` 的 `Max-Age=86400`（原本 604800） | 數字走的路：`.env` 字串 `"1"` → `config.py:37` 轉 int 蓋掉預設 7 → `routes/auth.py:43` 算 `max_age` → 同一個設定 `security.py:85` 算資料庫 `expires_at`。一個設定、一處定義、兩處用 |
+| 3 | 加 `REFRESH_TOKEN_EXPIRE_DAYS=1`，重啟，`curl.exe -s -i` 登入 | `set-cookie` 的 `Max-Age=86400`（原本 604800） | 數字走的路：`.env` 字串 `"1"` → `config.py:37` 轉 int 蓋掉預設 7 → `routes/auth.py:42` 算 `max_age` → 同一個設定 `security.py:85` 算資料庫 `expires_at`。一個設定、一處定義、兩處用 |
 | 4 | 不重啟，在 `backend`：`uv run python -c "from config import settings; print(settings.refresh_token_expire_days, type(settings.refresh_token_expire_days)); print(settings.db_echo, type(settings.db_echo)); print(settings.cors_origin_list)"` | `1 <class 'int'>` / `True <class 'bool'>` / `['http://localhost:5173']` | `.env` 全是字串，欄位的型別標註決定轉成什麼；`cors_origin_list` 是 94 行的 property 把 `"a,b"` 切成 list。**這個指令是「改了設定沒生效」的萬用檢查**：印的是 `Settings` 真的讀到的值，沒重啟、改錯檔、名字打錯（26 行 `extra="ignore"` 會安靜忽略）、系統環境變數蓋掉（優先於 `.env`、最陰因為不在任何檔案裡）四種原因都抓得到 |
 | 5 | 刪掉 `REFRESH_TOKEN_EXPIRE_DAYS=1` 和 `DB_ECHO=true`，重啟 | `.env` 回原狀 | |
 | 6 | 整個 `.env` 改名（`Rename-Item .env .env.bak`），重啟，看完改回來 | `2 validation errors`：`database_url`、`jwt_secret` | 必填的一次全列出來（不同欄位各報一個，和關卡 0 的規則一樣）。可以當題目讓他先猜幾個 |
@@ -171,7 +171,7 @@
 
 ### 關卡 3：登出所有裝置、改密碼
 
-**搭配看的程式**：`backend/routes/auth.py` 的 `delete_expired_refresh_tokens`（89）、`logout`（282）、`logout_all`（309）、`change_password`（329）；`backend/schemas.py` 的 `ChangePasswordRequest`；`frontend/src/api/client.ts` 的 response 攔截器（95～120，第 3 題要用）；`frontend/src/pages/SettingsPage.tsx`
+**搭配看的程式**：`backend/routes/auth.py` 的 `delete_expired_refresh_tokens`（88）、`logout`（317）、`logout_all`（349）、`change_password`（370）；`backend/schemas.py` 的 `ChangePasswordRequest`；`frontend/src/api/client.ts` 的 response 攔截器（95～120，第 3 題要用）；`frontend/src/pages/SettingsPage.tsx`
 
 **前置**：後端跑起來（先 `curl.exe -s -i localhost:8000/api/ping` 確認，曾經後端沒開、cookie 存放處是空的還往下做）、帳號 `t@test.com` / `Passw0rd!x`。用兩個 cookie 存放處（`a.txt`、`b.txt`）模擬兩台裝置：A 電腦、B 手機。**一次只給一步、只收一步的輸出**（曾經一次丟三步，其中一步貼錯 token 就繞了很久）。access token 要他整串複製，指令裡直接把他貼過的 token 填好，不要留 `<佔位符>`（曾經原樣送出 `<A的token>`、也曾只貼 `eyJhbGci` 八個字，都回 `401 Invalid or expired token`：那是 `get_current_user` 驗簽章失敗，進不到函式）。
 
@@ -193,7 +193,7 @@
 
 ### 關卡 4：自動化測試（pytest）
 
-**搭配看的程式**：`backend/tests/test_auth.py`（118 行 `test_舊的refresh_token再被使用會撤銷那次登入的所有token`、261 行 `test_改密碼成功`）、`tests/helpers.py`（`register`、`login`、固定帳號 `test@example.com`）、`tests/conftest.py`（只講三件事，見步驟 7）；`backend/pyproject.toml` 的 pytest 設定
+**搭配看的程式**：`backend/tests/test_auth.py`（121 行 `test_舊的refresh_token再被使用會撤銷那次登入的所有token`、304 行 `test_改密碼成功`）、`tests/helpers.py`（`register`、`login`、固定帳號 `test@example.com`）、`tests/conftest.py`（只講三件事，見步驟 7）；`backend/pyproject.toml` 的 pytest 設定
 
 **前置**：`backend\.env` 有 `TEST_DATABASE_URL`，而且是 `jwt-auth-demo` 專案的 `jwtdemo_test`（不是 `neondb`，更不是 `jwt-auth-demo-prod`）。本機要是最新版：`git pull`，然後**在 `backend`** `uv sync`、`uv run alembic upgrade head`（曾經在 repo 根目錄跑這兩個，`No pyproject.toml found`）。`uv` 找不到：這個視窗是裝 uv 之前開的，`$env:Path = "$env:USERPROFILE\.local\bin;$env:Path"`，或整個 Windows Terminal 關掉重開（新分頁不會重讀 PATH）。
 
@@ -204,8 +204,8 @@
 | 1 | `uv run pytest -q`（在 `backend`） | 一排點，最後 `67 passed in 271s`（數字以輸出為準） | 慢是因為測試資料庫在 Neon，67 次 TRUNCATE 都跨海；CI 用本機 Postgres 約 1 分鐘。這些測試就是關卡 0～3 用 curl 做過的事 |
 | 2 | `uv run pytest --collect-only -q \| Select-Object -First 30`（**`-q` 只能一個**，兩個會變成只印每個檔案幾個） | 一行一個 `tests/test_auth.py::test_...`，中文會印成 `註冊`（PowerShell 輸出編碼） | 名稱就是規格。幫他解開對照：註冊成功 / 重複註冊 400 / 中文密碼 422 / 密碼錯 401 / 登入密碼太短也 401 = 關卡 0；登入拿兩張票 / refresh 換發 / 舊的再用撤銷全部 / DB 只存雜湊 = 關卡 1；登出所有裝置 / 改密碼 / 目前密碼錯 400 = 關卡 3；登入時清過期 = 關卡 2 的 DELETE |
 | 3 | `uv run pytest -v -k refresh_token` | `4 passed`，四個名稱用中文印出來 | `-k` 挑名字裡有這串的。**`-k` 後面打中文會變 `????`**（指令列輸入編碼，和關卡 0 的 `python -c` 同一個坑），用名稱裡的英文片段，或先 `chcp 65001` |
-| 4 | 打開 `tests/test_auth.py` 第 118 行，把函式貼給他，一行對一步 | `register` / `login` / 記 `old_cookie` / `refresh` = 關卡 1 第 1～2 步；`thief = make_client(cookies=...)` + `refresh` = 第 3 步；三個 `assert`（401、那句、`count == 0`）= 第 3、5 步；本人 `refresh` 401 = 第 4 步 | `client` = 帶 `-b -c` 的 curl、`make_client` = 第二個 cookie 存放處、`helpers.py` 的 `register`/`login` 帳號固定。測試的三段：**準備、動作、斷言**，讀任何測試都找這三段 |
-| 5 | `routes\auth.py` 第 270 行 `rt.revoked = True` 前面加 `#`，**存檔**（曾經沒存到，還是 4 passed：先 `Get-Content routes\auth.py \| Select-String -n "rt.revoked = True"` 看有沒有 `#`），`uv run pytest -q -x -k refresh_token` | `FAILED ...撤銷那次登入的所有token - assert 200 == 401`、`1 failed, 1 passed` | 讀法：`assert 實際 == 預期`，左邊程式真的回的、右邊測試要的。拆三個小問題問：200 是誰 / 紅的是小偷那個 (a) 還是本人那個 (b)（第一個失敗就停）/ 拿掉蓋章後舊票 `revoked` 永遠 false，247 行 `if rt.revoked` 不走，小偷換成功 200。重點：登入、換票、`/me` 全部正常，**沒有任何錯誤訊息，只有測試抓得到** |
+| 4 | 打開 `tests/test_auth.py` 第 121 行，把函式貼給他，一行對一步 | `register` / `login` / 記 `old_cookie` / `refresh` = 關卡 1 第 1～2 步；`thief = make_client(cookies=...)` + `refresh` = 第 3 步；三個 `assert`（401、那句、`count == 0`）= 第 3、5 步；本人 `refresh` 401 = 第 4 步 | `client` = 帶 `-b -c` 的 curl、`make_client` = 第二個 cookie 存放處、`helpers.py` 的 `register`/`login` 帳號固定。測試的三段：**準備、動作、斷言**，讀任何測試都找這三段 |
+| 5 | `routes\auth.py` 第 305 行 `rt.revoked = True` 前面加 `#`，**存檔**（曾經沒存到，還是全部 passed（當時 4 個，2026-12 起 6 個）：先 `Get-Content routes\auth.py \| Select-String -n "rt.revoked = True"` 看有沒有 `#`），`uv run pytest -q -x -k refresh_token` | `FAILED ...撤銷那次登入的所有token - assert 200 == 401`、`1 failed, 1 passed` | 讀法：`assert 實際 == 預期`，左邊程式真的回的、右邊測試要的。拆三個小問題問：200 是誰 / 紅的是小偷那個 (a) 還是本人那個 (b)（第一個失敗就停）/ 拿掉蓋章後舊票 `revoked` 永遠 false，282 行 `if rt.revoked` 不走，小偷換成功 200。重點：登入、換票、`/me` 全部正常，**沒有任何錯誤訊息，只有測試抓得到** |
 | 6 | `git checkout -- routes/auth.py`，再跑一次 | `4 passed` | |
 | 7 | `conftest.py` 不出題，用白話講三件事：(1) 26～34 行：沒設 `TEST_DATABASE_URL` 或跟 `DATABASE_URL` 一樣就拒跑，因為下一件會清表；(2) 44～60 行 `clean_database` 標 `autouse=True`，每個測試前自動跑，第一次砍掉重建、之後 TRUNCATE，所以每個測試從空庫開始、`register` 永遠不撞；`yield` 上面是測試前、下面是測試後；(3) 75 行起 `client`：測試參數寫 `client` 就拿到一個「帶 cookie 存放處的 curl」，打記憶體裡的 app，`get_session` 被換成測試庫的版本。25 行 `limiter.enabled = False` 是因為測試從同一個 IP 打幾十次登入 | | 一句話：用錯庫就不跑、每個測試前清空、給你一個 client。讀測試時只要知道 `client` 從這來 |
 
@@ -322,7 +322,7 @@
 | 步 | 指令或操作 | 預期 | 看到之後講什麼 |
 | --- | --- | --- | --- |
 | 1 | 拿關卡 10 用 curl 打線上 `/api/health` 時回應的 `X-Request-Id`，Render → 服務 → Logs → 搜那串 | 一行 JSON：`"request_id"` 同一個、`"time"` 和回應的 `Date` 一樣、`"path": "/api/health"`、`"status": 200`、`"duration_ms": 16.1` | 使用者回報問題時請他給 `X-Request-Id`，直接搜。欄位表：`status`（搜 500、一堆 401）、`duration_ms`（登入 100 上下正常、1 是沒比對、幾千是冷啟動）、`path`（同 IP 連打 login）、`level: ERROR`（沒接住的例外附 traceback）。本機文字、線上 JSON（`render.yaml` 的 `LOG_JSON=true`），欄位一樣 |
-| 2 | 備份還原演練，照 `RUNBOOK.md` 6.1 的 9 步一步一步給：註冊 `drill@example.com` 登出 → `jwt-auth-demo-prod` 的 SQL Editor 查到它、記時間 → `SELECT now();` 再 `DELETE` → 線上登入失敗 → Branches → main → Restore from history，時間選「建立之後、刪除之前」留一分鐘緩衝（Neon 選單是台灣時間就 +8）→ 線上登入成功 → `/api/health` 一樣 → 刪 `production_old_<時間>` 分支 → 清演練帳號 | 還原幾秒完成；多一個 `production_old_2026-...Z` 分支；登入回來；`db: ok`、`migration` 不變；Render 什麼都沒動 | **清演練帳號會撞外鍵**（`refreshtoken_user_id_fkey`，`models.py:23`）：登入後表裡有 refresh token 指著他，而且只要換過一次票就有蓋章的舊列留著，網站的「登出」只刪 cookie 那一列不夠。**先按「登出所有裝置」**（`revoke_all_refresh_tokens` 整排刪），再 `DELETE FROM "user"`。曾經叫他「登出再刪」是錯的，學習者自己試出「登出所有裝置」才對。正式專案有刪帳號功能時用 `ON DELETE CASCADE` 或先呼叫 `revoke_all`；這裡沒有，保留預設的「擋」是保護 |
+| 2 | 備份還原演練，照 `RUNBOOK.md` 6.1 的 9 步一步一步給：註冊 `drill@example.com` 登出 → `jwt-auth-demo-prod` 的 SQL Editor 查到它、記時間 → `SELECT now();` 再 `DELETE` → 線上登入失敗 → Branches → main → Restore from history，時間選「建立之後、刪除之前」留一分鐘緩衝（Neon 選單是台灣時間就 +8）→ 線上登入成功 → `/api/health` 一樣 → 刪 `production_old_<時間>` 分支 → 清演練帳號 | 還原幾秒完成；多一個 `production_old_2026-...Z` 分支；登入回來；`db: ok`、`migration` 不變；Render 什麼都沒動 | **清演練帳號會撞外鍵**（`refreshtoken_user_id_fkey`，`models.py:23`）：登入後表裡有 refresh token 指著他，而且只要換過一次票就有蓋章的舊列留著，網站的「登出」只刪這次登入的票（2026-12 起連同這次登入換過的舊列一起刪），別次登入（別的瀏覽器、沒按登出就關掉的）留下的還在，不夠。**先按「登出所有裝置」**（`revoke_all_refresh_tokens` 整排刪），再 `DELETE FROM "user"`。曾經叫他「登出再刪」是錯的，學習者自己試出「登出所有裝置」才對。正式專案有刪帳號功能時用 `ON DELETE CASCADE` 或先呼叫 `revoke_all`；這裡沒有，保留預設的「擋」是保護 |
 | 3 | **Render 退版**（`RUNBOOK.md` 第 2 節；5 分鐘，按按鈕不改設定）：先 `curl.exe -s https://<前端網址>/api/health` 記下 `version` → Render → 服務 → Events → 上一個 **Deploy live** → 「…」→ **Rollback to this deploy** → 等 Live → 再打 `/api/health` → 然後 **Manual Deploy → Deploy latest commit** 回最新 → 再打一次 | 退版後 `version` 變成上一個 commit、`db: ok`、`migration` 不變；回最新後 `version` 回到 main 的 commit | 退版只換線上的 image，main 上壞的程式還在，下次 push 又會部署壞的，所以退完要修 main。退版**不退資料庫**：壞的那版若跑了「刪欄位、改型別」的遷移，舊版程式可能壞，這就是關卡 5 的 expand / contract。Render 免費方案保留舊 image 可以退，k8s 版是 `rollout undo`（關卡 23） |
 | 4 | **本機 alembic 退版**（`RUNBOOK.md` 第 3 節情境 C；只在本機 `neondb`，**不碰正式**）：在 `backend`：`uv run alembic current` → `uv run alembic downgrade -3` → `uv run alembic current` → Neon（`jwt-auth-demo` 的 `neondb`）Tables 看表 → `uv run alembic upgrade head` → `current` | `0008 (head)` → `Running downgrade 0008 -> 0007`、`0007 -> 0006`、`0006 -> 0005` → `0005` → `processedevent` 表不見了（0006 的 `downgrade()` 是 `drop_table`），`refreshtoken` 也少了 `family_id` 欄（0008 的 `drop_column`） → `Running upgrade 0005 -> 0006`、`0006 -> 0007`、`0007 -> 0008` → `0008 (head)`（2026-11-05 起 0007 是 email 轉小寫的資料遷移，`downgrade()` 不做事；2026-12 起 head 是 0008：refresh token 的 `family_id`。所以要退三階才看得到表消失；順便講「資料遷移常常退不回去」，以及 0008 升回去時，舊票的 `family_id` 是遷移自己補的值） | 這是關卡 5 看過的 `downgrade()` 真的跑一次：退一階跑那張單的 downgrade、升回去跑 upgrade，`alembic_version` 跟著變。**正式環境不手動 downgrade**，原則是 roll forward：再開一張單修正（RUNBOOK 第 3 節情境 B）；因為 downgrade 會刪資料（這裡 `processedevent` 整張表沒了），而且 Render 上跑的程式還是新版，會找不到表。本機練是為了知道那張單的兩個方向都對 |
 
@@ -353,14 +353,14 @@
 
 ### 關卡 13：工程品質基線 — 快速走
 
-**搭配看的程式**：`backend/routes/auth.py:189～191`（`assert user.id is not None` 的註解）、`backend/models.py:10`（`id: int | None` 的理由）、`backend/security.py:56`（`DUMMY_PASSWORD_HASH`）、`backend/pyproject.toml`（ruff、pyright 設定）、`.github/dependabot.yml`
+**搭配看的程式**：`backend/routes/auth.py:220～222`（`assert user.id is not None` 的註解）、`backend/models.py:10`（`id: int | None` 的理由）、`backend/security.py:56`（`DUMMY_PASSWORD_HASH`）、`backend/pyproject.toml`（ruff、pyright 設定）、`.github/dependabot.yml`
 
 **前置**：前後端套件裝好、後端開著。讀 `PLAIN.md` 關卡 13。**先講名詞**：lint（掃寫法：沒用的 import、到不了的程式）、formatter（只管排版，全自動改，沒有爭論）、型別檢查（不跑程式，看型別對不對，最常抓「這個值有時候是 None」）。關卡 9 跑過 ruff 兩個、關卡 4 跑過 pytest，這關補 pyright 和前端。
 
 | 步 | 指令或操作 | 預期 | 看到之後講什麼 |
 | --- | --- | --- | --- |
 | 1 | 在 `backend`：`uv run pyright` | `0 errors, 0 warnings, 0 informations` | CI 的 Type check 那步 |
-| 2 | `routes\auth.py:191` 的 `assert user.id is not None` 整行刪掉，存檔，再 `uv run pyright`；然後 `git checkout -- routes/auth.py` | `3 errors`，指向後面用 `user_id` 的三行（`create_access_token`、`delete_expired_refresh_tokens`、`issue_refresh_token`），訊息有 `int \| None` | `models.py:10` 的 `id: int \| None`：剛 `User(...)` 還沒存進資料庫時真的是 None。那三個函式要 `int`。`assert` 做兩件事：對型別檢查器說「從這行起是 int」、執行時真的 None 就立刻炸。沒有它程式照跑、pytest 照綠（查出來的 user 永遠有 id），哪天傳進一個沒 commit 的物件才 500；pyright 把「哪天」提前到存檔當下 |
+| 2 | `routes\auth.py:222` 的 `assert user.id is not None` 整行刪掉，存檔，再 `uv run pyright`；然後 `git checkout -- routes/auth.py` | `3 errors`，指向後面用 `user_id` 的三行（`create_access_token`、`delete_expired_refresh_tokens`、`issue_refresh_token`），訊息有 `int \| None` | `models.py:10` 的 `id: int \| None`：剛 `User(...)` 還沒存進資料庫時真的是 None。那三個函式要 `int`。`assert` 做兩件事：對型別檢查器說「從這行起是 int」、執行時真的 None 就立刻炸。沒有它程式照跑、pytest 照綠（查出來的 user 永遠有 id），哪天傳進一個沒 commit 的物件才 500；pyright 把「哪天」提前到存檔當下 |
 | 3 | 在 `frontend`：`npm run format:check`、`npm run lint`、`npm run typecheck` | 三個都綠；eslint 和 tsc **沒輸出就是過** | 前端的三樣，`npm test` 留到關卡 16 |
 | 4 | 後端視窗開著，curl 登入兩次：不存在的 email `nobody@example.com`、存在的 email 打錯密碼；各跑兩三次，看 request log 的 `duration_ms` | **同一個範圍、差距沒有固定方向**（本機約 900～1100，第一次幾千是 Neon 冷啟動） | 兩條路都做「查一次資料庫 + 比對一次 bcrypt」：帳號不存在那條用 `DUMMY_PASSWORD_HASH` 對假雜湊照樣比一次。沒有它，不存在會少 100 毫秒、穩定地比較快，量幾十次就能列出哪些 email 有註冊。本機 Neon 來回的抖動比 100 毫秒大所以看不太出來；正式環境資料庫同機房（來回 1 毫秒）就很明顯。**不要預期「兩個都接近 100 毫秒」**（曾經這樣寫，本機看到的是 900 多） |
 
@@ -413,7 +413,7 @@
 
 ### 關卡 17：登入頻率限制（slowapi）
 
-**搭配看的程式**：`backend/routes/auth.py:104`、`:159`（register、login 上的 `@limiter.limit`）、`:167～173`（login 一開頭的每個帳號限制，步驟 8）、`backend/rate_limit.py`（`get_client_ip`，含 uvicorn 那段 ⚠️；下半是每個帳號的失敗次數）、`backend/main.py:81～90`（自己寫的 429 回應，`detail` 形狀和其他錯誤一致）、`main.py` 的 `/api/_ip`、`backend/Dockerfile:69` 與 `infra/k8s/base/deployment.yaml` 的 `--no-proxy-headers`、`render.yaml` 的 `TRUSTED_PROXY_HOPS=2`
+**搭配看的程式**：`backend/routes/auth.py:135`、`:190`（register、login 上的 `@limiter.limit`）、`:199～205`（login 一開頭的每個帳號限制，步驟 8）、`backend/rate_limit.py`（`get_client_ip`，含 uvicorn 那段 ⚠️；下半是每個帳號的失敗次數）、`backend/main.py:81～90`（自己寫的 429 回應，`detail` 形狀和其他錯誤一致）、`main.py` 的 `/api/_ip`、`backend/Dockerfile:69` 與 `infra/k8s/base/deployment.yaml` 的 `--no-proxy-headers`、`render.yaml` 的 `TRUSTED_PROXY_HOPS=2`
 
 **前置**：後端跑起來。讀 `PLAIN.md` 關卡 17。**先講名詞**：頻率限制（rate limit，超過回 429）、slowapi（端點上一行 `@limiter.limit("10/minute")`，計數存記憶體）、key（誰算同一個人，這裡用 IP）、代理（中間轉手的人，每轉一手在 `X-Forwarded-For` 尾巴接上「我看到的來源」）。每次改 `.env` 都要 `Ctrl+C` 重啟；一分鐘窗口內打過登入的話先等一分鐘。**開始前 `.env` 先加 `LOGIN_FAILURE_LIMIT=1000/minute`**：2026-12 起同一個 email 15 分鐘錯 10 次也會 429，步驟 1～7 只看 IP 這層，不調鬆的話步驟 3、7 會先被帳號那層擋、全部 `429`（實測過）。步驟 8 再拿掉。
 
@@ -426,7 +426,8 @@
 | 5 | `Ctrl+C`，`uv run uvicorn main:app --reload --port 8000 --no-proxy-headers`，再打步驟 4 | `x_forwarded_for` 還是 `1.2.3.4`，`client_host`、`rate_limit_key` 變回 `127.0.0.1` | 兩層都讀會打架，只留一層：IP 只由 `rate_limit.py` 決定。這次之後 Dockerfile 與 k8s 都明寫了這個參數 |
 | 6 | 同一個後端（帶 `--no-proxy-headers`），重做步驟 3 | `429`、`429` | 這才是 `hops=0` 該有的樣子：換假 IP 沒用，全算在 127.0.0.1 |
 | 7 | `.env` 加 `TRUSTED_PROXY_HOPS=1`，重啟（帶 `--no-proxy-headers`），等窗口過，重做步驟 3；先讓他猜 | `429`、`401` | 本機沒代理卻設 1，最右邊那段是客人自己填的，換假 IP 就是新的人。hops 必須剛好等於實際段數：太多拿到客人可控的、太少拿到代理的（大家共用）。本機 0、線上 2 |
-| 8 | **每個帳號的限制**（2026-12 加的）：`.env` 刪 `LOGIN_FAILURE_LIMIT`、`TRUSTED_PROXY_HOPS=1` 留著，重啟（帶 `--no-proxy-headers`）。每次換一個假 IP 猜同一個帳號：`1..10 \| ForEach-Object { curl.exe -s -o NUL -w "%{http_code}`n" localhost:8000/api/auth/login -H "X-Forwarded-For: 9.9.9.$_" -H "Content-Type: application/json" -d '{\"email\":\"a@b.com\",\"password\":\"wrongpass\"}' }`，再換 `9.9.9.11`、加 `-i` 打一次；先讓他猜 | 10 個 `401`；第 11 次 `429`、`retry-after: 898` 左右、`{"detail":"這個帳號登入失敗次數太多，請稍後再試"}` | 步驟 7 證明了信錯一段的話，換假 IP 就是新的人，IP 的限制永遠到不了。線上 hops=2 是對的，但有人跳過 Vercel 直接打 Render 網址、自己填標頭，效果一樣。所以 `rate_limit.py` 下半另外按 **email** 數失敗次數：15 分鐘 10 次（OWASP 建議 5～10），不管從哪個 IP 來。檢查在比對密碼**之前**：被擋的期間密碼對也進不去（不然攻擊者看「這次不是 429」就知道猜中了），不存在的 email 也照樣數（不洩漏誰有註冊）；成功登入清零。代價：別人能故意把你的帳號擋 15 分鐘，所以是時間到自己解開，不是鎖死。還擋不住的：一組常見密碼輪流試很多帳號（password spraying），見 `HANDOFF.md` 第 9 節 |\n| 收拾 | `.env` 刪 `TRUSTED_PROXY_HOPS=1` 和 `ENABLE_DEBUG_ENDPOINTS=true`，平常的指令重啟 | | |
+| 8 | **每個帳號的限制**（2026-12 加的）：`.env` 刪 `LOGIN_FAILURE_LIMIT`、`TRUSTED_PROXY_HOPS=1` 留著，重啟（帶 `--no-proxy-headers`）。每次換一個假 IP 猜同一個帳號：`1..10 \| ForEach-Object { curl.exe -s -o NUL -w "%{http_code}`n" localhost:8000/api/auth/login -H "X-Forwarded-For: 9.9.9.$_" -H "Content-Type: application/json" -d '{\"email\":\"a@b.com\",\"password\":\"wrongpass\"}' }`，再換 `9.9.9.11`、加 `-i` 打一次；先讓他猜 | 10 個 `401`；第 11 次 `429`、`retry-after: 898` 左右、`{"detail":"這個帳號登入失敗次數太多，請稍後再試"}` | 步驟 7 證明了信錯一段的話，換假 IP 就是新的人，IP 的限制永遠到不了。線上 hops=2 是對的，但有人跳過 Vercel 直接打 Render 網址、自己填標頭，效果一樣。所以 `rate_limit.py` 下半另外按 **email** 數失敗次數：15 分鐘 10 次（OWASP 建議 5～10），不管從哪個 IP 來。檢查在比對密碼**之前**：被擋的期間密碼對也進不去（不然攻擊者看「這次不是 429」就知道猜中了），不存在的 email 也照樣數（不洩漏誰有註冊）；成功登入清零。而且是**先記一次、再比對密碼**（`reserve_login_attempt`）：如果是比完才記，比對要等 bcrypt，同時送 30 個猜測會 30 個都通過檢查（`test_rate_limit.py` 有一個同時送的測試）。代價：別人能故意把你的帳號擋 15 分鐘，所以是時間到自己解開，不是鎖死。還擋不住的：一組常見密碼輪流試很多帳號（password spraying），見 `HANDOFF.md` 第 9 節 |
+| 收拾 | `.env` 刪 `TRUSTED_PROXY_HOPS=1` 和 `ENABLE_DEBUG_ENDPOINTS=true`，平常的指令重啟 | | |
 
 **他會問的（2026-10-30 實際問了）**：
 - 「請求先從 Vercel 再透過 vite config 的 proxy 轉到 Render？中間又經過 Cloudflare？」→ **線上沒有 Vite**：本機轉發是 Vite `proxy`、線上是 Vercel `rewrites`，同一件事。Cloudflare 是 Render 的前門，算在 Render 那一側；hops 數的是**標頭裡被接上去的段數**，不是經過幾家公司（關卡 10 曾說「hops 在數 Vercel、Cloudflare、Render 這些層」，不準）。
@@ -441,7 +442,7 @@
 
 ### 關卡 18：SQL 與資料庫
 
-**搭配看的程式**：`backend/models.py:11`、`:22`、`:23`、`:32`（`index=True`、`unique=True`；32 是 2026-12 加的 `family_id`）、`backend/routes/auth.py:112`、`:176`（用 email 找人）、`:230`、`:291`（用雜湊找 refresh token）、`:75`、`:93～98`（用 user_id 刪）、`:86`（用 family_id 刪）、`:231`（`with_for_update()`）、`:247`（重複使用偵測）、`backend/dependencies.py:34`（主鍵）、`docs/labs/18-sql.sql`
+**搭配看的程式**：`backend/models.py:11`、`:22`、`:23`、`:35`（`index=True`、`unique=True`；35 是 2026-12 加的 `family_id`）、`backend/routes/auth.py:143`、`:208`（用 email 找人）、`:266`、`:328`（用雜湊找 refresh token；266 那行後半是 `with_for_update()`）、`:74`、`:92～97`（用 user_id 刪）、`:85`（用 family_id 刪）、`:114`（`lock_user` 用主鍵鎖使用者那一列，2026-12 加的）、`:282`（重複使用偵測）、`backend/dependencies.py:34`（主鍵）、`docs/labs/18-sql.sql`
 
 **前置**：Neon SQL Editor 能開，`docs/labs/18-sql.sql` 開著，不用起後端。讀 `PLAIN.md` 關卡 18。**名詞到那一步再講**（索引、系統表、`EXPLAIN ANALYZE`、N+1、交易、鎖、`FOR UPDATE`），開頭只講「一個 Neon 專案裡有好幾個資料庫」，附三列對照表（`-prod/neondb` 線上、`jwt-auth-demo/neondb` 本機、`jwt-auth-demo/jwtdemo_test` pytest）。這關只能在 `jwtdemo_test` 做；2026-10-20 第一次帶時在錯的資料庫查到「都沒有」，所以**第一步用 SQL 確認，不靠看畫面**。
 
@@ -470,19 +471,19 @@
 - 「RUN 旁邊的 `EXPLAIN` 跟 `EXPLAIN ANALYZE` 按鈕差別？」→ `EXPLAIN` 不執行、只有估計值；`EXPLAIN ANALYZE` 真的跑一次、多了實際值，按鈕版輸出是 JSON（多了 Neon 自己的 `Prefetch`、`File Cache` 欄位）。**對 `DELETE` / `UPDATE` 按它資料會真的動**。他當時先按 Run 清完、再按 `EXPLAIN ANALYZE`，所以看到 `Actual Rows: 0`、`Rows Removed by Filter: 1`；順便講表只剩 1 列卻還讀 468 頁：刪除只是標記，要等 VACUUM 收空間，和「只讀的人看得到舊版本」是同一個設計。
 
 **收尾一句話**：索引是另外維護的目錄，看 `Buffers` 分冷熱；N+1 慢在趟數；同一列要讀、檢查、再改，讀的時候就鎖住。
-**題目**（三題）：(1) 拿掉 `models.py:23` 的 `index=True`，`routes/auth.py` 哪些動作會變成一列一列看 → 不只答「user_id」，要答動作：`revoke_all_refresh_tokens`（`:75`；登出所有裝置 `:320`、改密碼 `:361`）與 `delete_expired_refresh_tokens`（`:93～98`；每次登入 `:202`）。換票時的重複使用偵測 2026-12 起改用 `family_id` 刪（`:86`），走的是 `models.py:32` 那個索引，不受影響；(2) 第十四步 B 拿掉 `FOR UPDATE` 會怎樣 → 不等、讀到 A 提交前的 `false`，兩個換票請求都成功，重複使用偵測失效；(3) 怎麼判斷是冷熱不是查詢變快 → `Buffers` 那行，`read` 是去儲存層拿、`hit` 是記憶體裡就有，頁數一樣只是來源不同。
+**題目**（三題）：(1) 拿掉 `models.py:23` 的 `index=True`，`routes/auth.py` 哪些動作會變成一列一列看 → 不只答「user_id」，要答動作：`revoke_all_refresh_tokens`（`:74`；登出所有裝置 `:361`、改密碼 `:406`）與 `delete_expired_refresh_tokens`（`:92～97`；每次登入 `:236`）。換票時的重複使用偵測 2026-12 起改用 `family_id` 刪（`:85`），走的是 `models.py:35` 那個索引，不受影響；(2) 第十四步 B 拿掉 `FOR UPDATE` 會怎樣 → 不等、讀到 A 提交前的 `false`，兩個換票請求都成功，重複使用偵測失效；(3) 怎麼判斷是冷熱不是查詢變快 → `Buffers` 那行，`read` 是去儲存層拿、`hit` 是記憶體裡就有，頁數一樣只是來源不同。
 **動手玩**：`LEARNING.md` 關卡 18 的 3（`DB_ECHO=true` 對照 SQL 和程式）。要起後端，先跑 `scripts\setup.ps1` 把套件更新到最新的 main。
 
 ### 關卡 19：HTTP 與瀏覽器規則
 
-**搭配看的程式**：`backend/routes/auth.py:35～45`（`set_refresh_cookie`）、`backend/dependencies.py:10`（`HTTPBearer`，沒帶標頭回 `"Not authenticated"`）、`:24～30`（token 錯或過期都回同一句 `"Invalid or expired token"`）、`backend/security.py:62～64`（`sub`、`iat`、`exp`）、`:72`（`jwt.decode` 限定演算法）、`backend/main.py:114～120`（`CORSMiddleware`）、`:149`（`X-Request-ID`）、`:153`（`no-store`）、`backend/config.py:40`（`cors_origins`）、`:43`（`cookie_secure`）、`render.yaml:30`（`COOKIE_SECURE`）、`:52`（線上不用設 CORS 的理由）、`frontend/vercel.json`、`frontend/vite.config.ts:32`（`proxy`）
+**搭配看的程式**：`backend/routes/auth.py:34～44`（`set_refresh_cookie`）、`backend/dependencies.py:10`（`HTTPBearer`，沒帶標頭回 `"Not authenticated"`）、`:24～30`（token 錯或過期都回同一句 `"Invalid or expired token"`）、`backend/security.py:62～64`（`sub`、`iat`、`exp`）、`:72`（`jwt.decode` 限定演算法）、`backend/main.py:114～120`（`CORSMiddleware`）、`:149`（`X-Request-ID`）、`:153`（`no-store`）、`backend/config.py:40`（`cors_origins`）、`:43`（`cookie_secure`）、`render.yaml:30`（`COOKIE_SECURE`）、`:52`（線上不用設 CORS 的理由）、`frontend/vercel.json`、`frontend/vite.config.ts:32`（`proxy`）
 
 **前置**：後端跑起來（不用 `--no-proxy-headers`）、帳號 `t@test.com` 存在。讀 `PLAIN.md` 關卡 19。**先講名詞**：請求 / 回應的四個部分（請求行或狀態行、標頭、空行、內容，用寄信比喻），`-v` 的 `>`、`<`、`*`。CORS 的名詞（來源、同源政策、CORS、預檢）留到第 8 步再講。
 
 | 步 | 指令或操作 | 預期（2026-11-03 實際） | 看到之後講什麼 |
 | --- | --- | --- | --- |
 | 1 | `curl.exe -v localhost:8000/api/auth/login -H "Content-Type: application/json" -d '{\"email\":\"t@test.com\",\"password\":\"Passw0rd!x\"}'` | `*` 先試 `::1` 再連 `127.0.0.1`；`> POST /api/auth/login HTTP/1.1`、`Content-Length: 46`；`< HTTP/1.1 200 OK`、`set-cookie`、`x-ratelimit-*`、`vary: Origin`、`x-request-id`、`cache-control: no-store`；最後 JSON | 逐行對表：`-d` 讓 curl 自動用 POST；46 = JSON 的字數；`-v` 不印內容只說送出了。回應每一行標頭是哪一關加的（17、11、19、CORS）。`no-store` 為什麼：含 token 的回應被瀏覽器或代理存起來，下一個人會拿到。原本的第 3 步（三個標頭）在這步一起看完 |
-| 2 | 看 `set-cookie` 那行，**讓他自己**把 `routes/auth.py:37～45` 五個參數對到五段，再問 `604800` 幾天、`Secure` 為什麼沒出現 | `HttpOnly; Max-Age=604800; Path=/api/auth; SameSite=lax`，本機沒有 `Secure` | 他答對方向，要補精確：`HttpOnly` 瀏覽器照存照送、只是 JS 讀不到；`SameSite` 是「同站」不是「同網域」，`lax` 擋跨站 POST、點連結（GET 導覽）仍帶；`Max-Age` 是**瀏覽器**保留多久，後端 `expires_at` 是另一個時鐘；`Path` 是「網址開頭是 `/api/auth` 才帶」（他只答「api 端點」） |
+| 2 | 看 `set-cookie` 那行，**讓他自己**把 `routes/auth.py:36～44` 五個參數對到五段，再問 `604800` 幾天、`Secure` 為什麼沒出現 | `HttpOnly; Max-Age=604800; Path=/api/auth; SameSite=lax`，本機沒有 `Secure` | 他答對方向，要補精確：`HttpOnly` 瀏覽器照存照送、只是 JS 讀不到；`SameSite` 是「同站」不是「同網域」，`lax` 擋跨站 POST、點連結（GET 導覽）仍帶；`Max-Age` 是**瀏覽器**保留多久，後端 `expires_at` 是另一個時鐘；`Path` 是「網址開頭是 `/api/auth` 才帶」（他只答「api 端點」） |
 | — | 原本的第 4 步（關卡 1 換票四步）跳過：關卡 1 重帶時做過 | | |
 | 3 | `curl.exe -s -c jar.txt` 登入，再 `curl.exe -v -b jar.txt localhost:8000/api/me` | `>` 沒有 `Cookie:`；`401`、`www-authenticate: Bearer`、`{"detail":"Not authenticated"}`；沒有 `x-ratelimit-*` | `"Not authenticated"` 是 `HTTPBearer` 找不到標頭擋下的，`get_current_user` 沒跑（和 `"Invalid or expired token"` 不同）。**但沒有 `Cookie:` 也可能是 jar 沒存到**（他換了資料夾跑），要做對照組 |
 | 4 | 同資料夾 `curl.exe -v -b jar.txt -X POST localhost:8000/api/auth/refresh` | `> Cookie: refresh_token=...`；`200`、新的 `set-cookie`、`* Replaced cookie` | 對照組成立：帶不帶完全由 `Path` 決定。**提醒**：沒加 `-c jar.txt`，新票只換在 curl 記憶體，jar 裡是已撤銷的舊票，再拿去換就是重複使用（全刪）；關卡 1 用 `-b jar.txt -c jar.txt` 就是為此。換票也沒有頻率限制 |
@@ -654,7 +655,7 @@
 
 ### 關卡 24：非同步訊息（transactional outbox → Kafka、冪等）
 
-**搭配看的程式**：`backend/outbox.py`（開頭的註解就是講義；順序：`enqueue` → `publish_pending` → `run_worker` → `handle_event` → `run_consumer`）；`backend/routes/auth.py` 第 121～153 行（上限檢查、`flush` → `enqueue` → `commit` → `wake_worker`）；`backend/models.py` 的 `OutboxEvent`、`ProcessedEvent`；`backend/main.py` 的 `lifespan`（inline 模式）；`backend/worker.py`、`consumer.py`；`infra/compose.yaml` 的 messaging profile 四個服務；`.github/workflows/infra.yml` 的 `messaging` job；`render.yaml` 的三個新變數
+**搭配看的程式**：`backend/outbox.py`（開頭的註解就是講義；順序：`enqueue` → `publish_pending` → `run_worker` → `handle_event` → `run_consumer`）；`backend/routes/auth.py` 第 152～184 行（上限檢查、`flush` → `enqueue` → `commit` → `wake_worker`）；`backend/models.py` 的 `OutboxEvent`、`ProcessedEvent`；`backend/main.py` 的 `lifespan`（inline 模式）；`backend/worker.py`、`consumer.py`；`infra/compose.yaml` 的 messaging profile 四個服務；`.github/workflows/infra.yml` 的 `messaging` job；`render.yaml` 的三個新變數
 
 **前置**：三條路線，預期值一樣。**Mac 路線**同關卡 21（Docker）。**本機路線（不用 Docker，Windows 也行）**：關卡 0 的本機後端跑得起來就夠，看的是「沒有 Kafka 時事件印到 log」那一段，Redpanda 的部分看 CI。**VM 路線**看 Actions。指令都在 repo 根目錄下。
 

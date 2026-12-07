@@ -329,7 +329,8 @@ user                              refreshtoken
 
 ```
 cookie 裡的 refresh token
-→ 雜湊後查 DB，並鎖住這一列（with_for_update）
+→ 雜湊後查出票是誰的，先鎖住這個人（lock_token_owner → lock_user）
+→ 再查這張票，並鎖住這一列（with_for_update）
 → 找不到 → 401
 → 已經 revoked（用過了）→ 🚨 可能被偷了！刪掉這次登入換出來的所有 refresh token（同一個 family_id）→ 401
 → 過期 → 刪掉 → 401
@@ -346,6 +347,8 @@ cookie 裡的 refresh token
 - 這就是為什麼用過的 token 標記 `revoked`，而不是直接刪掉：要留著才認得出「這張用過了」
 
 **⭐⭐ `with_for_update()`**：同一張卡同時來兩個請求時，第二個要等第一個做完才能讀。不然兩個都會換成功。
+
+**⭐⭐ 先鎖使用者（`lock_user`，2026-12 加的）**：`with_for_update()` 只鎖「這一張」。換票換到一半（新票寫進去了、還沒 commit）時，另一個請求來撤銷（重複使用偵測、登出所有裝置、改密碼），它的 DELETE 等到鎖之後**看不到那張新票**（Postgres 預設的隔離等級下，一句 SQL 只看得到它開始時已經 commit 的資料），新票就漏掉了，攻擊者一直換票就有機會躲過偵測。所以會改 refresh token 的操作都先鎖使用者那一列，同一個人的操作排隊、一次一個。
 
 **⭐⭐ `MissingGreenlet` 的坑**
 - `commit()` 之後，物件的屬性會「過期」，再讀會觸發重新查詢資料庫，在 async 裡會直接報錯（500）
@@ -368,7 +371,7 @@ cookie 裡的 refresh token
 
 | API | 要帶 access token 嗎 | 做什麼 | 影響範圍 |
 |---|---|---|---|
-| `POST /api/auth/logout` | ❌ 靠 cookie | 刪掉這張 refresh token、清 cookie | 這台裝置 |
+| `POST /api/auth/logout` | ❌ 靠 cookie | 刪掉這次登入換出來的整組 refresh token（同一個 `family_id`；2026-12 以前只刪送來的這張）、清 cookie | 這台裝置 |
 | `POST /api/auth/logout-all` | ✅ | 刪掉這個人**所有** refresh token | 所有裝置 |
 | `POST /api/auth/change-password` | ✅ | 改密碼 → 刪掉所有 refresh token → **幫這台發一張新的** | 其他裝置登出，這台保持登入 |
 

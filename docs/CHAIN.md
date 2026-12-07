@@ -66,6 +66,7 @@
 - refresh token 存 localStorage：XSS 一拿就走。要 HttpOnly cookie。
 - 沒有輪替：被偷的 refresh token 可以用到過期。
 - 有輪替但前端沒有 single-flight（和跨分頁的鎖）：同時三個請求、或兩個分頁都去 refresh，晚到的就被當成重複使用，那次登入整組作廢、被登出。
+- 撤銷 refresh token（重複使用偵測、登出所有裝置、改密碼）時沒有和進行中的換票排隊：換票換到一半剛寫進去的新票，撤銷的 DELETE 看不到，漏掉了。範本是先鎖使用者那一列（`routes/auth.py` 的 `lock_user`）。
 - 登入請求走了「會自動 refresh 的那個 client」：密碼錯的 401 被當成 token 過期。
 - 測試連到正式資料庫：測試會清空資料表。測試用的連線字串要另外一個，而且程式要擋「兩個相同」。
 

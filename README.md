@@ -244,7 +244,7 @@ npm run dev
 3. 首頁會帶 `Authorization: Bearer <token>` 呼叫 `/me`，顯示使用者資料
 4. **重新整理頁面** → 前端啟動時呼叫 `/auth/refresh`，靠 cookie 自動恢復登入
 5. 「帳號設定」頁可以修改密碼、登出所有裝置
-6. 按導覽列的「登出」→ 刪掉 DB 裡的 refresh token 並清 cookie，回到登入頁
+6. 按導覽列的「登出」→ 刪掉 DB 裡這次登入的 refresh token（換過票的舊列也一起）並清 cookie，回到登入頁
 7. 沒登入時直接打開 `/settings` → 被導到登入頁，登入後自動回到 `/settings`
 
 ### 想觀察 access token 過期後自動 refresh？
