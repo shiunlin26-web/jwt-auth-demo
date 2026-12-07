@@ -8,12 +8,14 @@ import asyncio
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from conftest import test_engine
 from helpers import EMAIL, PASSWORD, auth_header, login, register
 from sqlalchemy import text
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+import routes.auth
 from models import RefreshToken
 
 
@@ -245,6 +247,23 @@ async def test_登出只影響自己這台裝置(make_client):
     assert res.status_code == 200  # 電腦不受影響
 
 
+async def test_登出時送的是已經換過的舊票_那次登入的票全部作廢(make_client):
+    # 【修正 2026-12】票被偷、小偷先換了票；本人按登出，送的是那張已經換過的舊票。
+    # 原本登出只刪「送來的那一張」：證據刪掉了，小偷換到的新票還能一直用下去
+    device = make_client()
+    await register(device)
+    await login(device)
+    stolen = device.cookies.get("refresh_token")
+    res = await make_client(cookies={"refresh_token": stolen}).post("/api/auth/refresh")
+    assert res.status_code == 200  # 小偷先換
+    thief = make_client(cookies={"refresh_token": res.cookies["refresh_token"]})  # 手上是換到的新票
+
+    assert (await device.post("/api/auth/logout")).status_code == 204
+
+    assert (await thief.post("/api/auth/refresh")).status_code == 401
+    assert await count_refresh_tokens() == 0
+
+
 # ---------- 關卡 3：登出所有裝置 ----------
 
 
@@ -384,3 +403,99 @@ async def test_email不分大小寫(client):
 
     res = await login(client, email="MIXED.CASE@example.com")
     assert res.status_code == 200  # 用哪種大小寫都登得進去
+
+
+# ---------- 【修正 2026-12】同一個人有兩個請求同時在改 refresh token ----------
+# 這幾個測試讓兩個請求在資料庫裡真的交錯：第一個請求換票換到一半停住（舊票改成已用、新票寫進去了，
+# 還沒 commit），等第二個請求進來、在資料庫裡排隊等鎖，再讓第一個做完。
+# 第二個請求是「撤銷」（重複使用偵測、登出所有裝置、改密碼）：第一個剛換出來的新票也要一起作廢。
+
+
+class PausedRotation:
+    def __init__(self) -> None:
+        self.paused = asyncio.Event()  # 第一個請求停住了
+        self.resume = asyncio.Event()  # 測試說可以繼續了
+
+
+def pause_next_rotation(monkeypatch: pytest.MonkeyPatch) -> PausedRotation:
+    """讓「下一次」發新票停在寫進資料庫之後、commit 之前。之後再發票就不停了"""
+    state = PausedRotation()
+    original = routes.auth.issue_refresh_token
+
+    async def issue_and_pause(session, user_id, family_id=None):
+        token = await original(session, user_id, family_id)
+        if not state.paused.is_set():
+            await session.flush()  # 真的寫進資料庫：這個交易現在握著這幾列的鎖
+            state.paused.set()
+            await state.resume.wait()
+        return token
+
+    monkeypatch.setattr(routes.auth, "issue_refresh_token", issue_and_pause)
+    return state
+
+
+async def wait_until_waiting_for_lock(request: asyncio.Task) -> None:
+    """等到第二個請求在資料庫裡排隊等鎖（真的撞上第一個了）；它沒等就做完的話也不用再等"""
+    async with test_engine.connect() as conn:
+        for _ in range(250):
+            waiting = await conn.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+                )
+            )
+            if waiting or request.done():
+                return
+            # 每查一次就結束這個交易：pg_stat_activity 在同一個交易裡第一次查之後就固定是那份快照，
+            # 不結束的話，第一次查時第二個請求還沒開始等，之後永遠看到 0（這個測試偶爾卡住就是這樣）
+            await conn.rollback()
+            await asyncio.sleep(0.02)
+    raise AssertionError("5 秒內第二個請求沒有在等鎖，也沒有做完")
+
+
+async def test_換票換到一半時偵測到重複使用_剛換出來的新票也要作廢(make_client, monkeypatch):
+    # 攻擊者只要一直換票，就常常會有一次換票「正在進行」；偵測到重複使用時如果漏掉那張新票，
+    # 攻擊者就躲過了重複使用偵測
+    device = make_client()
+    await register(device)
+    await login(device)
+    stolen = device.cookies.get("refresh_token")
+    await device.post("/api/auth/refresh")  # stolen 作廢，device 拿到新票
+    thief = make_client(cookies={"refresh_token": stolen})
+    rotation_state = pause_next_rotation(monkeypatch)
+
+    rotation = asyncio.create_task(device.post("/api/auth/refresh"))
+    await asyncio.wait_for(rotation_state.paused.wait(), 5)
+    reuse = asyncio.create_task(thief.post("/api/auth/refresh"))
+    await wait_until_waiting_for_lock(reuse)
+    rotation_state.resume.set()
+
+    assert (await rotation).status_code == 200  # 先開始的那個照常換到票
+    assert (await reuse).json()["detail"] == "Refresh token reused"
+    assert await count_refresh_tokens() == 0  # 剛換到的那張也在這一組裡，一起作廢
+    assert (await device.post("/api/auth/refresh")).status_code == 401
+
+
+@pytest.mark.parametrize("action", ["logout-all", "change-password"])
+async def test_換票換到一半時登出所有裝置或改密碼_剛換出來的新票也要作廢(
+    make_client, monkeypatch, action
+):
+    phone, laptop = make_client(), make_client()
+    await register(phone)
+    token = (await login(phone)).json()["access_token"]
+    await login(laptop)
+    rotation_state = pause_next_rotation(monkeypatch)
+
+    rotation = asyncio.create_task(laptop.post("/api/auth/refresh"))
+    await asyncio.wait_for(rotation_state.paused.wait(), 5)
+    if action == "logout-all":
+        revoke = asyncio.create_task(phone.post("/api/auth/logout-all", headers=auth_header(token)))
+    else:
+        revoke = asyncio.create_task(change_password(phone, token, PASSWORD, "new-password-1"))
+    await wait_until_waiting_for_lock(revoke)
+    rotation_state.resume.set()
+
+    assert (await rotation).status_code == 200
+    assert (await revoke).status_code in (200, 204)
+    # 電腦剛換到的新票也要作廢：「登出所有裝置」「改密碼」就是要所有其他裝置重新登入
+    assert (await laptop.post("/api/auth/refresh")).status_code == 401
