@@ -236,12 +236,17 @@ async def health(session: AsyncSession = Depends(get_session)):
         logger.exception("health check: database unreachable")
         db_status = "error"
 
-    return {
+    body = {
         "status": "ok" if db_status == "ok" else "degraded",
         "db": db_status,
         "migration": migration,
         "version": settings.app_version,
     }
+    # 【修正 2026-12】不能服務就回 503：監控工具（k8s 的 readinessProbe、uptime 監測）只看狀態碼，
+    # 原本一律 200，資料庫斷了也被當成「能服務」。內容照樣回，人看得到是哪一項壞了
+    if db_status != "ok":
+        return JSONResponse(status_code=503, content=body)
+    return body
 
 
 @api.get("/_boom", include_in_schema=False)

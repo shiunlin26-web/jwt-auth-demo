@@ -38,18 +38,38 @@ export const api = axios.create({ baseURL: API_URL, withCredentials: true });
 // ============================================================
 // 【關卡 1】single-flight：同一時間只送出一個 refresh 請求。
 // 這個 axios 不會幫你做，所以保留手寫的版本（邏輯跟第 6 關一模一樣）。
+//
+// 【修正 2026-12】兩個修正（測試在 refresh.test.ts）：
+// 1. 跨分頁排隊：single-flight 的變數每個分頁各一份，管不到別的分頁。同一個瀏覽器的分頁共用同一個
+//    refresh cookie，兩個分頁同時拿同一張票去換，後端會把晚到的當成「舊票被重用」、整次登入作廢。
+//    navigator.locks 是瀏覽器內建、同一個網站所有分頁共用的鎖：拿到鎖才送 refresh，送完才放開。
+//    排在後面的分頁拿到鎖時，前一個分頁的 Set-Cookie 已經生效，送出去的是新票。
+// 2. 只有 401 才算「沒登入」：網路斷線、5xx（例如 Render 冷啟動）時票可能還是好的，
+//    原本一律回 null，攔截器就把人登出了。現在這兩種情況把錯誤往外丟，由呼叫端顯示錯誤。
+
+const REFRESH_LOCK = "auth-refresh";
+
+/** 送一次 refresh。回傳新的 access token；後端回 401（沒有票、過期、被撤銷）回 null；其他錯誤往外丟 */
+function postRefresh(): Promise<string | null> {
+  return publicApi
+    .post<TokenResponse>("/auth/refresh")
+    .then((res) => res.data.access_token)
+    .catch((error: unknown) => {
+      if (axios.isAxiosError(error) && error.response?.status === 401) return null;
+      throw error;
+    });
+}
 
 let refreshPromise: Promise<string | null> | null = null;
 
 export function refreshAccessToken(): Promise<string | null> {
   if (!refreshPromise) {
-    refreshPromise = publicApi
-      .post<TokenResponse>("/auth/refresh")
-      .then((res) => res.data.access_token)
-      .catch(() => null) // 401 或網路錯誤都當作 refresh 失敗
-      .finally(() => {
-        refreshPromise = null;
-      });
+    // 舊瀏覽器（Safari 15.4 以前）沒有 navigator.locks：退回只有同分頁的 single-flight
+    const request =
+      "locks" in navigator ? navigator.locks.request(REFRESH_LOCK, postRefresh) : postRefresh();
+    refreshPromise = request.finally(() => {
+      refreshPromise = null;
+    });
   }
   return refreshPromise;
 }
@@ -85,9 +105,10 @@ api.interceptors.response.use(
     }
     original._retry = true;
 
+    // 【修正 2026-12】refresh 遇到網路錯誤或 5xx 會丟出錯誤：不清登入狀態，把那個錯誤交給呼叫端顯示
     const newToken = await refreshAccessToken();
     if (!newToken) {
-      // refresh 也失敗（refresh token 過期或被撤銷）→ 登入過期
+      // refresh 回 401（refresh token 過期或被撤銷）→ 登入過期
       useAuthStore.getState().clearSession("登入已過期，請重新登入");
       throw error;
     }

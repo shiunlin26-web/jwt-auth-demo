@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
@@ -11,7 +12,11 @@ from database import get_session
 from dependencies import get_current_user
 from models import RefreshToken, User
 from outbox import enqueue, wake_worker
-from rate_limit import limiter
+from rate_limit import (
+    clear_login_failures,
+    limiter,
+    reserve_login_attempt,
+)
 from schemas import ChangePasswordRequest, Token, UserCreate, UserLogin, UserRead
 from security import (
     DUMMY_PASSWORD_HASH,
@@ -39,14 +44,21 @@ def set_refresh_cookie(response: Response, token: str) -> None:
     )
 
 
-async def issue_refresh_token(session: AsyncSession, user_id: int) -> str:
-    """【關卡 1】產生新的 refresh token，DB 存雜湊，回傳原始字串（要放進 cookie）"""
+async def issue_refresh_token(
+    session: AsyncSession, user_id: int, family_id: uuid.UUID | None = None
+) -> str:
+    """【關卡 1】產生新的 refresh token，DB 存雜湊，回傳原始字串（要放進 cookie）
+
+    【修正 2026-12】family_id：refresh 換票時傳入舊票的 family_id（同一次登入）；
+    登入、改密碼不傳，開一組新的（一次新的登入）
+    """
     token = create_refresh_token()
     session.add(
         RefreshToken(
             token_hash=hash_token(token),
             user_id=user_id,
             expires_at=refresh_token_expiry(),
+            family_id=family_id or uuid.uuid4(),
         )
     )
     return token
@@ -54,12 +66,23 @@ async def issue_refresh_token(session: AsyncSession, user_id: int) -> str:
 
 async def revoke_all_refresh_tokens(session: AsyncSession, user_id: int) -> None:
     """【關卡 3】刪掉某個使用者的所有 refresh token = 所有裝置都要重新登入
-    （重複使用偵測、登出所有裝置、改密碼都會用到，所以抽成共用函式）
+    （登出所有裝置、改密碼都會用到，所以抽成共用函式）
     注意：只有排進待辦，呼叫的人要自己 commit
     """
     # 【關卡 13】col()：告訴型別檢查器「這是資料表的欄位，不是普通的 int」，
     # 否則 pyright 會把 RefreshToken.user_id == user_id 當成普通的 bool 比較而報錯。執行結果完全一樣
     await session.exec(delete(RefreshToken).where(col(RefreshToken.user_id) == user_id))
+
+
+async def revoke_refresh_token_family(session: AsyncSession, family_id: uuid.UUID) -> None:
+    """【修正 2026-12】刪掉同一次登入換出來的所有 refresh token = 只有那台裝置要重新登入
+
+    重複使用偵測用的。原本用 revoke_all_refresh_tokens，一台裝置的舊票被重用，所有裝置一起登出；
+    但伺服器分不出重用的是小偷還是那台裝置自己（例如回應在網路上掉了、前端拿舊票重試），
+    RFC 9700（OAuth 2.0 安全最佳實務）4.14 節的做法也是撤銷「那次授權」的票，不是使用者的全部。
+    注意：只有排進待辦，呼叫的人要自己 commit
+    """
+    await session.exec(delete(RefreshToken).where(col(RefreshToken.family_id) == family_id))
 
 
 async def delete_expired_refresh_tokens(session: AsyncSession, user_id: int) -> None:
@@ -72,6 +95,38 @@ async def delete_expired_refresh_tokens(session: AsyncSession, user_id: int) -> 
             col(RefreshToken.expires_at) < datetime.now(timezone.utc),
         )
     )
+
+
+async def lock_user(session: AsyncSession, user_id: int) -> None:
+    """【修正 2026-12】鎖住這個使用者那一列，直到 commit 或 rollback
+
+    會新增或刪除 refresh token 的地方（登入、換票、登出、登出所有裝置、改密碼）都先呼叫這個，
+    同一個人的這些操作就會排隊，一次做一個。
+
+    為什麼要排隊：Postgres 預設的隔離等級（READ COMMITTED）下，一句 SQL 只看得到「這句開始時」已經 commit 的資料。
+    換票換到一半（舊票改成已用、新票寫進去了，還沒 commit）的時候，另一個請求來撤銷（偵測到重複使用、
+    登出所有裝置、改密碼），它的 DELETE 會等舊票那一列的鎖；等到了，卻看不到那張新票，新票就漏掉了。
+    攻擊者只要一直換票，就有機會躲過重複使用偵測（tests/test_auth.py 有讓兩個請求真的交錯的測試）。
+    先鎖使用者：後到的請求在第一句就開始等，等到時前一個已經 commit，接下來每一句都看得到那張新票。
+
+    順序固定「先鎖使用者、再碰票」，兩個請求不會各拿一個鎖、互相等對方（deadlock）。
+    """
+    await session.exec(select(User.id).where(col(User.id) == user_id).with_for_update())
+
+
+async def lock_token_owner(session: AsyncSession, token_hash: str) -> None:
+    """【修正 2026-12】換票、登出時手上只有票：先查出票是誰的，再鎖住那個人（lock_user）
+
+    這裡只查 user_id 一個欄位，不載入整張票：鎖到之前，票可能已經被前一個請求改過或刪掉，
+    鎖到之後再讀一次才是最新的。（如果這裡就載入了，同一個 session 再查一次時
+    SQLAlchemy 會沿用已經載入的那個物件，不會換成資料庫裡最新的值）
+    """
+    result = await session.exec(
+        select(RefreshToken.user_id).where(col(RefreshToken.token_hash) == token_hash)
+    )
+    user_id = result.first()
+    if user_id is not None:
+        await lock_user(session, user_id)
 
 
 # 【關卡 17】註冊也限制：不然可以用腳本灌一堆假帳號。
@@ -139,6 +194,16 @@ async def login(
     response: Response,
     session: AsyncSession = Depends(get_session),
 ):
+    # 【修正 2026-12】這個帳號最近失敗太多次：先擋，連密碼都不比對（rate_limit.py 有說明為什麼 IP 限制不夠）。
+    # 沒擋的話這次先算一次失敗、成功再清掉：先佔名額，同時送來的猜測才不會一起溜過去
+    retry_after = reserve_login_attempt(data.email)
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="這個帳號登入失敗次數太多，請稍後再試",
+            headers={"Retry-After": str(retry_after)},
+        )
+
     # 查用戶
     result = await session.exec(select(User).where(User.email == data.email))
     user = result.first()
@@ -151,6 +216,7 @@ async def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
+    clear_login_failures(data.email)  # 【修正 2026-12】成功了：剛剛佔的名額和之前打錯的都不再算
     # 【關卡 13】User.id 的型別是 int | None（新物件還沒存進 DB 時是 None），
     # 從 DB 查出來的一定有值。assert 告訴型別檢查器這件事，也在不該發生時立刻炸出來
     assert user.id is not None
@@ -159,6 +225,9 @@ async def login(
 
     # 簽 access token
     access_token = create_access_token(user_id)
+
+    # 【修正 2026-12】下面會刪過期的票、發新票：先鎖住這個人（lock_user 有說明為什麼）
+    await lock_user(session, user_id)
 
     # 【關卡 5】記錄最後登入時間（下面 commit 時一起寫入）
     user.last_login_at = datetime.now(timezone.utc)
@@ -188,12 +257,13 @@ async def refresh(
         )
 
     # 查 DB：先雜湊再比對
+    # 【修正 2026-12】先鎖住這張票的主人，再讀票：同一個人同時有別的請求在改票的話，排在它後面（lock_user 有說明）
+    token_hash = hash_token(refresh_token)
+    await lock_token_owner(session, token_hash)
     # with_for_update() 會把這一列鎖住直到 commit，
     # 同一個 token 同時來兩個請求時，第二個會等第一個做完才讀，不會兩個都換成功
     result = await session.exec(
-        select(RefreshToken)
-        .where(RefreshToken.token_hash == hash_token(refresh_token))
-        .with_for_update()
+        select(RefreshToken).where(RefreshToken.token_hash == token_hash).with_for_update()
     )
     rt = result.first()
 
@@ -207,9 +277,10 @@ async def refresh(
 
     # 【關卡 1】重複使用偵測：這個 token 已經換過了，卻又被拿來用
     # → 可能被偷了（正常使用者手上只會有最新的那個）
-    # → 把這個使用者所有 refresh token 全刪掉，所有裝置都要重新登入
+    # → 【修正 2026-12】把「這次登入」換出來的票全刪掉（同一個 family_id），那台裝置要重新登入；
+    #   其他裝置是別次登入、別的 family，不受影響（原本是刪掉這個人所有的票）
     if rt.revoked:
-        await revoke_all_refresh_tokens(session, rt.user_id)
+        await revoke_refresh_token_family(session, rt.family_id)
         await session.commit()  # 一定要在 raise 前 commit，raise 之後的程式碼不會執行
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -230,8 +301,9 @@ async def refresh(
     user_id = rt.user_id
 
     # 【關卡 1】輪替：舊的作廢、發一個新的
+    # 【修正 2026-12】新票沿用舊票的 family_id：還是同一次登入，只是換了一張票
     rt.revoked = True
-    new_refresh_token = await issue_refresh_token(session, user_id)
+    new_refresh_token = await issue_refresh_token(session, user_id, family_id=rt.family_id)
     await session.commit()
 
     set_refresh_cookie(response, new_refresh_token)
@@ -250,13 +322,18 @@ async def logout(
 ):
     # 刪掉 DB 裡的 refresh token（一樣先雜湊再查）
     if refresh_token:
+        token_hash = hash_token(refresh_token)
+        await lock_token_owner(session, token_hash)  # 【修正 2026-12】lock_user 有說明
         result = await session.exec(
-            select(RefreshToken).where(RefreshToken.token_hash == hash_token(refresh_token))
+            select(RefreshToken).where(RefreshToken.token_hash == token_hash)
         )
         rt = result.first()
         if rt:
             request.state.user_id = rt.user_id  # 【關卡 20】讓 request log 記下是誰
-            await session.delete(rt)
+            # 【修正 2026-12】刪掉「這次登入」換出來的整組票，不是只刪送來的這一張。
+            # 票被偷、小偷先換了票的話，本人登出時送的是已經換過的舊票：只刪這張等於把證據刪掉，
+            # 小偷換到的新票還能一直用。其他裝置是別次登入、別的 family，不受影響
+            await revoke_refresh_token_family(session, rt.family_id)
             await session.commit()
 
     # 清掉 cookie
@@ -280,6 +357,7 @@ async def logout_all(
     因為驗證 access token 不查 DB。等它過期、要 refresh 時才會失敗被登出。
     """
     assert current_user.id is not None
+    await lock_user(session, current_user.id)  # 【修正 2026-12】lock_user 有說明
     await revoke_all_refresh_tokens(session, current_user.id)
     await session.commit()
 
@@ -317,7 +395,11 @@ async def change_password(
     user_id = current_user.id
 
     # 3. 更新密碼
-    current_user.hashed_password = await hash_password(data.new_password)
+    # 【修正 2026-12】下面要撤銷、發新票：先鎖住這個人（lock_user 有說明）。
+    # 新密碼的雜湊先算好再鎖，bcrypt 那上百毫秒不佔著鎖
+    new_hashed_password = await hash_password(data.new_password)
+    await lock_user(session, user_id)
+    current_user.hashed_password = new_hashed_password
 
     # 4. 撤銷所有 refresh token → 其他裝置之後 refresh 會失敗、被登出
     #    （密碼可能就是因為外洩才改的，舊的登入狀態都不該再信任）

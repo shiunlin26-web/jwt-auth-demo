@@ -2,7 +2,8 @@
  * 【關卡 16】測 axios 攔截器：401 → refresh → 重送、single-flight、refresh 失敗
  *
  * 這些是第 1、6、8 關手動在 Network 分頁驗證過的行為，現在寫成程式，改攔截器時跑一次就知道有沒有壞。
- * 和後端 test_auth.py 的「舊的 refresh token 再被使用會撤銷全部」是同一件事的兩端。
+ * 和後端 test_auth.py 的「舊的 refresh token 再被使用會撤銷那次登入的所有 token」是同一件事的兩端。
+ * 【修正 2026-12】跨分頁排隊、只有 401 才登出這兩件事的測試在 refresh.test.ts。
  */
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";

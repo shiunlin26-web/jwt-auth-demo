@@ -82,3 +82,56 @@ test("登出後回到登入頁，再開首頁會被守門員擋回登入頁", as
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "登入" })).toBeVisible();
 });
+
+// 【修正 2026-12】同一個瀏覽器開兩個分頁，access token 過期後兩個同時打 API：兩個都拿同一張 refresh token 去換票。
+// 沒有跨分頁的鎖時，後端把晚到的那個當成「舊票被重用」，那次登入整組作廢，那個分頁被登出。
+// client.ts 用 navigator.locks 讓分頁排隊。refresh.test.ts（Vitest）裡的鎖是假的，這裡是真瀏覽器的鎖和 cookie。
+
+/**
+ * 在分頁裡讓 access token 失效，到 `at`（Date.now() 的毫秒）那一刻打 /api/me：攔截器收到 401 就去換票。
+ * 兩個分頁約好同一個時間點，請求幾乎同時出發，帶的是同一張 refresh token（本機太快，不約好常常一個做完另一個才開始）。
+ * 做法和 docs/COACHING.md 關卡 1 第 7 步在 Console 貼的一樣。回傳 "ok"，或錯誤訊息。
+ */
+async function expireTokenAndCallApiAt(tab: Page, at: number): Promise<string> {
+  return tab.evaluate(async (at) => {
+    // 這段在瀏覽器裡跑，模組由 Vite dev server 提供，和網頁本身用的是同一份。
+    // 路徑放在變數裡：TypeScript 不去解析它（這個檔案的型別檢查環境沒有前端的模組）
+    const storeModule = "/src/auth/authStore.ts";
+    const apiModule = "/src/api/auth.ts";
+    const { useAuthStore } = await import(storeModule);
+    const { getMe } = await import(apiModule);
+    useAuthStore.getState().setAccessToken("expired");
+    await new Promise((resolve) => setTimeout(resolve, at - Date.now()));
+    return getMe().then(
+      () => "ok",
+      (error: unknown) => String(error),
+    );
+  }, at);
+}
+
+test("兩個分頁同時換票：排隊換，兩個都還在登入狀態", async ({ page, context }, testInfo) => {
+  const email = uniqueEmail(testInfo.workerIndex);
+  await registerViaApi(page, email);
+  await loginViaUi(page, email);
+  const second = await context.newPage();
+  await second.goto("/");
+  await expect(second.getByRole("heading", { name: `嗨，${email}` })).toBeVisible();
+
+  const refreshStatuses: number[] = [];
+  context.on("response", (response) => {
+    if (response.url().endsWith("/api/auth/refresh")) refreshStatuses.push(response.status());
+  });
+  const at = Date.now() + 500;
+  const results = await Promise.all([
+    expireTokenAndCallApiAt(page, at),
+    expireTokenAndCallApiAt(second, at),
+  ]);
+
+  expect(results).toEqual(["ok", "ok"]);
+  expect(refreshStatuses, "第二個分頁等第一個換完，拿新票去換").toEqual([200, 200]);
+  // 重新整理兩個分頁：票還在資料庫裡（沒有被當成重用而整組刪掉）
+  for (const tab of [page, second]) {
+    await tab.reload();
+    await expect(tab.getByRole("heading", { name: `嗨，${email}` })).toBeVisible();
+  }
+});

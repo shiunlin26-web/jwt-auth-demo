@@ -5,13 +5,17 @@
 """
 
 import asyncio
+import uuid
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from conftest import test_engine
 from helpers import EMAIL, PASSWORD, auth_header, login, register
+from sqlalchemy import text
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+import routes.auth
 from models import RefreshToken
 
 
@@ -114,7 +118,9 @@ async def test_refresh會換發新的refresh_token(client):
     assert client.cookies.get("refresh_token") != old_cookie  # cookie 換新了
 
 
-async def test_舊的refresh_token再被使用會撤銷全部(client, make_client):
+async def test_舊的refresh_token再被使用會撤銷那次登入的所有token(client, make_client):
+    # 【修正 2026-12】原名「會撤銷全部」：只有一台裝置時「那次登入的票」就是全部，斷言不變；
+    # 有其他裝置時見下一個測試
     await register(client)
     await login(client)
     old_cookie = client.cookies.get("refresh_token")
@@ -133,6 +139,51 @@ async def test_舊的refresh_token再被使用會撤銷全部(client, make_clien
     assert res.status_code == 401
 
 
+async def test_重複使用偵測只撤銷那一次登入_其他裝置不受影響(make_client):
+    # 【修正 2026-12】原本重複使用偵測會刪掉這個人「所有」的 refresh token：
+    # 一台裝置的舊票被重用（被偷，或只是回應在網路上掉了、前端拿舊票重試），所有裝置一起被登出。
+    # 現在每次登入的票是一組（family_id），偵測到重用只撤銷那一組。
+    phone = make_client()
+    laptop = make_client()
+    await register(phone)
+    await login(phone)
+    await login(laptop)
+
+    stolen = phone.cookies.get("refresh_token")
+    await phone.post("/api/auth/refresh")  # phone 換到新票，stolen 作廢
+    thief = make_client(cookies={"refresh_token": stolen})
+    res = await thief.post("/api/auth/refresh")
+    assert res.json()["detail"] == "Refresh token reused"
+
+    # 被重用的那一組（phone 那次登入）整組作廢
+    assert (await phone.post("/api/auth/refresh")).status_code == 401
+    # 另一次登入（laptop）不受影響
+    assert (await laptop.post("/api/auth/refresh")).status_code == 200
+
+
+async def test_部署換版時舊版程式寫入refresh_token也不會失敗(client):
+    # 【修正 2026-12】Render、k8s 換版都是先起新版（啟動時先跑遷移）、確認活著才切流量，切之前舊版還在服務。
+    # 舊版的 INSERT 不知道有 family_id 這欄；資料庫沒有預設值的話，那幾十秒內舊版處理的登入、換票全部 500。
+    # 這裡直接送舊版會送的那句 SQL（欄位清單和改版前的 RefreshToken 一樣）
+    await register(client)
+    async with test_engine.begin() as conn:
+        user_id = (await conn.execute(text('SELECT id FROM "user"'))).scalar_one()
+        await conn.execute(
+            text(
+                "INSERT INTO refreshtoken (token_hash, user_id, revoked, expires_at, created_at) "
+                "VALUES ('old-version', :user_id, false, now() + interval '1 day', now())"
+            ),
+            {"user_id": user_id},
+        )
+        family_id = (
+            await conn.execute(
+                text("SELECT family_id FROM refreshtoken WHERE token_hash = 'old-version'")
+            )
+        ).scalar_one()
+
+    assert isinstance(family_id, uuid.UUID)  # 資料庫自己補了一個，舊版發的每張票自成一組
+
+
 async def test_同一個token同時refresh只有一個成功(client, make_client):
     # 關卡 1 的 with_for_update()：同時送兩個請求，只能有一個換成功
     await register(client)
@@ -145,6 +196,12 @@ async def test_同一個token同時refresh只有一個成功(client, make_client
     res_a, res_b = await asyncio.gather(a.post("/api/auth/refresh"), b.post("/api/auth/refresh"))
 
     assert sorted([res_a.status_code, res_b.status_code]) == [200, 401]
+
+    # 【修正 2026-12】晚到的那個被當成重複使用，整次登入作廢，連搶到的那邊拿到的新票也不能用。
+    # 伺服器分不出「同一台裝置的兩個分頁」和「小偷跟本人同時用」（RFC 9700 4.14），所以保守處理；
+    # 不讓同一個瀏覽器同時送兩個 refresh 是前端的責任（client.ts 的 refreshAccessToken 用 navigator.locks 排隊）
+    winner = a if res_a.status_code == 200 else b
+    assert (await winner.post("/api/auth/refresh")).status_code == 401
 
 
 async def test_沒有cookie時refresh回401(client):
@@ -188,6 +245,23 @@ async def test_登出只影響自己這台裝置(make_client):
 
     res = await laptop.post("/api/auth/refresh")
     assert res.status_code == 200  # 電腦不受影響
+
+
+async def test_登出時送的是已經換過的舊票_那次登入的票全部作廢(make_client):
+    # 【修正 2026-12】票被偷、小偷先換了票；本人按登出，送的是那張已經換過的舊票。
+    # 原本登出只刪「送來的那一張」：證據刪掉了，小偷換到的新票還能一直用下去
+    device = make_client()
+    await register(device)
+    await login(device)
+    stolen = device.cookies.get("refresh_token")
+    res = await make_client(cookies={"refresh_token": stolen}).post("/api/auth/refresh")
+    assert res.status_code == 200  # 小偷先換
+    thief = make_client(cookies={"refresh_token": res.cookies["refresh_token"]})  # 手上是換到的新票
+
+    assert (await device.post("/api/auth/logout")).status_code == 204
+
+    assert (await thief.post("/api/auth/refresh")).status_code == 401
+    assert await count_refresh_tokens() == 0
 
 
 # ---------- 關卡 3：登出所有裝置 ----------
@@ -282,6 +356,7 @@ async def test_登入時會清掉過期的refresh_token(client):
                 user_id=1,
                 revoked=True,
                 expires_at=datetime.now(timezone.utc) - timedelta(days=1),
+                family_id=uuid.uuid4(),  # 【修正 2026-12】必填欄位，這筆屬於哪次登入跟這個測試無關
             )
         )
         await session.commit()
@@ -328,3 +403,99 @@ async def test_email不分大小寫(client):
 
     res = await login(client, email="MIXED.CASE@example.com")
     assert res.status_code == 200  # 用哪種大小寫都登得進去
+
+
+# ---------- 【修正 2026-12】同一個人有兩個請求同時在改 refresh token ----------
+# 這幾個測試讓兩個請求在資料庫裡真的交錯：第一個請求換票換到一半停住（舊票改成已用、新票寫進去了，
+# 還沒 commit），等第二個請求進來、在資料庫裡排隊等鎖，再讓第一個做完。
+# 第二個請求是「撤銷」（重複使用偵測、登出所有裝置、改密碼）：第一個剛換出來的新票也要一起作廢。
+
+
+class PausedRotation:
+    def __init__(self) -> None:
+        self.paused = asyncio.Event()  # 第一個請求停住了
+        self.resume = asyncio.Event()  # 測試說可以繼續了
+
+
+def pause_next_rotation(monkeypatch: pytest.MonkeyPatch) -> PausedRotation:
+    """讓「下一次」發新票停在寫進資料庫之後、commit 之前。之後再發票就不停了"""
+    state = PausedRotation()
+    original = routes.auth.issue_refresh_token
+
+    async def issue_and_pause(session, user_id, family_id=None):
+        token = await original(session, user_id, family_id)
+        if not state.paused.is_set():
+            await session.flush()  # 真的寫進資料庫：這個交易現在握著這幾列的鎖
+            state.paused.set()
+            await state.resume.wait()
+        return token
+
+    monkeypatch.setattr(routes.auth, "issue_refresh_token", issue_and_pause)
+    return state
+
+
+async def wait_until_waiting_for_lock(request: asyncio.Task) -> None:
+    """等到第二個請求在資料庫裡排隊等鎖（真的撞上第一個了）；它沒等就做完的話也不用再等"""
+    async with test_engine.connect() as conn:
+        for _ in range(250):
+            waiting = await conn.scalar(
+                text(
+                    "SELECT count(*) FROM pg_stat_activity "
+                    "WHERE datname = current_database() AND wait_event_type = 'Lock'"
+                )
+            )
+            if waiting or request.done():
+                return
+            # 每查一次就結束這個交易：pg_stat_activity 在同一個交易裡第一次查之後就固定是那份快照，
+            # 不結束的話，第一次查時第二個請求還沒開始等，之後永遠看到 0（這個測試偶爾卡住就是這樣）
+            await conn.rollback()
+            await asyncio.sleep(0.02)
+    raise AssertionError("5 秒內第二個請求沒有在等鎖，也沒有做完")
+
+
+async def test_換票換到一半時偵測到重複使用_剛換出來的新票也要作廢(make_client, monkeypatch):
+    # 攻擊者只要一直換票，就常常會有一次換票「正在進行」；偵測到重複使用時如果漏掉那張新票，
+    # 攻擊者就躲過了重複使用偵測
+    device = make_client()
+    await register(device)
+    await login(device)
+    stolen = device.cookies.get("refresh_token")
+    await device.post("/api/auth/refresh")  # stolen 作廢，device 拿到新票
+    thief = make_client(cookies={"refresh_token": stolen})
+    rotation_state = pause_next_rotation(monkeypatch)
+
+    rotation = asyncio.create_task(device.post("/api/auth/refresh"))
+    await asyncio.wait_for(rotation_state.paused.wait(), 5)
+    reuse = asyncio.create_task(thief.post("/api/auth/refresh"))
+    await wait_until_waiting_for_lock(reuse)
+    rotation_state.resume.set()
+
+    assert (await rotation).status_code == 200  # 先開始的那個照常換到票
+    assert (await reuse).json()["detail"] == "Refresh token reused"
+    assert await count_refresh_tokens() == 0  # 剛換到的那張也在這一組裡，一起作廢
+    assert (await device.post("/api/auth/refresh")).status_code == 401
+
+
+@pytest.mark.parametrize("action", ["logout-all", "change-password"])
+async def test_換票換到一半時登出所有裝置或改密碼_剛換出來的新票也要作廢(
+    make_client, monkeypatch, action
+):
+    phone, laptop = make_client(), make_client()
+    await register(phone)
+    token = (await login(phone)).json()["access_token"]
+    await login(laptop)
+    rotation_state = pause_next_rotation(monkeypatch)
+
+    rotation = asyncio.create_task(laptop.post("/api/auth/refresh"))
+    await asyncio.wait_for(rotation_state.paused.wait(), 5)
+    if action == "logout-all":
+        revoke = asyncio.create_task(phone.post("/api/auth/logout-all", headers=auth_header(token)))
+    else:
+        revoke = asyncio.create_task(change_password(phone, token, PASSWORD, "new-password-1"))
+    await wait_until_waiting_for_lock(revoke)
+    rotation_state.resume.set()
+
+    assert (await rotation).status_code == 200
+    assert (await revoke).status_code in (200, 204)
+    # 電腦剛換到的新票也要作廢：「登出所有裝置」「改密碼」就是要所有其他裝置重新登入
+    assert (await laptop.post("/api/auth/refresh")).status_code == 401

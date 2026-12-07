@@ -157,7 +157,7 @@ user                              refreshtoken
 - 為什麼需要它：舊做法 `create_all` **只會建新表，不會改已存在的表**（關卡 1 就因此出過 500）
 - 改資料表的固定流程：
   1. 改 `models.py`
-  2. `uv run alembic revision --autogenerate --rev-id 0008 -m "說明"`：產生遷移檔（編號接在 `versions/` 現有最大的之後，現在是 `0007`）
+  2. `uv run alembic revision --autogenerate --rev-id 0009 -m "說明"`：產生遷移檔（編號接在 `versions/` 現有最大的之後，現在是 `0008`）
   3. **打開遷移檔檢查**（autogenerate 不一定完全正確）
   4. `alembic upgrade head`：套用到資料庫
 - `0003` 加 nickname、`0004` 刪掉 nickname：這是你自己練習的紀錄，示範「改錯了就再寫一個遷移改回來」，**不要去改已經套用過的遷移檔**
@@ -329,11 +329,12 @@ user                              refreshtoken
 
 ```
 cookie 裡的 refresh token
-→ 雜湊後查 DB，並鎖住這一列（with_for_update）
+→ 雜湊後查出票是誰的，先鎖住這個人（lock_token_owner → lock_user）
+→ 再查這張票，並鎖住這一列（with_for_update）
 → 找不到 → 401
-→ 已經 revoked（用過了）→ 🚨 可能被偷了！刪掉這個人所有的 refresh token → 401
+→ 已經 revoked（用過了）→ 🚨 可能被偷了！刪掉這次登入換出來的所有 refresh token（同一個 family_id）→ 401
 → 過期 → 刪掉 → 401
-→ 舊的標記 revoked、發新的 refresh token（放進 cookie）
+→ 舊的標記 revoked、發新的 refresh token（沿用同一個 family_id，放進 cookie）
 → 簽新的 access token 回傳
 ```
 
@@ -342,10 +343,12 @@ cookie 裡的 refresh token
 **⭐⭐⭐ 重複使用偵測（reuse detection）**（詳見 LEARNING.md 關卡 1）
 - 正常使用者手上只會有**最新的**那張會員卡
 - 如果有人拿**已經換過的舊卡**來，代表這張卡至少有兩個人拿著，其中一個是小偷
-- 分不出誰是小偷，所以**全部作廢**，所有裝置都要重新登入
+- 分不出誰是小偷，所以那次登入換出來的票**全部作廢**（同一個 `family_id`），那台裝置要重新登入；別台裝置是別次登入，不受影響（2026-12 以前是所有裝置一起登出；RFC 9700 第 4.14 節的做法也是撤銷「那次授權」）
 - 這就是為什麼用過的 token 標記 `revoked`，而不是直接刪掉：要留著才認得出「這張用過了」
 
 **⭐⭐ `with_for_update()`**：同一張卡同時來兩個請求時，第二個要等第一個做完才能讀。不然兩個都會換成功。
+
+**⭐⭐ 先鎖使用者（`lock_user`，2026-12 加的）**：`with_for_update()` 只鎖「這一張」。換票換到一半（新票寫進去了、還沒 commit）時，另一個請求來撤銷（重複使用偵測、登出所有裝置、改密碼），它的 DELETE 等到鎖之後**看不到那張新票**（Postgres 預設的隔離等級下，一句 SQL 只看得到它開始時已經 commit 的資料），新票就漏掉了，攻擊者一直換票就有機會躲過偵測。所以會改 refresh token 的操作都先鎖使用者那一列，同一個人的操作排隊、一次一個。
 
 **⭐⭐ `MissingGreenlet` 的坑**
 - `commit()` 之後，物件的屬性會「過期」，再讀會觸發重新查詢資料庫，在 async 裡會直接報錯（500）
@@ -368,7 +371,7 @@ cookie 裡的 refresh token
 
 | API | 要帶 access token 嗎 | 做什麼 | 影響範圍 |
 |---|---|---|---|
-| `POST /api/auth/logout` | ❌ 靠 cookie | 刪掉這張 refresh token、清 cookie | 這台裝置 |
+| `POST /api/auth/logout` | ❌ 靠 cookie | 刪掉這次登入換出來的整組 refresh token（同一個 `family_id`；2026-12 以前只刪送來的這張）、清 cookie | 這台裝置 |
 | `POST /api/auth/logout-all` | ✅ | 刪掉這個人**所有** refresh token | 所有裝置 |
 | `POST /api/auth/change-password` | ✅ | 改密碼 → 刪掉所有 refresh token → **幫這台發一張新的** | 其他裝置登出，這台保持登入 |
 
@@ -408,7 +411,7 @@ cookie 裡的 refresh token
 
 **⭐ 讀一個測試**：準備（註冊）→ 動作（登入）→ 檢查（`assert` 狀態碼、cookie、資料筆數）
 
-**前端也有了**（關卡 16）：`frontend/src/**/*.test.ts(x)`，用 Vitest 跑、MSW 當假後端。`client.test.ts` 測攔截器（401 換證、single-flight、`_retry`），`RequireAuth.test.tsx` 測守門員三種狀態，`LoginForm.test.tsx` 測表單。`npm test` 兩秒跑完。
+**前端也有了**（關卡 16）：`frontend/src/**/*.test.ts(x)`，用 Vitest 跑、MSW 當假後端。`client.test.ts` 測攔截器（401 換證、single-flight、`_retry`），`refresh.test.ts` 測跨分頁的鎖和「只有 401 才登出」，`RequireAuth.test.tsx` 測守門員三種狀態，`LoginForm.test.tsx` 測表單。`npm test` 兩秒跑完。
 
 ### 自我檢查
 
@@ -565,16 +568,18 @@ axios 不是元件，以前用 React Context 拿不到 token，Zustand 兩邊都
 回應攔截器：收到 401
   → 已經重寄過（_retry）？ → 放棄
   → 蓋上 _retry 章
-  → refreshAccessToken() 換新通行證
+  → refreshAccessToken() 換新通行證（同分頁共用一個進行中的換票；跨分頁用 navigator.locks 排隊）
       → 換到了：寫進 store、貼新 token、重寄原本的請求
-      → 換不到：clearSession("登入已過期，請重新登入")
+      → refresh 回 401：clearSession("登入已過期，請重新登入")
+      → 網路斷線、5xx：不登出，把錯誤交給呼叫端顯示（票可能還是好的，例如 Render 冷啟動）
 ```
 
 ### 重點
 
 **⭐⭐⭐ single-flight（`refreshPromise`）**（詳見 LEARNING.md 關卡 1、6）
 - 三個請求同時 401，**只送一次** refresh，其他兩個等同一個結果
-- 為什麼一定要：refresh 會**輪替**。如果送三次，第二次拿的是已經作廢的舊卡 → 觸發**重複使用偵測** → 全部登出！
+- 為什麼一定要：refresh 會**輪替**。如果送三次，第二次拿的是已經作廢的舊卡 → 觸發**重複使用偵測** → 那次登入整組作廢、被登出！
+- 兩個分頁也會這樣，而 `refreshPromise` 每個分頁各一份。所以送出前先拿 `navigator.locks` 的鎖（同一個網站所有分頁共用），排在後面的分頁拿到鎖時，前一個的新卡已經存進 cookie（2026-12 加的）
 - 這是前端（single-flight）和後端（輪替 + 重複使用偵測）**必須搭配**的地方
 
 **⭐ `getErrorMessage`**：把後端的 `detail`（字串或 422 的陣列）整理成人看得懂的文字。
@@ -586,7 +591,7 @@ axios 不是元件，以前用 React Context 拿不到 token，Zustand 兩邊都
 ### 自我檢查
 
 - [ ] 拿掉 `_retry` 會發生什麼事？
-- [ ] 拿掉 single-flight，同時發三個請求剛好都 401，結果會怎樣？
+- [ ] 拿掉 single-flight（鎖留著），同時發三個請求剛好都 401，結果會怎樣？鎖也拿掉呢？
 
 ---
 

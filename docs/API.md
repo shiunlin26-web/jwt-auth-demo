@@ -35,8 +35,8 @@
 | 403 | 登入了但沒權限（模板還沒用到） | 功能 4 的角色 |
 | 404 | 找不到、或不是你的 | `/api/_boom` 沒開時 |
 | 422 | 格式不對（Pydantic 自動） | email 沒有 `@`、密碼太短 |
-| 429 | 太頻繁（slowapi） | 登入 10 次／分鐘 |
-| 503 | 服務暫時不收 | 註冊額滿（`MAX_USERS`） |
+| 429 | 太頻繁（slowapi 以 IP 計；登入另外以帳號計） | 登入 10 次／分鐘；同一個 email 15 分鐘失敗 10 次 |
+| 503 | 服務暫時不收 | 註冊額滿（`MAX_USERS`）、`/api/health` 連不上資料庫 |
 | 500 | 沒接住的例外。回 `{"detail": "Internal Server Error"}`（不帶細節）並帶 `X-Request-ID`，Sentry 會收到 | 資料庫連不上 |
 
 唯一性衝突（email 重複）模板用 400；業界也常用 409。選一個，全專案一致；前端只讀 `detail`，兩者都能顯示。
@@ -47,7 +47,7 @@ email 一律轉小寫再存、再比對（`schemas.py` 的 `normalize_email`，2
 
 - 一律 `{"detail": ...}`，這是 FastAPI 的預設，前端 `getErrorMessage()`（`client.ts`）只認這個鍵。**不要自創別的鍵**（`error`、`message`）。
 - 一般錯誤 `detail` 是字串；422 的 `detail` 是陣列，每一項有 `loc`（哪個欄位）、`msg`、`type`，前端會把 `msg` 串起來顯示。
-- 429 自己寫了 handler 讓它也回 `detail`（`main.py` 的 `rate_limit_exceeded`），並帶 `Retry-After` 與 `X-RateLimit-*` 標頭。
+- 429 自己寫了 handler 讓它也回 `detail`（`main.py` 的 `rate_limit_exceeded`），並帶 `Retry-After` 與 `X-RateLimit-*` 標頭。登入的帳號限制是 `routes/auth.py` 自己丟的 `HTTPException(429)`，同樣帶 `Retry-After`。
 - 寫法：`raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="人看得懂的一句話")`。訊息給使用者看，所以用中文或固定的英文短句都可以，但**不要把例外內容、SQL、堆疊丟進去**。
 - 不洩漏：登入失敗一律 `Incorrect email or password`（不分「帳號不存在」和「密碼錯」）；之後做忘記密碼也一樣，不管信箱存不存在都回「已寄出」。
 

@@ -1,6 +1,7 @@
 """【關卡 11】維護相關的測試：health、request id、除錯端點預設關閉"""
 
 from httpx import ASGITransport, AsyncClient
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import settings
 from main import app
@@ -20,6 +21,22 @@ async def test_health會回報資料庫狀態(client):
     assert body["db"] == "ok"
     # 測試資料庫是 create_all 建的，沒有 alembic_version 表，所以是 unknown
     assert body["migration"] == "unknown"
+
+
+async def test_資料庫連不上時health回503(client, monkeypatch):
+    # 【修正 2026-12】原本 db 是 error 也回 200：看狀態碼的監控工具（k8s 的 readinessProbe、
+    # uptime 監測）永遠以為「能服務」，readiness 這個端點等於沒作用
+    async def broken_connection(self, *args, **kwargs):
+        raise ConnectionRefusedError("simulated: database unreachable")
+
+    monkeypatch.setattr(AsyncSession, "connection", broken_connection)
+    r = await client.get("/api/health")
+
+    assert r.status_code == 503
+    assert r.json()["status"] == "degraded"
+    assert r.json()["db"] == "error"
+    # liveness 不碰資料庫，照樣 200：平台不會因為資料庫短暫斷線就重啟程式
+    assert (await client.get("/api/ping")).status_code == 200
 
 
 async def test_每個回應都不准快取(client):

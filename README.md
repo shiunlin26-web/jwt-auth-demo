@@ -72,7 +72,7 @@ jwt-auth-demo/
     │   └── AppLayout.tsx  # 所有頁面共用的導覽列
     ├── pages/             # 每個網址一個頁面：登入、註冊、首頁、帳號設定、404
     ├── api/
-    │   ├── client.ts      # axios 設定：自動帶 token、401 自動 refresh（single-flight）
+    │   ├── client.ts      # axios 設定：自動帶 token、401 自動 refresh（single-flight、跨分頁排隊）
     │   ├── auth.ts        # 每個登入相關 API 一個函式：login()、getMe()……
     │   └── queryClient.ts # TanStack Query 的快取（後端資料的副本放這裡；登出時清空）
     ├── auth/              # 登入狀態（Zustand store、useAuth）、使用者資料（useMe）與守門員（RequireAuth、GuestOnly）
@@ -244,7 +244,7 @@ npm run dev
 3. 首頁會帶 `Authorization: Bearer <token>` 呼叫 `/me`，顯示使用者資料
 4. **重新整理頁面** → 前端啟動時呼叫 `/auth/refresh`，靠 cookie 自動恢復登入
 5. 「帳號設定」頁可以修改密碼、登出所有裝置
-6. 按導覽列的「登出」→ 刪掉 DB 裡的 refresh token 並清 cookie，回到登入頁
+6. 按導覽列的「登出」→ 刪掉 DB 裡這次登入的 refresh token（換過票的舊列也一起）並清 cookie，回到登入頁
 7. 沒登入時直接打開 `/settings` → 被導到登入頁，登入後自動回到 `/settings`
 
 ### 想觀察 access token 過期後自動 refresh？
@@ -296,9 +296,9 @@ uv run pytest
 | Method | Path | 說明 | 認證 |
 | --- | --- | --- | --- |
 | GET | `/api/ping` | 活著嗎（不碰資料庫，Render health check 用） | – |
-| GET | `/api/health` | 能服務嗎：資料庫連線、遷移版本、目前 commit | – |
+| GET | `/api/health` | 能服務嗎：資料庫連線、遷移版本、目前 commit；資料庫連不上回 503 | – |
 | POST | `/api/auth/register` | 註冊 `{ email, password }`（每個 IP 每分鐘 10 次，超過回 429） | – |
-| POST | `/api/auth/login` | 登入，回傳 access token，並設定 `refresh_token` cookie（每個 IP 每分鐘 10 次，超過回 429） | – |
+| POST | `/api/auth/login` | 登入，回傳 access token，並設定 `refresh_token` cookie（每個 IP 每分鐘 10 次；同一個 email 15 分鐘失敗 10 次；超過回 429） | – |
 | POST | `/api/auth/refresh` | 用 cookie 裡的 refresh token 換新的 access token（同時輪替 refresh token） | Cookie |
 | POST | `/api/auth/logout` | 刪除 refresh token 並清 cookie | Cookie |
 | POST | `/api/auth/logout-all` | 登出所有裝置（刪除此使用者所有 refresh token） | Bearer |
@@ -313,7 +313,7 @@ uv run pytest
 | 有效期 | `JWT_EXPIRE_MINUTES`（預設 30 分鐘） | `REFRESH_TOKEN_EXPIRE_DAYS`（預設 7 天） |
 | 存放 | 前端記憶體（Zustand store，重新整理就消失） | httpOnly cookie（`path=/api/auth`），DB 只存 SHA-256 雜湊 |
 | 用途 | 呼叫受保護 API | 換新的 access token |
-| 輪替 | – | 每次 refresh 都發新的、舊的作廢；舊的被重複使用 → 該使用者所有 refresh token 全部撤銷 |
+| 輪替 | – | 每次 refresh 都發新的、舊的作廢；舊的被重複使用 → 那次登入換出來的 refresh token 全部撤銷（同一個 `family_id`，其他裝置不受影響） |
 
 ## 每次 `git pull` 之後
 

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import JSON, Column
+from sqlalchemy import JSON, Column, text
 from sqlmodel import Field, SQLModel
 
 
@@ -26,6 +26,15 @@ class RefreshToken(SQLModel, table=True):
     revoked: bool = Field(default=False)
     expires_at: datetime
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    # 【修正 2026-12】同一次登入換出來的票共用一個 family_id（登入、改密碼時開新的一組，refresh 沿用）。
+    # 偵測到舊票被重用時只撤銷這一組，不是這個人的所有票，其他裝置不會被連帶登出。
+    # Python 這邊不給預設值：發票的地方一定要想清楚「這是新的登入，還是同一次登入在換票」
+    # （routes/auth.py 的 issue_refresh_token；漏傳 pyright 會報錯）。
+    # 資料庫那邊有預設值 gen_random_uuid()，是給「部署換版」用的：新版啟動時先跑遷移，切流量之前舊版還在服務，
+    # 舊版的 INSERT 不知道有這欄，沒有預設值會違反 NOT NULL、登入和換票 500。新版一定自己帶值，用不到它
+    family_id: uuid.UUID = Field(
+        index=True, sa_column_kwargs={"server_default": text("gen_random_uuid()")}
+    )
 
 
 class OutboxEvent(SQLModel, table=True):

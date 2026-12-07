@@ -67,7 +67,7 @@ consumer：INSERT processedevent（主鍵 = 事件 id）→ 撞到就是重複�
          ──▶ 沒接住的例外 ──▶ log 有 traceback + Sentry 有 issue
          ──▶ http_requests_total / http_request_duration_seconds ──▶ /metrics ──▶ Prometheus 抓 ──▶ Grafana 儀表板（進 git）
          ──▶ span（HTTP + 每句 SQL，帶 X-Request-ID）──▶ OTLP ──▶ collector（本機印 log）/ Grafana Cloud（選配）
-/api/ping = 活著嗎（Render health check）；/api/health = 能服務嗎（db、migration、version）
+/api/ping = 活著嗎（Render health check）；/api/health = 能服務嗎（db、migration、version；不能服務回 503）
 ```
 
 三種訊號怎麼分工：log 找「這一個請求」、指標看「趨勢與比例」、追蹤看「這一個請求花在哪」；request_id 和 trace_id 讓三者互相找得到。
@@ -80,7 +80,7 @@ consumer：INSERT processedevent（主鍵 = 事件 id）→ 撞到就是重複�
 | --- | --- | --- | --- | --- | --- | --- |
 | 前端 | React 19、Vite、Router、Zustand、TanStack Query、RHF + Zod、Tailwind | Vercel | `ci.yml` frontend job；`infra.yml` e2e job（Playwright 走註冊→登入→重整→登出） | 加頁面與 query、加 E2E 條數 | 免費 | Next.js / Vue / Svelte：守門員、伺服器狀態、代理的概念一樣 |
 | 後端 | FastAPI、SQLModel、Alembic、slowapi | Render（Docker） | `ci.yml` backend job（ruff、pyright、pytest 67 個（以輸出為準）、alembic check、Docker smoke） | 新 route 另開檔案掛進 `/api`；改 `models.py` 一定產遷移 | 免費（冷啟動） | Express / NestJS / Spring / Go：middleware、DI、遷移工具對應 |
-| 資料庫 | Neon Postgres | Neon | `/api/health` 的 `db`、`migration`；關卡 18 的索引與鎖實驗 | 加表都掛 `user_id`；刪欄位分兩次部署 | 免費 | RDS / Cloud SQL / Supabase；遷移：Prisma、Flyway |
+| 資料庫 | Neon Postgres | Neon | `/api/health` 的 `db`、`migration`；關卡 18 的索引與鎖實驗 | 加表都掛 `user_id`；刪欄位分兩次部署；加必填欄位要有資料庫預設值 | 免費 | RDS / Cloud SQL / Supabase；遷移：Prisma、Flyway |
 | 登入 | access JWT 記憶體 + refresh cookie 輪替 | 後端 | pytest 的 refresh 輪替、重用偵測、改密碼後全部失效 | OAuth 登入另加 provider，token 設計不變 | 免費 | 任何語言：bcrypt / argon2 + JWT 函式庫 |
 | CI | GitHub Actions：`ci.yml`、`infra.yml`、`codeql.yml`（SAST）、`audit.yml`（每週套件漏洞掃描）、`deploy.yml`（選配） | GitHub | Actions 分頁全綠；壞的 PR 合不進去；Security → Code scanning 沒有 open alert；Audit 每週綠 | 新基礎設施就加一個 job | 公開 repo 免費（CodeQL 私有要付費） | GitLab CI、CircleCI：job → steps → service 一樣 |
 | CD | Render Auto-Deploy after CI、Vercel Git 整合 | Render、Vercel | `/api/health` 的 `version` 對得上 commit | Deploy Hook + GitHub Environments（25-D 的 `deploy.yml` 已在 repo 裡，沒設 secret 時跳過；線上目前仍是 Render Auto-Deploy）；GitOps（Argo CD） | 免費 | Fly.io、Cloud Run、ECS：都吃 Dockerfile + `PORT` |

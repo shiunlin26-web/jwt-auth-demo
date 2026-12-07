@@ -21,7 +21,7 @@
 ## refresh 輪替
 
 - **Q10 什麼是輪替、什麼是重複使用偵測？** 每次換證舊的作廢發新的；拿已作廢的來換代表被偷過，該使用者全部撤銷。詳見 `LEARNING.md` 關卡 1 觀念、`TOUR.md` 第 7 站。
-- **Q11 前端為什麼一定要 single-flight？** 同時三個 401 各自 refresh，後兩個拿舊 token 會被當成重複使用而登出；同一時間只能有一個 refresh。詳見 `client.ts` 的 `refreshPromise`、`TOUR.md` 第 13 站。
+- **Q11 前端為什麼一定要 single-flight？** 同時三個 401 各自 refresh，後兩個拿舊 token 會被當成重複使用而登出；同一時間只能有一個 refresh。詳見 `client.ts` 的 `refreshPromise`、`TOUR.md` 第 13 站。兩個分頁也一樣，而 single-flight 的變數每個分頁各一份，所以 2026-12 起再加一層 `navigator.locks` 讓分頁排隊。
 
 ## cookie 與同站
 

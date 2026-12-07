@@ -33,6 +33,8 @@ dependencies = [
     "alembic",
     "sentry-sdk[fastapi]",
     "slowapi>=0.1.10",
+    # 【修正 2026-12】rate_limit.py 直接用它算每個帳號的登入失敗次數（slowapi 底層也是它）
+    "limits>=5.8.0",
     "prometheus-client>=0.26.0",
     "opentelemetry-sdk>=1.45.1",
     "opentelemetry-exporter-otlp-proto-http>=1.45.1",
