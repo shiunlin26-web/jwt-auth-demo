@@ -14,6 +14,11 @@ class User(SQLModel, table=True):
     # 【關卡 5】最後登入時間。用 Alembic 遷移新增的欄位（0002），不用刪表重建
     # 舊資料沒有這個值，所以要允許 None（資料庫裡是 NULL）
     last_login_at: datetime | None = None
+    # 【修正 2026-12】access token 的版本號。簽 token 時寫進去（ver），驗的時候跟這裡比，不一樣就是作廢的 token。
+    # 登出所有裝置、改密碼時加一：這個人手上所有的 access token 立刻失效，不用等 30 分鐘過期。
+    # 每個請求本來就會查一次 user（dependencies.py），多比一個欄位幾乎不花成本。
+    # 資料庫預設值 0 是給部署換版用的（和 RefreshToken.family_id 同一個理由）：舊版註冊時不知道有這欄
+    token_version: int = Field(default=0, sa_column_kwargs={"server_default": text("0")})
 
 
 class RefreshToken(SQLModel, table=True):

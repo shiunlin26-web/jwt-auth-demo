@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     # 填 none 等於不簽章；填 RS256 要公私鑰，這裡沒有，第一次簽 token 才 500
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     jwt_expire_minutes: int = 30
+    # 【修正 2026-12】access token 的 iss（誰簽的）與 aud（給誰用的），驗證時兩個都要對（security.py）。
+    # 現在只有一種 token，看起來多餘；它防的是之後：同一把 JWT_SECRET 若也拿來簽別種 token
+    # （例如忘記密碼的重設連結，aud 會是別的值），那種 token 不能被當成 access token 用。
+    # 搬到別的專案時改成那個專案的名字；同一把密鑰的正式與測試環境也可以用不同的 iss 分開
+    jwt_issuer: str = "jwt-auth-demo"
+    jwt_audience: str = "jwt-auth-demo-api"
     refresh_token_expire_days: int = 7
 
     # 允許哪些前端網址呼叫 API，多個用逗號分隔

@@ -56,24 +56,33 @@ async def verify_password(plain: str, hashed: str) -> bool:
 DUMMY_PASSWORD_HASH = _hash_password_sync(secrets.token_urlsafe(16))
 
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: int, token_version: int) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
-        "iat": now,  # 【關卡 13】簽發時間。除錯和之後要做「某時間點前的 token 全部作廢」會用到
+        "iat": now,  # 【關卡 13】簽發時間。除錯時看得出是什麼時候發的
         "exp": now + timedelta(minutes=settings.jwt_expire_minutes),
+        # 【修正 2026-12】誰簽的、給誰用的（config.py 的 jwt_issuer 有說明為什麼要）
+        "iss": settings.jwt_issuer,
+        "aud": settings.jwt_audience,
+        # 【修正 2026-12】簽發當下這個人的 token_version（models.py 的 User 有說明），驗的時候跟資料庫比
+        "ver": token_version,
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
 def decode_access_token(token: str) -> dict:
-    # 【關卡 13】require：沒有 exp 或 sub 的 token 直接拒絕。
-    # PyJWT 預設「有 exp 才檢查過期」，一個被竄改成沒有 exp 的 token 會永遠有效
+    # 【關卡 13】require：缺了這些欄位的 token 直接拒絕。
+    # PyJWT 預設「有 exp 才檢查過期」，一個被竄改成沒有 exp 的 token 會永遠有效。
+    # 【修正 2026-12】多要求 iat、iss、aud、ver；audience、issuer 給了，PyJWT 才會檢查 aud、iss 的值。
+    # 不給 audience 時，PyJWT 遇到帶 aud 的 token 會直接拒絕，所以兩邊一定要一起改
     return jwt.decode(
         token,
         settings.jwt_secret,
         algorithms=[settings.jwt_algorithm],
-        options={"require": ["exp", "sub"]},
+        audience=settings.jwt_audience,
+        issuer=settings.jwt_issuer,
+        options={"require": ["exp", "sub", "iat", "iss", "aud", "ver"]},
     )
 
 

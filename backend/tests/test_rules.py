@@ -84,15 +84,28 @@ def test_hash_token_同樣輸入得到同樣結果():
 
 
 def test_access_token可以簽發並解開():
-    token = create_access_token(42)
+    token = create_access_token(42, token_version=3)
     payload = decode_access_token(token)
     assert payload["sub"] == "42"
     assert "exp" in payload and "iat" in payload
+    # 【修正 2026-12】
+    assert payload["ver"] == 3
+    assert payload["iss"] == settings.jwt_issuer
+    assert payload["aud"] == settings.jwt_audience
 
 
-@pytest.mark.parametrize("payload", [{"sub": "1"}, {"exp": 4102444800}])
-def test_缺少exp或sub的token會被拒絕(payload):
+@pytest.mark.parametrize("missing", ["exp", "sub", "iat", "iss", "aud", "ver"])
+def test_缺少必要欄位的token會被拒絕(missing):
     # 用同一把密鑰、正確簽章，但故意少一個欄位：簽章對也不能過
+    payload = {
+        "sub": "1",
+        "iat": 1700000000,
+        "exp": 4102444800,
+        "iss": settings.jwt_issuer,
+        "aud": settings.jwt_audience,
+        "ver": 0,
+    }
+    del payload[missing]
     token = jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
     with pytest.raises(jwt.PyJWTError):
         decode_access_token(token)
