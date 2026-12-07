@@ -5,6 +5,7 @@
 """
 
 import asyncio
+import uuid
 from datetime import datetime, timedelta, timezone
 
 from conftest import test_engine
@@ -114,7 +115,9 @@ async def test_refresh會換發新的refresh_token(client):
     assert client.cookies.get("refresh_token") != old_cookie  # cookie 換新了
 
 
-async def test_舊的refresh_token再被使用會撤銷全部(client, make_client):
+async def test_舊的refresh_token再被使用會撤銷那次登入的所有token(client, make_client):
+    # 【修正 2026-12】原名「會撤銷全部」：只有一台裝置時「那次登入的票」就是全部，斷言不變；
+    # 有其他裝置時見下一個測試
     await register(client)
     await login(client)
     old_cookie = client.cookies.get("refresh_token")
@@ -133,6 +136,28 @@ async def test_舊的refresh_token再被使用會撤銷全部(client, make_clien
     assert res.status_code == 401
 
 
+async def test_重複使用偵測只撤銷那一次登入_其他裝置不受影響(make_client):
+    # 【修正 2026-12】原本重複使用偵測會刪掉這個人「所有」的 refresh token：
+    # 一台裝置的舊票被重用（被偷，或只是回應在網路上掉了、前端拿舊票重試），所有裝置一起被登出。
+    # 現在每次登入的票是一組（family_id），偵測到重用只撤銷那一組。
+    phone = make_client()
+    laptop = make_client()
+    await register(phone)
+    await login(phone)
+    await login(laptop)
+
+    stolen = phone.cookies.get("refresh_token")
+    await phone.post("/api/auth/refresh")  # phone 換到新票，stolen 作廢
+    thief = make_client(cookies={"refresh_token": stolen})
+    res = await thief.post("/api/auth/refresh")
+    assert res.json()["detail"] == "Refresh token reused"
+
+    # 被重用的那一組（phone 那次登入）整組作廢
+    assert (await phone.post("/api/auth/refresh")).status_code == 401
+    # 另一次登入（laptop）不受影響
+    assert (await laptop.post("/api/auth/refresh")).status_code == 200
+
+
 async def test_同一個token同時refresh只有一個成功(client, make_client):
     # 關卡 1 的 with_for_update()：同時送兩個請求，只能有一個換成功
     await register(client)
@@ -145,6 +170,12 @@ async def test_同一個token同時refresh只有一個成功(client, make_client
     res_a, res_b = await asyncio.gather(a.post("/api/auth/refresh"), b.post("/api/auth/refresh"))
 
     assert sorted([res_a.status_code, res_b.status_code]) == [200, 401]
+
+    # 【修正 2026-12】晚到的那個被當成重複使用，整次登入作廢，連搶到的那邊拿到的新票也不能用。
+    # 伺服器分不出「同一台裝置的兩個分頁」和「小偷跟本人同時用」（RFC 9700 4.14），所以保守處理；
+    # 不讓同一個瀏覽器同時送兩個 refresh 是前端的責任（client.ts 的 refreshAccessToken 用 navigator.locks 排隊）
+    winner = a if res_a.status_code == 200 else b
+    assert (await winner.post("/api/auth/refresh")).status_code == 401
 
 
 async def test_沒有cookie時refresh回401(client):
@@ -282,6 +313,7 @@ async def test_登入時會清掉過期的refresh_token(client):
                 user_id=1,
                 revoked=True,
                 expires_at=datetime.now(timezone.utc) - timedelta(days=1),
+                family_id=uuid.uuid4(),  # 【修正 2026-12】必填欄位，這筆屬於哪次登入跟這個測試無關
             )
         )
         await session.commit()

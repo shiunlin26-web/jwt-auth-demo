@@ -26,6 +26,10 @@ class RefreshToken(SQLModel, table=True):
     revoked: bool = Field(default=False)
     expires_at: datetime
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    # 【修正 2026-12】同一次登入換出來的票共用一個 family_id（登入、改密碼時開新的一組，refresh 沿用）。
+    # 偵測到舊票被重用時只撤銷這一組，不是這個人的所有票，其他裝置不會被連帶登出。
+    # 不給預設值：發票的地方一定要想清楚「這是新的登入，還是同一次登入在換票」（routes/auth.py 的 issue_refresh_token）
+    family_id: uuid.UUID = Field(index=True)
 
 
 class OutboxEvent(SQLModel, table=True):

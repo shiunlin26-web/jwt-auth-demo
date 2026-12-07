@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
@@ -39,14 +40,21 @@ def set_refresh_cookie(response: Response, token: str) -> None:
     )
 
 
-async def issue_refresh_token(session: AsyncSession, user_id: int) -> str:
-    """【關卡 1】產生新的 refresh token，DB 存雜湊，回傳原始字串（要放進 cookie）"""
+async def issue_refresh_token(
+    session: AsyncSession, user_id: int, family_id: uuid.UUID | None = None
+) -> str:
+    """【關卡 1】產生新的 refresh token，DB 存雜湊，回傳原始字串（要放進 cookie）
+
+    【修正 2026-12】family_id：refresh 換票時傳入舊票的 family_id（同一次登入）；
+    登入、改密碼不傳，開一組新的（一次新的登入）
+    """
     token = create_refresh_token()
     session.add(
         RefreshToken(
             token_hash=hash_token(token),
             user_id=user_id,
             expires_at=refresh_token_expiry(),
+            family_id=family_id or uuid.uuid4(),
         )
     )
     return token
@@ -54,12 +62,23 @@ async def issue_refresh_token(session: AsyncSession, user_id: int) -> str:
 
 async def revoke_all_refresh_tokens(session: AsyncSession, user_id: int) -> None:
     """【關卡 3】刪掉某個使用者的所有 refresh token = 所有裝置都要重新登入
-    （重複使用偵測、登出所有裝置、改密碼都會用到，所以抽成共用函式）
+    （登出所有裝置、改密碼都會用到，所以抽成共用函式）
     注意：只有排進待辦，呼叫的人要自己 commit
     """
     # 【關卡 13】col()：告訴型別檢查器「這是資料表的欄位，不是普通的 int」，
     # 否則 pyright 會把 RefreshToken.user_id == user_id 當成普通的 bool 比較而報錯。執行結果完全一樣
     await session.exec(delete(RefreshToken).where(col(RefreshToken.user_id) == user_id))
+
+
+async def revoke_refresh_token_family(session: AsyncSession, family_id: uuid.UUID) -> None:
+    """【修正 2026-12】刪掉同一次登入換出來的所有 refresh token = 只有那台裝置要重新登入
+
+    重複使用偵測用的。原本用 revoke_all_refresh_tokens，一台裝置的舊票被重用，所有裝置一起登出；
+    但伺服器分不出重用的是小偷還是那台裝置自己（例如回應在網路上掉了、前端拿舊票重試），
+    RFC 9700（OAuth 2.0 安全最佳實務）4.14 節的做法也是撤銷「那次授權」的票，不是使用者的全部。
+    注意：只有排進待辦，呼叫的人要自己 commit
+    """
+    await session.exec(delete(RefreshToken).where(col(RefreshToken.family_id) == family_id))
 
 
 async def delete_expired_refresh_tokens(session: AsyncSession, user_id: int) -> None:
@@ -207,9 +226,10 @@ async def refresh(
 
     # 【關卡 1】重複使用偵測：這個 token 已經換過了，卻又被拿來用
     # → 可能被偷了（正常使用者手上只會有最新的那個）
-    # → 把這個使用者所有 refresh token 全刪掉，所有裝置都要重新登入
+    # → 【修正 2026-12】把「這次登入」換出來的票全刪掉（同一個 family_id），那台裝置要重新登入；
+    #   其他裝置是別次登入、別的 family，不受影響（原本是刪掉這個人所有的票）
     if rt.revoked:
-        await revoke_all_refresh_tokens(session, rt.user_id)
+        await revoke_refresh_token_family(session, rt.family_id)
         await session.commit()  # 一定要在 raise 前 commit，raise 之後的程式碼不會執行
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -230,8 +250,9 @@ async def refresh(
     user_id = rt.user_id
 
     # 【關卡 1】輪替：舊的作廢、發一個新的
+    # 【修正 2026-12】新票沿用舊票的 family_id：還是同一次登入，只是換了一張票
     rt.revoked = True
-    new_refresh_token = await issue_refresh_token(session, user_id)
+    new_refresh_token = await issue_refresh_token(session, user_id, family_id=rt.family_id)
     await session.commit()
 
     set_refresh_cookie(response, new_refresh_token)
