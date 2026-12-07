@@ -146,13 +146,17 @@ class Settings(BaseSettings):
                 "說明見 rate_limit.py"
             )
         if problems:
-            # environment 也沒設的話，多半是在本機忘了設，提示一下
+            # environment 也沒設的話，多半是本機的 .env 少了這行。提示放最前面：照下面第一條
+            # （拿掉 COOKIE_SECURE）做還是起不來。也要寫明正式環境不能這樣做，免得有人在 Render 加 development 讓它過
             hint = (
                 ""
                 if "environment" in self.model_fields_set
-                else "\n（ENVIRONMENT 沒設，所以當成 production。本機開發請在 backend/.env 加一行 ENVIRONMENT=development）"
+                else "ENVIRONMENT 沒設，所以當成 production。本機開發：在 backend/.env 加一行 "
+                "ENVIRONMENT=development 就好，下面不用改；正式環境：照下面每一條改，不要設 development\n"
             )
-            raise ValueError("正式環境的設定不安全，拒絕啟動：\n- " + "\n- ".join(problems) + hint)
+            raise ValueError(
+                "正式環境的設定不安全，拒絕啟動：\n" + hint + "- " + "\n- ".join(problems)
+            )
         return self
 
 

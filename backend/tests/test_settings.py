@@ -72,8 +72,14 @@ def app_docs_urls(environment: str) -> str:
 
     main.py 在 import 時就用全域的 settings 建立 app，同一個程序裡換不了設定，所以開新程序。
     """
-    env = os.environ | {"ENVIRONMENT": environment, "TRUSTED_PROXY_HOPS": "0"}
-    env.pop("COOKIE_SECURE", None)
+    # 環境變數優先於 backend/.env，所以每個會影響正式環境檢查的設定都在這裡明確給值。
+    # 只把 COOKIE_SECURE 從環境變數拿掉不夠：舊的 setup 腳本會在 .env 寫 COOKIE_SECURE=false，
+    # 子程序還是會讀到它，正式環境的檢查就拒絕啟動
+    env = os.environ | {
+        "ENVIRONMENT": environment,
+        "TRUSTED_PROXY_HOPS": "0",
+        "COOKIE_SECURE": "true",
+    }
     result = subprocess.run(
         [
             sys.executable,
@@ -104,3 +110,14 @@ def test_設定錯誤時錯誤訊息不含密鑰():
     with pytest.raises(ValidationError) as exc_info:
         make_settings(environment="development", jwt_secret="short-but-still-a-secret")
     assert "short-but-still-a-secret" not in str(exc_info.value)
+
+
+def test_沒設ENVIRONMENT時拒絕啟動的訊息先說本機要加哪一行():
+    # 最常見的情況是本機的 .env 少了 ENVIRONMENT。照問題清單的第一條（拿掉 COOKIE_SECURE）做還是起不來，
+    # 所以提示要放最前面；同時要寫清楚正式環境不能這樣做，不然有人會在 Render 上加 development 讓它過
+    with pytest.raises(ValidationError) as exc_info:
+        make_settings(cookie_secure=False)
+    message = str(exc_info.value)
+    first_line = message.split("拒絕啟動：\n", 1)[1].splitlines()[0]
+    assert "ENVIRONMENT=development" in first_line
+    assert "正式環境" in first_line
