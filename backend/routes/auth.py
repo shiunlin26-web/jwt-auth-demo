@@ -235,6 +235,13 @@ async def login(
     # 【修正 2026-12】下面會刪過期的票、發新票：先鎖住這個人（lock_user 有說明為什麼）。
     # access token 鎖到之後才簽，帶的是最新的 token_version：剛好有別的裝置在「登出所有裝置」時，不會簽出一張馬上作廢的
     token_version = await lock_user(session, user_id)
+    # 【修正 2026-12】驗密碼（bcrypt）的那一兩百毫秒裡，別的請求可能改了密碼或登出所有裝置，已經 commit 了。
+    # 版本號變了就當成密碼不對：不然這個用舊密碼的登入會拿到一組改密碼之後還有效的票
+    if token_version != user.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+        )
     access_token = create_access_token(user_id, token_version)
 
     # 【關卡 5】記錄最後登入時間（下面 commit 時一起寫入）
@@ -410,6 +417,13 @@ async def change_password(
     # 新密碼的雜湊先算好再鎖，bcrypt 那上百毫秒不佔著鎖
     new_hashed_password = await hash_password(data.new_password)
     token_version = await lock_user(session, user_id)
+    # 【修正 2026-12】get_current_user 是在驗目前密碼（bcrypt）之前驗 token 的，這段時間裡 token 可能被撤銷了
+    # （別的裝置改了密碼或登出所有裝置）。鎖住之後再對一次，不然拿著已撤銷的 token 還能把密碼改掉
+    if token_version != current_user.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
     current_user.hashed_password = new_hashed_password
     # 【修正 2026-12】所有已經發出去的 access token 立刻失效（包括這台現在用的這張），這台在最後拿新的
     current_user.token_version = token_version + 1
