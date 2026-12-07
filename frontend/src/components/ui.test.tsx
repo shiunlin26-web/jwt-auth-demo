@@ -23,6 +23,17 @@ describe("TextField", () => {
     expect(input).toHaveAccessibleDescription("密碼至少 8 個字元");
   });
 
+  it("錯誤出現時會被念出來（role=alert）；平常的提示不會", () => {
+    // React Hook Form 送出時先把游標移到錯的欄位，下一輪畫面才把錯誤畫上去：游標到的那一刻欄位上還沒有錯誤，
+    // 只靠 aria-describedby 的話，螢幕閱讀器念完欄位名稱就沒了。錯誤自己 role="alert"，出現時就會念
+    const { rerender } = render(<TextField label="密碼" hint="至少 8 個字元" />);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    rerender(<TextField label="密碼" hint="至少 8 個字元" error="密碼至少 8 個字元" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("密碼至少 8 個字元");
+    expect(screen.getByLabelText("密碼")).toHaveAccessibleDescription("密碼至少 8 個字元");
+  });
+
   it("同一頁兩個欄位的 id 不會撞在一起", () => {
     render(
       <>

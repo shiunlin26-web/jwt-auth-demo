@@ -38,7 +38,10 @@ export function Button({ variant = "primary", className = "", ...props }: Button
   );
 }
 
-/** 欄位下方的小字：規則提示（灰）或錯誤（紅）。id 給 aria-describedby 指過來用（TextField） */
+/**
+ * 欄位下方的小字：規則提示（灰）或錯誤（紅）。id 給 aria-describedby 指過來用（TextField）。
+ * 【修正 2026-12】錯誤加 role="alert"：出現時螢幕閱讀器會主動念（理由見 TextField）
+ */
 export function Hint({
   id,
   error = false,
@@ -51,6 +54,7 @@ export function Hint({
   return (
     <p
       id={id}
+      role={error ? "alert" : undefined}
       className={`mb-2 text-xs ${error ? "text-red-600 dark:text-red-400" : "text-zinc-500"}`}
     >
       {children}
@@ -75,6 +79,9 @@ type TextFieldProps = ComponentProps<"input"> & {
  *   htmlFor ↔ id         點 label 會跳到輸入框；欄位的名字就是 label 的文字
  *   aria-describedby     游標進到欄位時，提示或錯誤會接在名字後面念出來
  *   aria-invalid         告訴輔助工具「這格現在是錯的」
+ *   role="alert"         錯誤一出現就念。只靠上面兩條不夠：React Hook Form 送出時先把游標移到錯的欄位，
+ *                        下一輪畫面才把錯誤畫上去，游標到的那一刻欄位上還沒有錯誤可念；
+ *                        離開欄位時才出現的錯誤（onTouched），游標也已經不在那格了
  * id 用 useId 產生：同一頁有兩個表單、或同一個表單出現兩次，id 也不會撞
  *
  * 用法和 TextInput 一樣，{...register("email")} 直接展開（ref 也會跟著傳到 <input>）
@@ -94,8 +101,14 @@ export function TextField({ label, hint, error, ...inputProps }: TextFieldProps)
         aria-invalid={error ? true : undefined}
         aria-describedby={message ? messageId : undefined}
       />
+      {/* 錯誤和提示用不同的 key：錯誤出現時是新插進來的元素。role="alert" 在元素插進來時一定會念，
+          同一個元素中途才改 role 則不一定 */}
       {message && (
-        <Hint id={messageId} error={error !== undefined}>
+        <Hint
+          key={error !== undefined ? "error" : "hint"}
+          id={messageId}
+          error={error !== undefined}
+        >
           {message}
         </Hint>
       )}
