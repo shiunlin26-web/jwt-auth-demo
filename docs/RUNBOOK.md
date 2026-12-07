@@ -10,7 +10,11 @@
    - `version` 是你剛推的 commit（GitHub 上 main 最新 commit 的前 7 碼對得上）
 2. 開前端網址，登入、重新整理還在。
 
-`version` 對不上 = Render 還沒部署完，或 Auto-Deploy 沒觸發（見 DEBUGGING.md）。
+`version` 對不上 = Render 還沒部署完，或 Auto-Deploy 沒觸發（見 DEBUGGING.md）。沒觸發先看兩個地方：
+Render → Settings → Build & Deploy → **Auto-Deploy** 是不是 **After CI Checks Pass**（在 Dashboard 退版或指定 commit 部署過，Render 會自動把它關掉，見第 2 節），
+以及 GitHub 上 main 最新 commit 的檢查有沒有一個沒過（After CI Checks Pass 只要有一個沒過，就跳過那個 commit）。
+
+**只看 `db` 是 `ok` 不夠**：2026-10-28 到 12-07 線上一直停在舊版，`db` 一直是 `ok`。所以另外有每天的 **Live version** workflow（`.github/workflows/live-version.yml`）自動比一次 `version` 和 main，對不上就紅；改完 Render 設定想馬上確認，到 Actions → Live version → Run workflow。
 
 有啟用關卡 25-D 的部署追蹤時（`.github/workflows/deploy.yml`），Actions 的 **Deploy** workflow 綠 = 這三件事已經自動檢查過（它等到 `version` 對上、`db` 是 ok 才綠）；紅就看它最後幾行和 Render 的 Events。
 
@@ -29,9 +33,12 @@ Render 有一鍵退版，不用改程式碼：
 1. Render → 服務 → 左邊 **Events**（或 Deploys）
 2. 找到上一個 **Deploy live** 的紀錄 → 右邊「…」→ **Rollback to this deploy**
 3. 等它變 Live，做第 0 節的檢查：`/api/health` 的 `version` 會變成上一版的 commit，這就是退成功的證明
-4. 修好 main 之後要回最新：**Manual Deploy → Deploy latest commit**（或直接 push 新 commit 觸發自動部署）
+4. 修好 main 之後要回最新：**Manual Deploy → Deploy latest commit**（選 latest commit，不要選指定某個 commit）
+5. **Settings → Build & Deploy → Auto-Deploy 改回 After CI Checks Pass**，再做一次第 0 節的檢查
 
-退版之後**記得修 main**：退版只是把線上換回舊 image，main 上壞的程式碼還在，下一次 push 又會部署壞的版本。
+第 5 步一定要做：在 Dashboard 按 Rollback，Render 會**自動把 Auto-Deploy 關掉**（它的保護：免得下一次 push 把壞的又部署上去；在 Dashboard 指定某個 commit 部署也會關）。這時 push 到 main 不會部署，第 4 步只能手動。2026-10-28 關卡 11 演練退版之後沒改回來，之後五週合併的後端都沒上線，12-07 才發現（每天的 Live version workflow 就是為了這個加的，第 0 節）。
+
+退版之後**記得修 main**：退版只是把線上換回舊 image，main 上壞的程式碼還在，第 4 步或 Auto-Deploy 改回來之後又會部署壞的版本。
 
 > ⚠️ 退版不會退資料庫。如果壞的那版跑了遷移（例如加了欄位），舊版程式通常還是能跑（多一個欄位不影響）；
 > 但如果遷移是「刪欄位、改型別」，舊版可能會壞。這就是為什麼遷移要寫成「先加、後刪」兩步，見第 3 節。

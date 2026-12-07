@@ -23,6 +23,7 @@ frontend/src/       React + Vite。api/（axios、TanStack Query 快取）、aut
 .github/workflows/  ci.yml：後端 ruff（lint + format）、pyright、alembic check、pytest、Docker build/run/smoke；前端 eslint、prettier、vitest、tsc + build
                     infra.yml（只在 PR 跑）：compose、e2e（Playwright）、observability（Prometheus / Grafana / OTel）、k8s（kind）、messaging（Redpanda）
                     codeql.yml（SAST，PR 與每週）、audit.yml（每週 pip-audit / npm audit，不擋 PR）、deploy.yml（選配的部署追蹤，沒設 secret 就跳過）
+                    live-version.yml（每天比對線上 /api/health 的 version 和 main，對不上就紅）
 infra/              關卡 21～24 的基礎設施：compose.yaml（profiles：observability、messaging）、k8s/（kustomize）、prometheus/、grafana/、otel/。搬登入模板可以不搬
 backend/            另有 metrics.py（/metrics）、tracing.py（OpenTelemetry）、outbox.py + worker.py + consumer.py（transactional outbox、Kafka）
 render.yaml         Render 後端設定；frontend/vercel.json：Vercel 轉發 /api 到 Render

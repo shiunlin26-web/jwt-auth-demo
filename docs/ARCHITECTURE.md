@@ -41,6 +41,7 @@ git push 分支 ──▶ GitHub Actions
                         ──▶ Vercel（前端 build + 部署）
                    /api/health 的 version = 剛推的 commit、migration = 最新遷移編號 ← 部署後第一件事就是看這個
                    （選配 25-D）deploy.yml：CI 綠 → POST Render Deploy Hook → 等 version 對上才綠，Environments 分頁留紀錄
+                   live-version.yml：每天比一次線上 version 和 main，對不上就紅（Auto-Deploy 被關掉也抓得到）
 ```
 
 同一個 image 的三種跑法：Render（一個實例，遷移在 Dockerfile 的啟動指令：先 `alembic upgrade head` 再 uvicorn）、compose（本機整套，遷移同樣在啟動指令，backend 等 postgres healthy 才起）、Kubernetes（遷移是獨立的 Job；Deployment 2 副本，liveness `/api/ping`、readiness `/api/health`、`maxSurge: 1`、`maxUnavailable: 0`、preStop 睡 5 秒等 Service 名單更新，所以換版零停機；`rollout undo` 退版；壞 image 新 pod 永遠不 Ready、舊 pod 繼續服務）。k8s 清單只有後端：worker 與 consumer 只在 compose 的 messaging profile 跑，k8s 要跑就是再加一個 Deployment，同一個 image 換 command。
@@ -82,8 +83,8 @@ consumer：INSERT processedevent（主鍵 = 事件 id）→ 撞到就是重複�
 | 後端 | FastAPI、SQLModel、Alembic、slowapi | Render（Docker） | `ci.yml` backend job（ruff、pyright、pytest 67 個（以輸出為準）、alembic check、Docker smoke） | 新 route 另開檔案掛進 `/api`；改 `models.py` 一定產遷移 | 免費（冷啟動） | Express / NestJS / Spring / Go：middleware、DI、遷移工具對應 |
 | 資料庫 | Neon Postgres | Neon | `/api/health` 的 `db`、`migration`；關卡 18 的索引與鎖實驗 | 加表都掛 `user_id`；刪欄位分兩次部署；加必填欄位要有資料庫預設值 | 免費 | RDS / Cloud SQL / Supabase；遷移：Prisma、Flyway |
 | 登入 | access JWT 記憶體 + refresh cookie 輪替 | 後端 | pytest 的 refresh 輪替、重用偵測、改密碼後全部失效 | OAuth 登入另加 provider，token 設計不變 | 免費 | 任何語言：bcrypt / argon2 + JWT 函式庫 |
-| CI | GitHub Actions：`ci.yml`、`infra.yml`、`codeql.yml`（SAST）、`audit.yml`（每週套件漏洞掃描）、`deploy.yml`（選配） | GitHub | Actions 分頁全綠；壞的 PR 合不進去；Security → Code scanning 沒有 open alert；Audit 每週綠 | 新基礎設施就加一個 job | 公開 repo 免費（CodeQL 私有要付費） | GitLab CI、CircleCI：job → steps → service 一樣 |
-| CD | Render Auto-Deploy after CI、Vercel Git 整合 | Render、Vercel | `/api/health` 的 `version` 對得上 commit | Deploy Hook + GitHub Environments（25-D 的 `deploy.yml` 已在 repo 裡，沒設 secret 時跳過；線上目前仍是 Render Auto-Deploy）；GitOps（Argo CD） | 免費 | Fly.io、Cloud Run、ECS：都吃 Dockerfile + `PORT` |
+| CI | GitHub Actions：`ci.yml`、`infra.yml`、`codeql.yml`（SAST）、`audit.yml`（每週套件漏洞掃描）、`deploy.yml`（選配）、`live-version.yml`（每天比對線上版本） | GitHub | Actions 分頁全綠；壞的 PR 合不進去；Security → Code scanning 沒有 open alert；Audit 每週綠 | 新基礎設施就加一個 job | 公開 repo 免費（CodeQL 私有要付費） | GitLab CI、CircleCI：job → steps → service 一樣 |
+| CD | Render Auto-Deploy after CI、Vercel Git 整合 | Render、Vercel | `/api/health` 的 `version` 對得上 commit；每天的 Live version workflow 綠 | Deploy Hook + GitHub Environments（25-D 的 `deploy.yml` 已在 repo 裡，沒設 secret 時跳過；線上目前仍是 Render Auto-Deploy）；GitOps（Argo CD） | 免費 | Fly.io、Cloud Run、ECS：都吃 Dockerfile + `PORT` |
 | 容器 | multi-stage Dockerfile、非 root、uv | 到處 | `ci.yml` Docker build/run/smoke | 加 worker 的 image 就是同一個，換 command | 免費 | Node：`node:22-slim`；Go：distroless |
 | 本機整套 | docker compose + profiles | Mac | `infra.yml` compose job | 加 profile 加服務 | 免費 | 同 |
 | Kubernetes | kustomize base + overlay、Job 遷移、Deployment 2 副本、probes、preStop | kind（CI、Mac） | `infra.yml` k8s job：rollout、零停機 80 次全 200、undo、壞 image 被擋 | overlay 加 prod：registry image、Ingress + TLS、HPA、PDB；Helm / Argo CD | 線上叢集要錢（GKE / EKS 每月幾十美元起） | 概念跨雲一樣 |

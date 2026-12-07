@@ -59,6 +59,7 @@ jwt-auth-demo/
 ├── .github/workflows/codeql.yml # CodeQL 靜態分析（SAST）：PR 與每週一掃程式碼的漏洞模式；公開 repo 免費
 ├── .github/workflows/audit.yml  # 每週一：pip-audit、npm audit 掃套件的已知漏洞（不擋 PR）
 ├── .github/workflows/deploy.yml # 【關卡 25-D，選配】CI 綠後叫 Render 部署、等 /api/health 版本對上；沒設 secret 就跳過
+├── .github/workflows/live-version.yml # 每天比對線上 /api/health 的 version 和 main 最新 commit，對不上就紅（RUNBOOK 第 0 節）
 ├── .github/dependabot.yml     # 每週自動開 PR 更新套件
 ├── docs/                      # 文件；每份是什麼、什麼時候看：docs/HANDOFF.md 第 6 節的文件地圖
 ├── docs/labs/, docs/drills/   # 關卡 18 的 SQL 實驗、關卡 20 的故障演練 patch

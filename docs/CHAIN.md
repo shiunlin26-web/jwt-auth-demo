@@ -186,7 +186,7 @@
 
 - [ ] 部署後開 `/api/health`：`db` 是 ok、遷移版本是最新、commit 是剛推的
 - [ ] 打開除錯端點 → 平台 log 看到有 traceback 和 request id 的那筆 → Sentry 一分鐘內收到 issue → 關掉除錯端點
-- [ ] 平台的退版功能退一版 → `/api/health` 的 commit 變舊的 → 再部署回最新
+- [ ] 平台的退版功能退一版 → `/api/health` 的 commit 變舊的 → 再部署回最新 → 確認自動部署還開著（Render 在 Dashboard 退版會自動關掉 Auto-Deploy，不改回來之後都不會部署）
 - [ ] 換一次 JWT 密鑰 → 自己登入的那台重新整理**不用重新登入**（因為 refresh token 不是 JWT）
 - [ ] `RUNBOOK.md` 每一節你都能照著做一次
 
@@ -422,6 +422,7 @@
 | `.github/workflows/ci.yml`、`.github/dependabot.yml`、`.editorconfig`、`.gitattributes` | 如果後端 / 前端資料夾名稱一樣就完全不用改（`ci.yml` 裡的 `jwt-backend:ci` 只是 CI 內部的 image 名，留著沒關係） |
 | `.github/workflows/codeql.yml`、`audit.yml` | 不用改。公開 repo 免費；⚠️ 練習專案如果設成私有，CodeQL 要付費，那就把 `codeql.yml` 拿掉 |
 | `.github/workflows/deploy.yml` | 選配。沒設 secret `RENDER_DEPLOY_HOOK` 就自動跳過，要用看 `docs/RUNBOOK.md` 第 0 節 |
+| `.github/workflows/live-version.yml` | `HEALTH_URL` 改成自己的後端網址。每天比對線上 `version` 和 main，對不上就紅（Auto-Deploy 被關掉也會被抓到） |
 | `render.yaml` | 改 `name`（Render 的網址跟著它，`frontend/vercel.json` 要對上）；其他不用改 |
 | `.gitignore`、`CLAUDE.md` | 不用改 |
 | `README.md` | 自己寫，不要複製（本 repo 的 README 是學習專案的說明） |

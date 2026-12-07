@@ -1,0 +1,69 @@
+# 【修正 2026-12】每天比一次：線上後端（/api/health 的 version）是不是 main 最新的 commit
+#
+# 為什麼要有：2026-10-28 關卡 11 演練 Render 退版。在 Dashboard 按 Rollback，Render 會自動把 Auto-Deploy 關掉
+# （它的保護：免得下一次 push 又把壞的部署上去），演練完沒改回來，之後五週合併的後端一個都沒上線，
+# 2026-12-07 才發現。那段時間 /api/health 的 db 一直是 ok，只看 db 看不出「根本沒部署」。
+#
+# 為什麼是每天排程，不放在 deploy.yml（CI 跑完之後）等 Render 部署：
+# Render 的 Auto-Deploy: After CI Checks Pass 要等這個 commit 上「所有」GitHub 檢查都通過才部署，有一個失敗就跳過。
+# 這個檢查如果在合併當下跑、等 Render 部署，而 Render 又在等它，就會互相等到逾時失敗，反而讓 Render 跳過這次部署。
+# 排程跑的時候，main 最新的 commit 要已經合併超過 GRACE_MINUTES，Render 早就決定好了；這個檢查紅或綠都不影響部署。
+#
+# 紅燈代表線上不是 main 最新的 commit，照 RUNBOOK.md 第 0 節查：
+#   Render → Events（有沒有部署、失敗了嗎）、Settings → Build & Deploy → Auto-Deploy（是不是 After CI Checks Pass），
+#   以及 main 最新 commit 的 GitHub 檢查（有一個沒過，Render 就不部署那個 commit）。
+#
+# 搬到別的專案：HEALTH_URL 改成自己的後端網址。公開 repo 免費；每天叫醒一次 Render 與 Neon，用的是免費額度的幾分鐘。
+# GitHub 對公開 repo 的排程有個規矩：repo 60 天沒有任何活動，排程會被自動停用（Actions 分頁可以再打開）。
+name: Live version
+
+on:
+  schedule:
+    - cron: "17 1 * * *" # 每天 UTC 01:17（台灣 09:17）。避開整點：整點的排程最多，GitHub 常延遲
+  workflow_dispatch: # 手動跑：Actions → Live version → Run workflow（例如剛改完 Render 設定想確認）
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HEALTH_URL: https://jwt-auth-demo-backend.onrender.com/api/health
+      GRACE_MINUTES: "60" # CI（含 Docker build）加上 Render 部署，一小時內一定做完
+      BRANCH: ${{ github.event.repository.default_branch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: 線上的 version 是不是 main 最新的 commit
+        run: |
+          set -euo pipefail
+          read -r sha date < <(gh api "repos/$GITHUB_REPOSITORY/commits/$BRANCH" --jq '.sha + " " + .commit.committer.date')
+          age_min=$(( ($(date +%s) - $(date -d "$date" +%s)) / 60 ))
+          echo "main 最新：${sha:0:7}（$date，${age_min} 分鐘前）"
+          if [ "$age_min" -lt "$GRACE_MINUTES" ]; then
+            echo "合併不到 $GRACE_MINUTES 分鐘，Render 可能還在部署，這次不判斷"
+            exit 0
+          fi
+
+          # Render 免費方案閒置 15 分鐘會休眠，第一次打要等它醒（可能半分鐘以上），沒回應就多試幾次
+          body=""
+          for i in 1 2 3 4 5 6; do
+            body=$(curl -s --max-time 60 "$HEALTH_URL" || true)
+            if echo "$body" | jq -e . > /dev/null 2>&1; then break; fi
+            echo "第 $i 次沒有拿到 JSON，10 秒後再試"
+            body=""
+            sleep 10
+          done
+          echo "線上：${body:-（沒回應）}"
+
+          v=$(echo "$body" | jq -r '.version // empty' 2> /dev/null || true)
+          if [ "${v:0:7}" != "${sha:0:7}" ]; then
+            echo "::error::線上 version=${v:-（沒回應）}，main 最新是 ${sha:0:7}（${age_min} 分鐘前合併）。看 Render 的 Events 與 Settings → Auto-Deploy（Dashboard 退版會自動關掉），和 main 最新 commit 有沒有沒過的檢查。步驟：RUNBOOK.md 第 0 節"
+            exit 1
+          fi
+          if ! echo "$body" | jq -e '.db == "ok"' > /dev/null; then
+            echo "::error::版本對了，但 db 不是 ok：看 RUNBOOK.md 第 1 節"
+            exit 1
+          fi
+          echo "✅ 線上是 main 最新的 ${sha:0:7}，db 是 ok"

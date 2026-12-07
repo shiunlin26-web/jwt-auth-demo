@@ -8,6 +8,8 @@
 #   4. job 掛在 GitHub Environment「production」底下：repo 的 Environments 分頁會列出每一次部署、哪個 commit、網址
 #
 # 沒設 RENDER_DEPLOY_HOOK 時這個 workflow 什麼都不做（只印一行跳過），所以合併它不會改變現在的部署方式。
+# 【修正 2026-12】這時「線上有沒有跟上 main」由 live-version.yml 每天檢查。不在這裡跟著等：Render 的 After CI Checks Pass
+# 會等這個 commit 上所有檢查，這裡等 Render、Render 等這裡，就會互相卡住（那個檔案開頭有說明）。
 # 要啟用（全部免費）：Render 服務 → Settings → Build & Deploy → Auto-Deploy 改 Off → 同頁 Deploy Hook 複製網址 →
 # GitHub repo → Settings → Secrets and variables → Actions → New repository secret：RENDER_DEPLOY_HOOK。
 # ⚠️ Auto-Deploy 沒關就設 secret 會部署兩次（Render 一次、這裡一次），不會壞，只是浪費。步驟見 LEARNING.md 關卡 25。
@@ -48,7 +50,7 @@ jobs:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
         run: |
           if [ -z "$HOOK" ]; then
-            echo "RENDER_DEPLOY_HOOK 沒設，跳過：Render 仍用自己的 Auto-Deploy（要啟用看這個檔案開頭的註解）"
+            echo "RENDER_DEPLOY_HOOK 沒設，跳過：Render 仍用自己的 Auto-Deploy（要啟用看這個檔案開頭的註解）。線上版本有沒有跟上，看每天的 Live version workflow"
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"

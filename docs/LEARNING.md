@@ -2519,6 +2519,7 @@ log 要你主動去翻。Sentry 反過來：程式丟出沒接住的例外時，
 2. **推一個會讓 CI 紅的 commit，看 Render 不部署**：開分支，把 `routes/auth.py` 的 `rt.revoked = True` 註解掉，開 PR。CI 紅，GitHub 的 Merge 按鈕被擋住（branch protection）。關掉 PR 不要合。
 3. **改了 models.py 沒寫遷移**：開分支，`models.py` 的 `User` 加一個欄位 `nickname: str | None = None`，**不要**跑 alembic revision，開 PR。本機 pytest 會過，但 CI 的「遷移檢查」會紅。這就是故障演練第 4 條，提前讓你看一次。關掉 PR。
 4. **退版演練**：Render → Events → 找上一個成功的部署 → Rollback。看 `/api/health` 的 `version` 變成舊的 commit。再 Manual Deploy 回最新。
+   > 2026-12 註記：Manual Deploy 回最新之後，還要到 Settings → Build & Deploy 把 **Auto-Deploy 改回 After CI Checks Pass**：在 Dashboard 按 Rollback，Render 會自動把它關掉。2026-10-28 做完這個演練沒改回來，之後五週合併的後端都沒上線，12-07 才發現。步驟見 `RUNBOOK.md` 第 2 節第 5 步；現在另有每天的 Live version workflow 比對線上版本。
 5. **本機遷移退一版**：`uv run alembic downgrade -1` → `uv run alembic current` 看變 0003 → Neon 的 `user` 表 `nickname` 欄位回來了（0004 是刪它）→ `uv run alembic upgrade head`。
    > 2026-10-28 註記：關卡 24 之後 head 是 0006，`downgrade -1` 會到 0005，拿掉的是 `processedevent` 表（0006 的 `downgrade()` 是 `drop_table`），不是 `nickname`。帶做版本見 `COACHING.md` 關卡 11 步驟 4。
    > 2026-11-05 再註記：head 變成 0007（email 轉小寫的資料遷移，`downgrade()` 不做事），`downgrade -1` 看不到任何變化；要看表消失用 `downgrade -2`。
