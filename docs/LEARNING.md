@@ -296,6 +296,8 @@ curl.exe -X POST http://localhost:8000/auth/refresh -b "refresh_token=舊的值"
 
 應該回 `{"detail":"Refresh token reused"}`。這時重新整理瀏覽器，**也被登出了**，因為這個使用者所有的 refresh token 都被刪掉了。
 
+> **2026-12 註記**：重複使用偵測現在只刪「那次登入」換出來的票（同一個 `family_id`，`routes/auth.py` 的 `revoke_refresh_token_family`），不是這個人所有的票。上面只有一個登入，結果一樣被登出；如果另一個瀏覽器也登入著，那邊不受影響。為什麼改：伺服器分不出重用的是小偷還是自己的裝置（例如回應在網路上掉了），RFC 9700 第 4.14 節的做法也是撤銷那次授權。
+
 > PowerShell 裡的 `curl` 其實是 `Invoke-WebRequest` 的別名，要打 `curl.exe` 才是真正的 curl。
 
 **3. 看資料庫**
@@ -342,6 +344,8 @@ Neon 後台 → Tables → `refreshtoken`。每重新整理一次頁面，就多
 - 用 `BroadcastChannel` 讓分頁之間協調，只讓一個分頁去 refresh
 
 練習專案先知道有這回事就好。
+
+> **2026-12 註記**：這個限制已經修了，用的是另一種做法：前端用瀏覽器內建的 `navigator.locks`（同一個網站所有分頁共用的鎖）讓分頁排隊換票，後面的分頁拿到鎖時，前一個的新 cookie 已經存好（`client.ts` 的 `refreshAccessToken`）。後端的重複使用偵測也改成只撤銷那次登入（`family_id`），萬一還是發生，只登出那一台。e2e 有一條用真瀏覽器開兩個分頁的測試（`frontend/e2e/auth.spec.ts`）。寬限期沒採用：那等於讓被偷的舊票在那幾秒內也能用。
 
 </details>
 
@@ -884,6 +888,8 @@ async def test_舊的refresh_token再被使用會撤銷全部(client, make_clien
     assert await count_refresh_tokens() == 0
 ```
 
+> **2026-12 註記**：這個測試改名為 `test_舊的refresh_token再被使用會撤銷那次登入的所有token`（斷言沒變：只有一台裝置時，那次登入的票就是全部），旁邊多了「其他裝置不受影響」的測試。
+
 - **函式名稱就是說明**：Python 允許中文函式名稱，所以直接用中文寫「這個測試在驗證什麼」，失敗時一眼就看得懂。
 - **三段式**：準備 → 執行 → 檢查（Arrange → Act → Assert）。幾乎所有測試都是這個結構。
 - **`assert 條件`**：條件是 `False` 就測試失敗。相當於 JS 測試的 `expect(...).toBe(...)`。
@@ -1024,7 +1030,7 @@ with pytest.raises(ValueError):
 <details>
 <summary>Q4：測試全部通過，就代表程式沒有 bug 嗎？</summary>
 
-不代表。測試只能證明「**有寫到的情境**」是對的，沒寫到的情境照樣可能有 bug。例如目前沒有測試「兩個分頁同時重新整理」（第 1 關 Q2 的限制）。測試的價值在於：**已經驗證過的東西，以後不會在不知不覺中被改壞。**
+不代表。測試只能證明「**有寫到的情境**」是對的，沒寫到的情境照樣可能有 bug。例如目前沒有測試「兩個分頁同時重新整理」（第 1 關 Q2 的限制）。（2026-12 註記：現在有了，`refresh.test.ts` 用假的鎖、e2e 用真瀏覽器。）測試的價值在於：**已經驗證過的東西，以後不會在不知不覺中被改壞。**
 
 </details>
 
@@ -1598,6 +1604,8 @@ export async function getPosts(): Promise<Post[]> {
 - 一個分頁登出了，其他分頁不會馬上知道，要等它們下次呼叫 API 才發現。
 
 要解決可以用瀏覽器的 `BroadcastChannel` 讓分頁之間互相通知。練習專案知道有這回事就好。
+
+> **2026-12 註記**：第一點已經修了（見關卡 1 Q2 的註記）：分頁之間用 `navigator.locks` 排隊換票。第二點（一個分頁登出，其他分頁要等下次呼叫 API 才發現）還在。
 
 </details>
 
@@ -2424,6 +2432,8 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
 | 做什麼 | 什麼都不做，回 pong | 真的查一次資料庫，回報遷移版本和 commit |
 | 誰用 | Render 的 health check | 你、監控工具、部署後的檢查 |
 | 資料庫斷線時 | 還是 ok | `degraded` |
+
+> **2026-12 註記**：`degraded` 時 HTTP 狀態碼改成 **503**（原本是 200、只有內容寫 `degraded`）。監控工具、uptime 檢查、k8s 的 readinessProbe 只看狀態碼，200 會被當成「能服務」。
 
 為什麼 Render 的 health check 不用 `/api/health`？因為資料庫短暫斷線時，程式本身沒壞，用 readiness 會讓平台以為程式壞了而一直重啟，反而把事情弄得更糟。Kubernetes 把這兩個分成 livenessProbe 和 readinessProbe，就是同一個道理。
 
@@ -3285,6 +3295,8 @@ X-Forwarded-For: <瀏覽器的 IP>, <Vercel 出口 IP>
 - **同一個公網 IP 背後的人共用額度**：小明和小美在同一個 Wi-Fi，小明錯 10 次，小美第一次就 429。這是用 IP 當 key 的固有缺點；業界再加一層「每個帳號」的限制或驗證碼。
 - **名稱**：這關的技術叫 rate limiting（slowapi 預設 fixed window：每 60 秒一格），超過回 HTTP 429 + `Retry-After`；找真實 IP 這件事叫 trusted proxies。每個框架都有同樣的設定：Express `app.set("trust proxy", 2)`、uvicorn `--forwarded-allow-ips`、nginx `set_real_ip_from` + `real_ip_header`、Rails `trusted_proxies`。很少自己寫，部署時設一次，換平台或加 CDN 時再改，設完用印出 IP 的端點驗證。
 
+> **2026-12 註記**：範本加上了「每個帳號」的限制：同一個 email 15 分鐘內失敗 10 次，不管從哪個 IP 來，先回 429（`rate_limit.py` 下半，設定 `LOGIN_FAILURE_LIMIT`）。擋的是換 IP 猜同一個帳號（跳過 Vercel 直接打 Render、自己填 `X-Forwarded-For`）；小明小美共用 IP 額度的問題它不解，IP 的限制還在。還擋不住的 password spraying 見 `HANDOFF.md` 第 9 節。照這關的動手玩重做時，同一個 email 錯 10 次後會被這層先擋，先在 `.env` 設 `LOGIN_FAILURE_LIMIT=1000/minute`（`COACHING.md` 關卡 17）。
+
 ### 觀念 3：限制的狀態存哪
 
 slowapi 預設存在記憶體：**單一實例**沒問題（免費方案就是一台，而且重啟就歸零也無所謂）。如果之後開兩台以上，每台各自計數，上限就變成兩倍，要改 `storage_uri` 指向 Redis（Upstash 有免費方案）。這和「session 存記憶體 vs 存 Redis」是同一個問題。
@@ -3374,6 +3386,8 @@ slowapi 內建的 429 回 `{"error": ...}`，前端的 `getErrorMessage` 讀的�
 ## 關卡 18：SQL 與資料庫（看 ORM 底下）✅
 
 **改動的檔案**：新增 `docs/labs/18-sql.sql`（實驗腳本）。程式沒有改：這關的目的是把你一直透過 SQLModel 在用、但沒親眼看過的東西攤開來。
+
+> **2026-12 註記**：`refreshtoken` 多了 `family_id` 欄（必填）和它的索引，`18-sql.sql` 跟著改了：第 1 步會看到 6 個索引（原本 5 個），第 2 步灌資料多填 `family_id`（舊的寫法現在會 `violates not-null constraint`）。
 
 ### 一句話
 
@@ -3725,7 +3739,7 @@ cookie 是瀏覽器自動帶的，這是優點（重新整理後還在）也是�
 
 **原因**：`models.py` 的 `User` 多了 `nickname` 欄位，沒有產生遷移檔。本機測試用 `create_all` 建表，表裡有這個欄位，全綠；正式資料庫是用遷移建的，沒有這個欄位，`SELECT ... nickname` 直接 500 `column user.nickname does not exist`。
 **哪個工具抓到**：`uv run alembic check`（CI 的「遷移檢查」那步）：`New upgrade operations detected`。
-**修法**：`uv run alembic revision --autogenerate --rev-id 0005 -m "add user nickname"`（2026-10-28 註記：`0005` 已被用掉，現在用 `0007`；2026-11-05 再註記：`0007` 也用掉了，改用 `0008`），檢查產生的檔案，一起 commit。或者這次演練直接還原。
+**修法**：`uv run alembic revision --autogenerate --rev-id 0005 -m "add user nickname"`（2026-10-28 註記：`0005` 已被用掉，現在用 `0007`；2026-11-05 再註記：`0007` 也用掉了，改用 `0008`；2026-12 再註記：`0008` 也用掉了（refresh token 的 family_id），改用 `0009`），檢查產生的檔案，一起 commit。或者這次演練直接還原。
 **對應**：故障演練清單第 4 條、關卡 11 動手玩 3。
 
 </details>
@@ -3747,6 +3761,8 @@ cookie 是瀏覽器自動帶的，這是優點（重新整理後還在）也是�
 **哪個工具抓到**：`npm test`：「single-flight：同時三個請求 401，只送一次 refresh」紅（`refresh` 被呼叫 3 次）。後端 log 有 `"status": 401` 且 `detail` 是 `Refresh token reused`。
 **定位技巧**：後端說「重複使用」但你只有一個分頁 → 是前端送了多次 refresh → Network 篩 `refresh` 數有幾個。
 **對應**：關卡 1「前端 single-flight」、關卡 6 動手玩 3、關卡 16 的測試。
+
+> **2026-12 註記**：`client.ts` 多了跨分頁的鎖（`navigator.locks`）。只關掉 single-flight 的話，三個 refresh 會排隊、都成功，看不到症狀，所以 `05.patch` 現在改兩處：single-flight 一樣永遠 true，再把 `"locks" in navigator` 打錯成 `"lock"`（鎖等於沒用）。真瀏覽器實測症狀和上面一樣（`200`、`Refresh token reused`、`Invalid refresh token`，回到登入頁）；`npm test` 紅 3 個（多了 `refresh.test.ts` 兩個）；`npm run lint` 也會紅（`no-constant-condition`，原本的 patch 就會）。
 
 </details>
 
@@ -3817,7 +3833,7 @@ cookie 是瀏覽器自動帶的，這是優點（重新整理後還在）也是�
 | 速度 | 毫秒 | 秒 |
 | 條數 | 多 | 少，只走主路徑 |
 
-關卡 20 Q1 的原則：便宜的檢查寫成測試，貴的檢查路徑要少。E2E 貴，所以只有三條，而且每條都是 `RUNBOOK.md` 第 0 節「部署後檢查」本來要用手做的事。
+關卡 20 Q1 的原則：便宜的檢查寫成測試，貴的檢查路徑要少。E2E 貴，所以只有三條（2026-12 註記：加了第四條「兩個分頁同時換票」，跨分頁的鎖和 cookie 只有真瀏覽器測得到），而且每條都是 `RUNBOOK.md` 第 0 節「部署後檢查」本來要用手做的事。
 
 ### 觀念 4：E2E 怎麼找元素
 
@@ -3874,9 +3890,9 @@ CI 的 `e2e` job（`infra.yml`）：compose 起後端 → `npm ci` → `npx play
 2. `curl -s localhost:8000/api/health` 的 `migration` 是最新的遷移編號（現在 `0006`）。
 3. `docker compose -f infra/compose.yaml logs backend` 看得到 `Running upgrade … -> 0006` 與 `Application startup complete`。
 
-   > 2026-11-05 註記：最新的遷移變成 `0007`（email 轉小寫），上面兩條的 `0006` 現在是 `0007`。
-4. `npm run test:e2e`（在 `frontend/`）最後一行 `3 passed`。
-5. GitHub Actions 的 Infra workflow：`compose` job 的 Smoke test 有 `✅ compose 整套跑起來了`，`e2e` job 有 `3 passed`，run 頁面底部有 `playwright-report` artifact。
+   > 2026-11-05 註記：最新的遷移變成 `0007`（email 轉小寫），上面兩條的 `0006` 現在是 `0007`。2026-12 再註記：現在是 `0008`（refresh token 的 family_id）。
+4. `npm run test:e2e`（在 `frontend/`）最後一行 `3 passed`（2026-12 註記：加了「兩個分頁同時換票」，現在是 `4 passed`）。
+5. GitHub Actions 的 Infra workflow：`compose` job 的 Smoke test 有 `✅ compose 整套跑起來了`，`e2e` job 有 `3 passed`（2026-12 起 `4 passed`），run 頁面底部有 `playwright-report` artifact。
 
 ### 動手玩
 
@@ -4219,7 +4235,7 @@ CI 的 `k8s` job 一條龍：`docker build` → `kind create cluster` → `kind 
 ### 驗證方式
 
 1. `kubectl -n jwt-auth-demo get pods`：兩個 `backend-… 1/1 Running`、一個 `backend-migrate-… 0/1 Completed`。
-2. `port-forward` 後 `curl localhost:8080/api/health` 的 `migration` 是最新的（`0006`；2026-11-05 註記：現在是 `0007`）、`version` 是 `k8s`。
+2. `port-forward` 後 `curl localhost:8080/api/health` 的 `migration` 是最新的（`0006`；2026-11-05 註記：現在是 `0007`；2026-12 再註記：`0008`）、`version` 是 `k8s`。
 3. 換版期間 probe pod 的 80 次全部 `200`。
 4. `rollout undo` 後 image 回到 `jwt-backend:ci`；`rollout history` 多一個 revision。
 5. 壞 image 時 `get pods` 一個 `ErrImagePull`／`ImagePullBackOff`、兩個 `Running`，Service 仍回 `200`。
@@ -4256,6 +4272,8 @@ base64 不是加密，所以 Secret 進 git 等於明文進 git：歷史永遠�
 <summary>Q3：liveness 用 /api/ping、readiness 用 /api/health，反過來會怎樣？</summary>
 
 liveness 用 `/api/health`：資料庫短暫斷線時程式沒壞，但探針不過，k8s 不斷重啟它，反而更糟（關卡 11 的觀念）。readiness 用 `/api/ping`：程式起來了但連不到資料庫也會收流量，使用者看到 500。所以活著用輕的、能服務用重的。注意現在的 `/api/health` 資料庫壞了也回 200（`status` 是 `degraded`），所以 readiness 其實只擋「程式還沒起來」；要讓資料庫壞時真的不接流量，得讓它回 503，這是刻意留給你的作業（想一想代價：Neon 休眠喚醒的那幾秒，兩個 pod 會同時被移出名單）。
+
+> **2026-12 註記**：修正之前 `/api/health` 資料庫斷了也回 200，readinessProbe 用它其實永遠會過，這題講的「連不到資料庫就不收流量」並沒有真的發生。現在回 503 才成立（關卡 11 的註記）。
 
 </details>
 

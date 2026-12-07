@@ -67,7 +67,7 @@ consumer：INSERT processedevent（主鍵 = 事件 id）→ 撞到就是重複�
          ──▶ 沒接住的例外 ──▶ log 有 traceback + Sentry 有 issue
          ──▶ http_requests_total / http_request_duration_seconds ──▶ /metrics ──▶ Prometheus 抓 ──▶ Grafana 儀表板（進 git）
          ──▶ span（HTTP + 每句 SQL，帶 X-Request-ID）──▶ OTLP ──▶ collector（本機印 log）/ Grafana Cloud（選配）
-/api/ping = 活著嗎（Render health check）；/api/health = 能服務嗎（db、migration、version）
+/api/ping = 活著嗎（Render health check）；/api/health = 能服務嗎（db、migration、version；不能服務回 503）
 ```
 
 三種訊號怎麼分工：log 找「這一個請求」、指標看「趨勢與比例」、追蹤看「這一個請求花在哪」；request_id 和 trace_id 讓三者互相找得到。

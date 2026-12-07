@@ -73,7 +73,7 @@
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
 | `/api/health` 的 `version` 和 main 最新 commit 對不上 | Render 還沒部署完、Auto-Deploy 設成 After CI Checks Pass 但 CI 紅了、或 Auto-Deploy 是 Off | Render Events 看最近一次部署；GitHub Actions 看 CI | 11 |
-| `/api/health` 的 `db` 是 `error` | 資料庫連不上：`DATABASE_URL` 錯、Neon 專案被刪或暫停、剛換密碼 | Render Logs 找 `health check: database unreachable` 那筆的 traceback | 11 |
+| `/api/health` 回 503，`db` 是 `error`（2026-12 以前狀態碼是 200） | 資料庫連不上：`DATABASE_URL` 錯、Neon 專案被刪或暫停、剛換密碼 | Render Logs 找 `health check: database unreachable` 那筆的 traceback | 11 |
 | `/api/health` 的 `migration` 不是最新 | 啟動時的 `alembic upgrade head` 沒成功 | Render Logs 找 alembic 段的錯誤；見 RUNBOOK 第 3 節 | 11 |
 | Sentry 沒收到任何東西 | `SENTRY_DSN` 沒設或設錯；或程式有接住例外（接住的不會送） | Render Logs 啟動時有沒有 `Sentry 已啟用`；用 `/api/_boom` 測 | 11 |
 | 500 但 log 裡找不到 | middleware 之前就壞了（例如 `config.py` 讀設定失敗），或 log 等級設太高 | 看 Render Logs 啟動段；`LOG_LEVEL` 不要高於 INFO | 11 |
@@ -84,6 +84,7 @@
 
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
+| 登入回 429「這個帳號登入失敗次數太多」 | 同一個 email 15 分鐘內失敗 10 次（`LOGIN_FAILURE_LIMIT`），不管從哪個 IP 來；不存在的 email 也算 | 等回應的 `Retry-After` 秒數，或成功登入一次就清零。計數在記憶體，後端重啟也會清。被人故意打錯而擋住本人是已知的取捨（`rate_limit.py` 的註解） | 17 |
 | 登入回 429「請求太頻繁」，但只試了一兩次 | 頻率限制把所有人算成同一個 IP：`TRUSTED_PROXY_HOPS` 比實際代理層數少（正式環境要 2） | 開 `ENABLE_DEBUG_ENDPOINTS` 看 `/api/_ip` 的 `x_forwarded_for` 有幾段，據此設 hops | 17 |
 | 本機 `TRUSTED_PROXY_HOPS=0`，curl 帶 `X-Forwarded-For` 換假 IP 就繞過頻率限制；`/api/_ip` 的 `client_host` 是自己填的值 | uvicorn 預設相信從 `127.0.0.1` 連進來的 `X-Forwarded-For`，在程式拿到請求前就改了 `request.client.host` | 本機做這個實驗時啟動加 `--no-proxy-headers`（`Dockerfile` 與 k8s 已明寫）；線上不受影響，Render 連進容器的來源不是 127.0.0.1 | 17 |
 | 後端啟動或第一次登入就 500：`parameter \`response\` must be an instance of starlette.responses.Response` | 被 `@limiter.limit` 裝飾的端點少了 `response: Response` 參數 | 加上參數（slowapi 要用它塞標頭） | 17 |
@@ -95,7 +96,7 @@
 | compose 的 `backend` 一直 `unhealthy` | image 是 `python:3.13-slim`，沒有 curl，healthcheck 用 curl 永遠失敗 | healthcheck 用 image 裡有的工具（Python 的 `urllib`，見 `infra/compose.yaml`） | 21 |
 | `up --wait` 等很久才說 backend unhealthy | 啟動要先跑遷移，healthcheck 在那之前就開始算 | `start_period` 給遷移的時間；`logs backend` 看 alembic 那段有沒有錯 | 21 |
 | Playwright 說找不到瀏覽器 | 瀏覽器不在 npm 套件裡 | `npx playwright install chromium`（CI 加 `--with-deps`） | 21 |
-| E2E 三條全部 timeout | 後端沒起（compose 沒 `up`）或 Vite 代理的 8000 沒人聽；`webServer` 只起前端 | 先 `curl localhost:8000/api/ping` | 21 |
+| E2E 全部 timeout | 後端沒起（compose 沒 `up`）或 Vite 代理的 8000 沒人聽；`webServer` 只起前端 | 先 `curl localhost:8000/api/ping` | 21 |
 | prettier 檢查紅在 `test-results/.last-run.json` | Playwright 跑過留下的檔 | 進 `.prettierignore` 與 `.gitignore` | 21 |
 | `docker compose down` 後 Prometheus、Redpanda 還在跑 | 沒帶 `--profile`，profile 裡的服務不會被關 | `down` 也要帶同一個 `--profile` | 22、24 |
 | Grafana 開起來沒有儀表板 | provisioning 的目錄沒掛進容器，或 json 壞掉 | `docker compose logs grafana` 搜 `provisioning`；`curl localhost:3000/api/dashboards/uid/jwt-backend` | 22 |
@@ -117,7 +118,7 @@
 
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
-| 同時發三個請求，使用者突然被登出 | 三個都去 refresh，第二、三個用了已輪替的舊 token → 被當成重複使用 | 前端 single-flight（`client.ts` 的 `refreshPromise`） | 1 |
+| 同時發三個請求、或開兩個分頁，使用者突然被登出；後端有 `Refresh token reused` | 幾個請求各自去 refresh，晚到的用了已輪替的舊 token → 被當成重複使用，那次登入整組作廢 | 前端 single-flight（`client.ts` 的 `refreshPromise`，同分頁）和 `navigator.locks`（跨分頁排隊）。兩個都在還發生：找有沒有別的程式繞過 `refreshAccessToken()` 直接打 `/auth/refresh` | 1 |
 | 換了 `JWT_SECRET`，使用者會全部被登出嗎？ | 不會。access token 是 JWT，換了密鑰舊的全部失效；refresh token 是隨機字串、資料庫存雜湊，和密鑰無關 | 幾乎無感：下一個請求 401 → 前端自動 refresh → 拿到新密鑰簽的 access token。真的看到有人被登出，查的是 refresh token 過期或被撤銷，不是密鑰。`RUNBOOK.md` 第 4 節 | 11 |
 | 登出所有裝置後，另一台還能用幾分鐘 | access token 不查 DB，過期前都有效 | 預期行為。`JWT_EXPIRE_MINUTES` 越短影響越小 | 3 |
 | commit 之後讀物件屬性出現 `MissingGreenlet` | async SQLAlchemy 在 commit 後把屬性標成過期，再讀會偷偷查 DB | commit **前**先把要用的值存到變數 | 1 |

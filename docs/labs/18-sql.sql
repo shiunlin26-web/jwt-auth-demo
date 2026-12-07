@@ -19,7 +19,8 @@ WHERE table_name IN ('user', 'refreshtoken')
 ORDER BY table_name, ordinal_position;
 
 -- 要看什麼：索引是「為了找得快而另外維護的一本目錄」。
--- 這裡會看到 5 個：user 的主鍵和 email、refreshtoken 的主鍵、token_hash、user_id。每一個都對應程式裡的一種查法。
+-- 這裡會看到 6 個：user 的主鍵和 email、refreshtoken 的主鍵、token_hash、user_id、family_id。每一個都對應程式裡的一種查法。
+-- （family_id 是 2026-12 加的：同一次登入換出來的票一組，重複使用偵測用它刪「那次登入」的票）
 SELECT tablename, indexname, indexdef
 FROM pg_indexes
 WHERE tablename IN ('user', 'refreshtoken')
@@ -34,12 +35,13 @@ INSERT INTO "user" (email, hashed_password, created_at)
 SELECT 'u' || g || '@lab.test', 'not-a-real-hash', now()
 FROM generate_series(1, 50000) AS g;
 
-INSERT INTO refreshtoken (token_hash, user_id, revoked, expires_at, created_at)
+INSERT INTO refreshtoken (token_hash, user_id, revoked, expires_at, created_at, family_id)
 SELECT md5('lab-' || g),
        (SELECT id FROM "user" WHERE email = 'u' || ((g % 50000) + 1) || '@lab.test'),
        (g % 10 = 0),                                 -- 每 10 個有 1 個已撤銷（但集中在每 10 個人裡的 1 個人：u1、u11…4 張全撤銷，其他人 0 張）
        now() + (g % 14 - 7) * interval '1 day',      -- 14 份裡 8 份過期（-7～-1 天，加上 +0 天 = 灌資料那一刻），約 57%
-       now()
+       now(),
+       gen_random_uuid()                             -- 2026-12 起必填；每張票自己一組，這個實驗用不到 family
 FROM generate_series(1, 200000) AS g;
 
 SELECT (SELECT count(*) FROM "user") AS users, (SELECT count(*) FROM refreshtoken) AS tokens;

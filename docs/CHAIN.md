@@ -65,7 +65,7 @@
 
 - refresh token 存 localStorage：XSS 一拿就走。要 HttpOnly cookie。
 - 沒有輪替：被偷的 refresh token 可以用到過期。
-- 有輪替但前端沒有 single-flight：同時三個請求都去 refresh，第二個就被當成重複使用，全部登出。
+- 有輪替但前端沒有 single-flight（和跨分頁的鎖）：同時三個請求、或兩個分頁都去 refresh，晚到的就被當成重複使用，那次登入整組作廢、被登出。
 - 登入請求走了「會自動 refresh 的那個 client」：密碼錯的 401 被當成 token 過期。
 - 測試連到正式資料庫：測試會清空資料表。測試用的連線字串要另外一個，而且程式要擋「兩個相同」。
 
@@ -179,7 +179,7 @@
 
 **給 AI 的任務**
 
-> 加上線後的維護機制：(1) `/api/ping` 只回 pong（liveness），另外一個 `/api/health` 真的查資料庫並回報遷移版本和目前部署的 commit（readiness），平台的 health check 用 ping；(2) 每個請求一行結構化 log（JSON），含 request id、方法、路徑、狀態碼、耗時，request id 也放進回應 header，沒接住的例外一定記下 traceback；(3) 接 Sentry（免費方案），沒設 DSN 就不啟用，不送個資；(4) 一個用環境變數開關的除錯端點，故意丟例外，用來測 log 和 Sentry；(5) 寫 `RUNBOOK.md`：部署後檢查、網站掛了先做什麼、退版、遷移壞了怎麼辦（roll forward）、換密鑰、換資料庫密碼、備份。寫 `DEBUGGING.md`：到目前為止踩過的每一個坑，症狀 → 原因 → 修法。
+> 加上線後的維護機制：(1) `/api/ping` 只回 pong（liveness），另外一個 `/api/health` 真的查資料庫並回報遷移版本和目前部署的 commit（readiness），資料庫連不上時回 503（不是 200 加一個欄位：監控和 k8s 只看狀態碼），平台的 health check 用 ping；(2) 每個請求一行結構化 log（JSON），含 request id、方法、路徑、狀態碼、耗時，request id 也放進回應 header，沒接住的例外一定記下 traceback；(3) 接 Sentry（免費方案），沒設 DSN 就不啟用，不送個資；(4) 一個用環境變數開關的除錯端點，故意丟例外，用來測 log 和 Sentry；(5) 寫 `RUNBOOK.md`：部署後檢查、網站掛了先做什麼、退版、遷移壞了怎麼辦（roll forward）、換密鑰、換資料庫密碼、備份。寫 `DEBUGGING.md`：到目前為止踩過的每一個坑，症狀 → 原因 → 修法。
 
 **驗收標準**
 
@@ -393,7 +393,7 @@
 | `logging_config.py` | 不用改 |
 | `metrics.py`、`tracing.py`、`outbox.py` | **要搬，不用改**。`main.py` 直接 import `metrics` 和 `tracing`，`routes/auth.py` 直接 import `outbox`，少一個後端起不來（ruff 也會因為 import 分組錯而報 I001）。全靠環境變數開關：什麼都不設就是「`/metrics` 有、追蹤不送、註冊事件只印到 log」 |
 | `alembic.ini`、`migrations/env.py`、`migrations/script.py.mako` | 不用改。**不要**複製 `migrations/versions/` 裡的檔案，新專案從頭產生：`uv run alembic revision --autogenerate --rev-id 0001 -m "init"` |
-| `tests/` 整個資料夾（`conftest.py`、`helpers.py`、`test_auth.py`、`test_rules.py`、`test_health.py`、`test_rate_limit.py`、`test_register_cap.py`、`test_metrics.py`、`test_outbox.py`、`test_tracing.py`）、`pytest.ini` | 不用改。`conftest.py` 的 `TRUNCATE` 那行要把新專案的表名加進去（現在已經有四張） |
+| `tests/` 整個資料夾（`conftest.py`、`helpers.py`、`test_auth.py`、`test_rules.py`、`test_tokens.py`、`test_health.py`、`test_rate_limit.py`、`test_register_cap.py`、`test_metrics.py`、`test_outbox.py`、`test_tracing.py`）、`pytest.ini` | 不用改。`conftest.py` 的 `TRUNCATE` 那行要把新專案的表名加進去（現在已經有四張） |
 | `Dockerfile`、`.dockerignore`、`.env.example` | 不用改 |
 
 搬完先跑：`uv sync` → 設 `.env`（`DATABASE_URL`、`JWT_SECRET`、`TEST_DATABASE_URL`；`.env.example` 裡 `TEST_DATABASE_URL` 那行是註解掉的，取消註解再填）→ `uv run alembic revision --autogenerate --rev-id 0001 -m "init"`（預期印出 Detected added table 四次：`outboxevent`、`processedevent`、`user`、`refreshtoken`）→ `uv run alembic upgrade head` → `uv run alembic check`（預期 `No new upgrade operations detected.`）→ `uv run pytest -q`（70 個測試應該全綠，數字以輸出為準）→ `uv run uvicorn main:app --reload --port 8000`，開 `/api/health` 要看到 `"migration":"0001"`。
@@ -404,7 +404,7 @@
 | --- | --- |
 | `package.json`、`package-lock.json`、`.nvmrc`、`.env.example` | 改 `name`。搬完 `npm ci` |
 | `vite.config.ts`、`vitest.config.ts`、`vercel.json`、`tsconfig*.json`、`eslint.config.js`、`.prettierrc`、`.prettierignore`、`index.html` | `vercel.json` 的 `destination` 改成新的 Render 網址（是 `render.yaml` 的 `name` 加 `.onrender.com`）；`index.html` 的 `<title>`；其他不用改。`tsconfig.node.json` 的 include 有列 `playwright.config.ts` 和 `e2e`，環 8 前不搬那兩個也沒關係，tsc 不會因為找不到而報錯 |
-| `src/test/setup.ts`、`src/test/server.ts`、`src/api/client.test.ts`、`src/auth/RequireAuth.test.tsx`、`src/components/LoginForm.test.tsx` | 不用改。新功能的測試照 `LoginForm.test.tsx` 的樣子寫在被測檔案旁邊；`server.ts` 的 `handlers` 加新 API 的預設回應 |
+| `src/test/setup.ts`、`src/test/server.ts`、`src/api/client.test.ts`、`src/api/refresh.test.ts`、`src/auth/RequireAuth.test.tsx`、`src/components/LoginForm.test.tsx` | 不用改。新功能的測試照 `LoginForm.test.tsx` 的樣子寫在被測檔案旁邊；`server.ts` 的 `handlers` 加新 API 的預設回應 |
 | `src/main.tsx` | 不用改（`initializeAuth()`、`QueryClientProvider`、`RouterProvider`） |
 | `src/api/client.ts`、`src/api/auth.ts`、`src/api/queryClient.ts` | 不用改。新功能的 API 另開 `src/api/todos.ts`，用 `api.get` / `api.post`（會自動帶 token、自動 refresh） |
 | `src/auth/authStore.ts`、`authService.ts`、`useAuth.ts`、`useMe.ts`、`RequireAuth.tsx`、`GuestOnly.tsx` | 不用改。新功能的 query / mutation 照 `useMe.ts` 的樣子另開 `src/features/<功能>/queries.ts`（`LEARNING.md` 關卡 12 有範例） |

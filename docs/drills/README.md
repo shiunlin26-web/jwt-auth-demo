@@ -31,4 +31,4 @@ git checkout -- backend frontend # 還原
 | 12 | 500 但沒有任何 log | 錯誤被吞掉，沒有結構化 log 和 Sentry 就查不到 | |
 | 13 | 授權漏洞 | A 使用者改網址的 id 就能看到 B 的資料；測試沒覆蓋到（練習專案才有第二張表） | |
 | 14 | 時鐘不同步或 token 過期時間算錯 | 剛登入就 401，或 token 永遠不過期 | 02 |
-| （清單外） | 前端沒有 single-flight | access token 過期後按一下就被登出，後端 log `Refresh token reused` | 05 |
+| （清單外） | 前端沒有 single-flight（也沒有跨分頁的鎖） | access token 過期後按一下就被登出，後端 log `Refresh token reused` | 05 |
