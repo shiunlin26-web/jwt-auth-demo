@@ -21,6 +21,8 @@ on:
       - "frontend/package-lock.json"
       - "frontend/playwright.config.ts"
       - "frontend/vite.config.ts"
+      # 【修正 2026-12】vite preview 套用這裡的安全標頭，e2e 的 security-headers.spec.ts 在它底下跑
+      - "frontend/vercel.json"
       - ".github/workflows/infra.yml"
   workflow_dispatch:
 

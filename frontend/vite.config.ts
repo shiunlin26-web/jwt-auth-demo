@@ -1,6 +1,23 @@
+import { readFileSync } from "node:fs";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+
+/**
+ * 【修正 2026-12】vercel.json 裡套在所有頁面的安全標頭（CSP 等），轉成 Vite 要的 { 名稱: 值 }。
+ * 正式環境由 Vercel 加；本機的 vite preview（跑的是 npm run build 的產物）也加同一份，
+ * e2e 的 security-headers.spec.ts 就能在真的瀏覽器、真的 CSP 底下走一遍登入，不用等部署才知道有沒有被擋。
+ * 只讀這一個檔案，不在這裡重抄一份：兩邊抄的話遲早不一樣。
+ */
+function vercelSecurityHeaders(): Record<string, string> {
+  type VercelConfig = { headers?: { source: string; headers: { key: string; value: string }[] }[] };
+  const config = JSON.parse(
+    readFileSync(new URL("./vercel.json", import.meta.url), "utf8"),
+  ) as VercelConfig;
+  const rule = config.headers?.find((entry) => entry.source === "/(.*)");
+  if (!rule) throw new Error("vercel.json 找不到 source 為 /(.*) 的 headers");
+  return Object.fromEntries(rule.headers.map(({ key, value }) => [key, value]));
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -35,5 +52,10 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
+  },
+  preview: {
+    // 【修正 2026-12】只有 preview 加，dev 不加：dev server 會插入 inline script（React 的熱更新），
+    // 在這份 CSP 底下會被擋，開發時存檔就不會自動更新畫面。/api 的代理 preview 沿用上面 server.proxy 的設定
+    headers: vercelSecurityHeaders(),
   },
 });
