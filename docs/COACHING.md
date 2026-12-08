@@ -413,14 +413,14 @@
 
 ### 關卡 17：登入頻率限制（slowapi）
 
-**搭配看的程式**：`backend/routes/auth.py:144`、`:199`（register、login 上的 `@limiter.limit`）、`:208～214`（login 一開頭的每個帳號限制，步驟 8）、`backend/rate_limit.py`（`get_client_ip`，含 uvicorn 那段 ⚠️；下半是每個帳號的失敗次數）、`backend/main.py:99～126`（自己寫的 429 回應與標頭，`detail` 形狀和其他錯誤一致）、`main.py` 的 `/api/_ip`、`backend/Dockerfile:69` 與 `infra/k8s/base/deployment.yaml` 的 `--no-proxy-headers`、`render.yaml` 的 `TRUSTED_PROXY_HOPS=2`
+**搭配看的程式**：`backend/routes/auth.py:144`、`:199`（register、login 上的 `@limiter.limit`）、`:208～214`（login 一開頭的每個帳號限制，步驟 8）、`backend/rate_limit.py`（`get_client_ip`，含 uvicorn 那段 ⚠️；下半是每個帳號的失敗次數）、`backend/main.py:96～127`（自己寫的 429 回應與標頭，`detail` 形狀和其他錯誤一致）、`main.py` 的 `/api/_ip`、`backend/Dockerfile:69` 與 `infra/k8s/base/deployment.yaml` 的 `--no-proxy-headers`、`render.yaml` 的 `TRUSTED_PROXY_HOPS=2`
 
 **前置**：後端跑起來。讀 `PLAIN.md` 關卡 17。**先講名詞**：頻率限制（rate limit，超過回 429）、slowapi（端點上一行 `@limiter.limit("10/minute")`，計數存記憶體）、key（誰算同一個人，這裡用 IP）、代理（中間轉手的人，每轉一手在 `X-Forwarded-For` 尾巴接上「我看到的來源」）。每次改 `.env` 都要 `Ctrl+C` 重啟；一分鐘窗口內打過登入的話先等一分鐘。**開始前 `.env` 先加 `LOGIN_FAILURE_LIMIT=1000/minute`**：2026-12 起同一個 email 15 分鐘錯 10 次也會 429，步驟 1～7 只看 IP 這層，不調鬆的話步驟 3、7 會先被帳號那層擋、全部 `429`（實測過）。步驟 8 再拿掉。
 
 | 步 | 指令或操作 | 預期 | 看到之後講什麼 |
 | --- | --- | --- | --- |
 | 1 | `1..11 \| ForEach-Object { curl.exe -s -o NUL -w "%{http_code}`n" localhost:8000/api/auth/login -H "Content-Type: application/json" -d '{\"email\":\"a@b.com\",\"password\":\"wrongpass\"}' }` | 10 個 `401`、第 11 個 `429` | `@limiter.limit` 在函式外，第 11 次不進 `login`、不跑 bcrypt（題目 1） |
-| 2 | 馬上同一行加 `-i` 打一次 | `429`、`x-ratelimit-limit: 10`、`x-ratelimit-remaining: 0`、`x-ratelimit-reset: <Unix 秒>`、`retry-after: 22`、`{"detail":"請求太頻繁，請稍後再試（上限 10 per 1 minute）"}` | `retry-after` 是 429 的標準標頭；`detail` 是 `main.py:99` 自己寫的，slowapi 預設回 `{"error":...}` 前端讀不到。然後講「這個人是誰」：線上請求經過 Vercel → Render 前門，程式看到的連線來源是 Render 內部、所有人一樣，所以要讀 `X-Forwarded-For`；最左邊客人能填，從右數 hops 段 |
+| 2 | 馬上同一行加 `-i` 打一次 | `429`、`x-ratelimit-limit: 10`、`x-ratelimit-remaining: 0`、`x-ratelimit-reset: <Unix 秒>`、`retry-after: 22`、`{"detail":"請求太頻繁，請稍後再試（上限 10 per 1 minute）"}` | `retry-after` 是 429 的標準標頭；`detail` 是 `main.py:106` 自己寫的，slowapi 預設回 `{"error":...}` 前端讀不到。然後講「這個人是誰」：線上請求經過 Vercel → Render 前門，程式看到的連線來源是 Render 內部、所有人一樣，所以要讀 `X-Forwarded-For`；最左邊客人能填，從右數 hops 段 |
 | 3 | 等窗口過，迴圈帶 `-H "X-Forwarded-For: 1.2.3.4"` 打 11 次，再單獨帶 `5.6.7.8` 打一次；先讓他猜 | **實際是 `429`、`401`**（不是文件原本預期的 `429`、`429`） | 預期錯了要直說，然後找根本原因，不要繞 |
 | 4 | `.env` 加 `ENABLE_DEBUG_ENDPOINTS=true`，重啟，`curl.exe -s localhost:8000/api/_ip -H "X-Forwarded-For: 1.2.3.4"` | `{"x_forwarded_for":"1.2.3.4","client_host":"1.2.3.4","trusted_proxy_hops":0,"rate_limit_key":"1.2.3.4"}` | **uvicorn 自己也讀這個標頭**：預設相信連線來源是 `127.0.0.1,::1` 的 `X-Forwarded-For`（`FORWARDED_ALLOW_IPS`），在程式拿到請求前把 `client_host` 改掉。本機 curl 從 127.0.0.1 連，被信了。線上 Render 連進容器的來源不是 127.0.0.1，不受影響 |
 | 5 | `Ctrl+C`，`uv run uvicorn main:app --reload --port 8000 --no-proxy-headers`，再打步驟 4 | `x_forwarded_for` 還是 `1.2.3.4`，`client_host`、`rate_limit_key` 變回 `127.0.0.1` | 兩層都讀會打架，只留一層：IP 只由 `rate_limit.py` 決定。這次之後 Dockerfile 與 k8s 都明寫了這個參數 |
@@ -476,7 +476,7 @@
 
 ### 關卡 19：HTTP 與瀏覽器規則
 
-**搭配看的程式**：`backend/routes/auth.py:34～44`（`set_refresh_cookie`）、`backend/dependencies.py:10`（`HTTPBearer`，沒帶標頭回 `"Not authenticated"`）、`:24～30`（token 錯或過期都回同一句 `"Invalid or expired token"`）、`:42～46`（`ver` 對不上也回同一句，2026-12 加的）、`backend/security.py:62～69`（`sub`、`iat`、`exp`；2026-12 加了 `iss`、`aud`、`ver`）、`:79`（`jwt.decode` 限定演算法，也驗 `iss`、`aud`）、`backend/main.py:150～156`（`CORSMiddleware`）、`:199`（`X-Request-ID`）、`:203`（`no-store`）、`backend/config.py:57`（`cors_origins`）、`:61`（`cookie_secure`）、`render.yaml:34`（`COOKIE_SECURE`）、`:56`（線上不用設 CORS 的理由）、`frontend/vercel.json`、`frontend/vite.config.ts:49`（`proxy`）
+**搭配看的程式**：`backend/routes/auth.py:34～44`（`set_refresh_cookie`）、`backend/dependencies.py:10`（`HTTPBearer`，沒帶標頭回 `"Not authenticated"`）、`:24～30`（token 錯或過期都回同一句 `"Invalid or expired token"`）、`:42～46`（`ver` 對不上也回同一句，2026-12 加的）、`backend/security.py:62～69`（`sub`、`iat`、`exp`；2026-12 加了 `iss`、`aud`、`ver`）、`:79`（`jwt.decode` 限定演算法，也驗 `iss`、`aud`）、`backend/main.py:151～157`（`CORSMiddleware`）、`:199`（`X-Request-ID`）、`:203`（`no-store`）、`backend/config.py:57`（`cors_origins`）、`:61`（`cookie_secure`）、`render.yaml:34`（`COOKIE_SECURE`）、`:56`（線上不用設 CORS 的理由）、`frontend/vercel.json`、`frontend/vite.config.ts:49`（`proxy`）
 
 **前置**：後端跑起來（不用 `--no-proxy-headers`）、帳號 `t@test.com` 存在。讀 `PLAIN.md` 關卡 19。**先講名詞**：請求 / 回應的四個部分（請求行或狀態行、標頭、空行、內容，用寄信比喻），`-v` 的 `>`、`<`、`*`。CORS 的名詞（來源、同源政策、CORS、預檢）留到第 8 步再講。
 
@@ -509,7 +509,7 @@
 
 ### 關卡 20：讀 log 與除錯（故障演練）
 
-**搭配看的程式**：`backend/main.py:159～217`（request log middleware；`:197` 沒接住的例外記成 `request failed`）、`:302～311`（`/api/_boom`）、`backend/logging_config.py`（文字 / JSON 兩種格式）、`render.yaml:37`（線上 `LOG_JSON=true`）、`docs/DEBUGGING.md`、`docs/drills/README.md`、`LEARNING.md` 關卡 20 觀念 1（流程）、觀念 3（哪個工具抓哪種錯）
+**搭配看的程式**：`backend/main.py:160～231`（request log middleware；`:197` 沒接住的例外記成 `request failed`）、`:302～311`（`/api/_boom`）、`backend/logging_config.py`（文字 / JSON 兩種格式）、`render.yaml:37`（線上 `LOG_JSON=true`）、`docs/DEBUGGING.md`、`docs/drills/README.md`、`LEARNING.md` 關卡 20 觀念 1（流程）、觀念 3（哪個工具抓哪種錯）
 
 **前置**：讀 `PLAIN.md` 關卡 20。**先講名詞**：patch（`git apply` 套上，**不要先打開看**）、基準線（弄壞前先確認本來是好的）；再列除錯流程六步。基準線三步，一次一步：`git pull` + `git status` 乾淨 → 在 `backend` `uv run pytest -q`（約 4 分半，`67 passed`）→ 在 `frontend` `npm test`（`11 passed`）。
 
@@ -576,7 +576,7 @@
 
 ### 關卡 22：指標（Prometheus + Grafana）與追蹤（OpenTelemetry）
 
-**搭配看的程式**：`backend/metrics.py`、`backend/tracing.py`（兩個檔案開頭的註解就是講義）；`backend/main.py` 第 211～214 行（log 帶 trace_id）、231～234 行（掛上兩者）；`infra/prometheus/prometheus.yml`；`infra/grafana/provisioning/` 兩個檔、`infra/grafana/dashboards/backend.json`（只看每個 panel 的 `title` 和 `expr`）；`infra/otel/collector.yaml`；`infra/compose.yaml` 的 observability profile 三個服務；`.github/workflows/infra.yml` 的 `observability` job
+**搭配看的程式**：`backend/metrics.py`、`backend/tracing.py`（兩個檔案開頭的註解就是講義）；`backend/main.py` 第 225～228 行（log 帶 trace_id）、231～234 行（掛上兩者）；`infra/prometheus/prometheus.yml`；`infra/grafana/provisioning/` 兩個檔、`infra/grafana/dashboards/backend.json`（只看每個 panel 的 `title` 和 `expr`）；`infra/otel/collector.yaml`；`infra/compose.yaml` 的 observability profile 三個服務；`.github/workflows/infra.yml` 的 `observability` job
 
 **前置**：同關卡 21（Docker、`doctor.sh` 說關卡 22 可以）；關卡 21 的 compose 跑過一次（image 已經 build）。指令都在 repo 根目錄下。
 

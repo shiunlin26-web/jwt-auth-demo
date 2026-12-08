@@ -172,6 +172,14 @@ app.add_middleware(
 _REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,64}")
 
 
+_API_SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",  # 不准瀏覽器把 JSON 猜成別的型別（例如當成 HTML 執行）
+    "X-Frame-Options": "DENY",  # 不准被嵌進別人的網頁（舊瀏覽器看這個，新的看 CSP 的 frame-ancestors）
+    "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+    "Referrer-Policy": "no-referrer",
+}
+
+
 def _request_id_from(request: Request) -> str:
     incoming = request.headers.get("X-Request-ID", "")
     if _REQUEST_ID_PATTERN.fullmatch(incoming):
@@ -202,6 +210,11 @@ async def log_requests(request: Request, call_next):
     # /api/me 被存起來就會把 A 的資料給 B（同一台共用電腦、同一個 proxy 後面）。
     # no-store 是「連存都不要存」，比 no-cache（存了但每次要問）更嚴。登入相關的 API 一律 no-store 是業界慣例
     response.headers.setdefault("Cache-Control", "no-store")
+    # 【修正 2026-12】API 回應自己帶安全標頭（OWASP REST Security Cheat Sheet「Security Headers」）。
+    # 原本靠 vercel.json 的 headers；C5 把 /api 的轉發搬到 routes 之後，Vercel 不再把那些標頭加到 /api 的回應。
+    # 後端自己加，不管前面是哪個代理都有。JSON 不需要載入任何東西，所以 CSP 是全擋（default-src 'none'）
+    for name, value in _API_SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
     extra = {
         "request_id": request_id,
         "method": request.method,
