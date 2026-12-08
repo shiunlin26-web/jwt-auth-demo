@@ -23,6 +23,7 @@ from metrics import setup_metrics
 from outbox import run_worker
 from rate_limit import get_client_ip, limiter
 from routes import auth, users
+from token_cleanup import run_refresh_token_cleanup
 from tracing import current_trace_id, setup_tracing
 
 # 【關卡 11】log 設定要在最前面做，之後所有 logger 都會用同一個格式
@@ -65,11 +66,18 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if settings.outbox_worker == "inline":
         worker_task = asyncio.create_task(run_worker(), name="outbox-worker")
         logger.info("outbox worker 在 web 程序裡當背景 task 跑")
+    # 【修正 2026-12】定期清掉所有人過期的 refresh token（原本只有那個人再登入時才清，說明見 token_cleanup.py）
+    cleanup_task: asyncio.Task[None] | None = None
+    if settings.refresh_token_cleanup:
+        cleanup_task = asyncio.create_task(
+            run_refresh_token_cleanup(), name="refresh-token-cleanup"
+        )
     yield
-    if worker_task is not None:
-        worker_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await worker_task
+    for task in (worker_task, cleanup_task):
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
     await engine.dispose()
 
 
