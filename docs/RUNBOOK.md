@@ -107,12 +107,19 @@ uv run alembic upgrade head   # 再升回去
 
 **順序很重要：一定是 Vercel 先、Render 後。** 反過來的話，Vercel 還沒帶秘密，所有 API 都會 403（網站登不進去）。出事時的退路：Render → Environment 刪掉 `ORIGIN_SECRET` → Save，Render 重新部署完（免費方案要幾分鐘）就恢復，這段時間還是 403。
 
-**第一次啟用**（前提：PR #148 已合併；Vercel 的正式部署和 Render 都已經是合併後的版本，`/api/health` 的 `version` 對得上 main）：
-1. 產生秘密（在 `backend/`）：`uv run python -c "import secrets; print(secrets.token_hex(32))"`（64 個字；Mac 也可以用 `openssl rand -hex 32`）。**不要貼到對話、文件、commit 裡**
-2. Vercel → 專案 → Settings → Environment Variables → 新增 `ORIGIN_SECRET`，環境勾 **Production** 和 **Preview**（預覽部署也是轉到正式的 Render）→ Save
-3. Vercel → Deployments → 最新的正式部署 → Redeploy（環境變數改了要重新部署才生效）
-4. Render → Environment → 新增 `ORIGIN_SECRET`，值和第 1 步一樣 → Save（Render 會自動重新部署）
-5. 驗證：
+**第一次啟用：先觀察、再擋**（前提：PR #148 已合併；Vercel 的正式部署和 Render 都已經是合併後的版本，`/api/health` 的 `version` 對得上 main）。2026-12-08 第一次啟用直接擋，Vercel 沒帶對秘密、網站停了十幾分鐘（原因當時看不出來），所以改成這個順序：
+1. 產生秘密：`uv run python -c "import secrets; print(secrets.token_hex(32))"`（在 `backend/`；或 PowerShell 的 `RandomNumberGenerator`），存到密碼管理器。**不要貼到對話、文件、commit 裡**
+2. Vercel → Settings → Environment Variables：`ORIGIN_SECRET`，環境勾 **Production** 和 **Preview** → Save
+3. Vercel → Deployments → 最上面那筆 Production → ⋯ → **Redeploy**，等到 **Ready**（環境變數改了要重新部署才生效）
+4. Render → Environment：`ORIGIN_SECRET`（同一個值）和 **`ORIGIN_SECRET_ENFORCE` = `false`**（只觀察：不對的請求照常放行、只記 log）→ Save，等部署完
+5. 開前端網址登入、重新整理一次。然後 Render → **Logs** 搜 `origin secret rejected`：
+   - **沒有**你剛才那幾個請求（路徑是 `/api/auth/...`、`/api/me`，時間對得上）：Vercel 帶對了，往下
+   - `reason=placeholder`：Vercel 送的是字面上的 `$ORIGIN_SECRET`，環境變數沒代進去：檢查第 2 步的名字、環境有沒有勾 Production、第 3 步有沒有做
+   - `reason=mismatch`：值不一樣：兩邊重新貼一次（前後空白後端會自動去掉）
+   - `reason=missing`：Vercel 沒帶這個標頭：`vercel.json` 的 `routes` 沒生效（先確認正式部署是 PR #148 之後的版本）
+   - 直接打 Render 的掃描器也會留下 `reason=missing`，看路徑和時間分辨
+6. 確認沒問題後，Render 刪掉 `ORIGIN_SECRET_ENFORCE`（預設就是 true＝真的擋）→ Save，等部署完
+7. 驗證：
    - 直接打 Render：`curl.exe -s -o NUL -w "%{http_code}" https://jwt-auth-demo-backend.onrender.com/api/me` → `403`（Mac 把 `NUL` 換成 `/dev/null`）
    - 帶假的秘密直接打 Render：同上加 `-H "x-origin-secret: fake"` → `403`
    - 經過 Vercel：`https://jwt-auth-demo-zeta.vercel.app/api/me` → `401`（不是 403：過了這一關，只是沒登入）

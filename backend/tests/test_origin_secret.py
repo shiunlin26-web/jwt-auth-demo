@@ -148,3 +148,66 @@ def test_秘密太短的錯誤訊息不含輸入值(monkeypatch):
     with pytest.raises(ValidationError) as exc:
         Settings()  # pyright: ignore[reportCallIssue]
     assert "short-but-secret-value" not in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("headers", "reason"),
+    [
+        ({}, "missing"),
+        ({HEADER_NAME: "$ORIGIN_SECRET"}, "placeholder"),
+        ({HEADER_NAME: "wrong"}, "mismatch"),
+    ],
+)
+async def test_擋下時log寫是哪一種不對_不寫秘密(
+    client, configured, caplog, monkeypatch, headers, reason
+):
+    # 2026-12-08 第一次啟用時，經過 Vercel 的請求也全部 403，從外面分不出是 Vercel 沒帶、沒代換環境變數
+    # （送出字面上的 $ORIGIN_SECRET），還是值不一樣。擋下時在 log 記類別，Render 的 Logs 一看就知道
+    import origin_secret
+
+    monkeypatch.setattr(origin_secret, "_last_logged", {})  # 每分鐘一次的限制，測試之間不互相影響
+    with caplog.at_level("WARNING", logger="app"):
+        r = await client.get("/api/me", headers=headers)
+    assert r.status_code == 403
+    records = [rec for rec in caplog.records if "origin secret" in rec.getMessage()]
+    assert len(records) == 1
+    assert getattr(records[0], "reason", None) == reason
+    assert SECRET not in caplog.text
+
+
+async def test_同一類每分鐘只記一次_被灌也不會讓log爆掉(client, configured, caplog, monkeypatch):
+    import origin_secret
+
+    monkeypatch.setattr(origin_secret, "_last_logged", {})
+    with caplog.at_level("WARNING", logger="app"):
+        for _ in range(5):
+            await client.get("/api/me")
+    assert len([rec for rec in caplog.records if "origin secret" in rec.getMessage()]) == 1
+
+
+async def test_只觀察模式_不對也放行_但log照記(client, configured, caplog, monkeypatch):
+    # 上線新防護的常見做法（像 CSP 的 Report-Only）：ORIGIN_SECRET_ENFORCE=false 時只記不擋。
+    # 先開這個模式、確認經過 Vercel 的請求在 log 裡沒有被記，再切成真的擋，網站不會因為設定沒對好而停掉
+    import origin_secret
+
+    monkeypatch.setattr(origin_secret, "_last_logged", {})
+    monkeypatch.setattr(settings, "origin_secret_enforce", False)
+    with caplog.at_level("WARNING", logger="app"):
+        r = await client.get("/api/me", headers={HEADER_NAME: "$ORIGIN_SECRET"})
+    assert r.status_code == 401  # 放行，走到一般的認證
+    records = [rec for rec in caplog.records if "origin secret" in rec.getMessage()]
+    assert len(records) == 1
+    assert getattr(records[0], "reason", None) == "placeholder"
+    assert getattr(records[0], "enforced", None) is False
+
+
+async def test_只觀察模式也會拿掉標頭(monkeypatch):
+    monkeypatch.setattr(settings, "origin_secret", SecretStr(SECRET))
+    monkeypatch.setattr(settings, "origin_secret_previous", None)
+    monkeypatch.setattr(settings, "origin_secret_enforce", False)
+    inner = Starlette(routes=[Route("/api/echo", _echo_headers)])
+    app = OriginSecretMiddleware(inner)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/api/echo", headers={HEADER_NAME: "wrong"})
+    assert r.status_code == 200
+    assert HEADER_NAME not in r.json()["headers"]

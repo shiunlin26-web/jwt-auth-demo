@@ -15,6 +15,8 @@ Vercel 轉發時帶一個只有兩邊知道的秘密標頭（frontend/vercel.jso
 """
 
 import hmac
+import logging
+import time
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -25,6 +27,11 @@ from security_headers import API_SECURITY_HEADERS
 HEADER_NAME = "x-origin-secret"
 _HEADER = HEADER_NAME.encode("latin-1")
 EXEMPT_PATHS = frozenset({"/api/ping", "/api/health"})
+
+logger = logging.getLogger("app")
+# 擋下時在 log 記「是哪一種不對」，同一類每分鐘最多一次：有人直接打 Render 灌請求時，log 不會跟著爆
+_LOG_INTERVAL_SECONDS = 60.0
+_last_logged: dict[str, float] = {}
 
 
 def _accepted_secrets() -> list[bytes]:
@@ -43,11 +50,16 @@ def _matches(provided: bytes, accepted: list[bytes]) -> bool:
     return ok
 
 
-def _allowed(scope: Scope) -> bool:
-    """比對秘密並把標頭拿掉，只回傳過或不過。
+def _rejection(scope: Scope) -> str | None:
+    """比對秘密並把標頭拿掉。放行回 None，擋下回原因（只是類別，不含秘密）：
+
+    - missing：沒帶（有人直接打 Render，或 Vercel 的 routes 沒生效）
+    - placeholder：帶的是字面上的 $ORIGIN_SECRET（Vercel 沒把環境變數代進去：沒設、沒重新部署、或那個環境沒勾）
+    - mismatch：帶了但值不一樣（兩邊貼的值不同）
+    - duplicate：帶了兩個以上（不知道代理會用哪一個，不收）
 
     刻意寫成獨立的同步函式：Sentry 會把例外經過的每一層函式的區域變數送出去（include_local_variables）。
-    秘密只出現在這個函式的變數裡，函式一結束就沒了；後面的程式出錯時，例外經過的 __call__ 手上只有 True／False。
+    秘密只出現在這個函式的變數裡，函式一結束就沒了；後面的程式出錯時，例外經過的 __call__ 手上只有原因字串。
     """
     headers = scope["headers"]
     provided = [value for name, value in headers if name == _HEADER]
@@ -57,9 +69,27 @@ def _allowed(scope: Scope) -> bool:
 
     accepted = _accepted_secrets()
     if not accepted or scope["path"] in EXEMPT_PATHS:
-        return True
-    # 帶兩個同名標頭也不算（不知道代理會用哪一個）
-    return len(provided) == 1 and _matches(provided[0], accepted)
+        return None
+    if not provided:
+        return "missing"
+    if len(provided) > 1:
+        return "duplicate"
+    if _matches(provided[0], accepted):
+        return None
+    if provided[0].startswith(b"$"):
+        return "placeholder"
+    return "mismatch"
+
+
+def _log_rejection(reason: str, path: str, enforced: bool) -> None:
+    now = time.monotonic()
+    if now - _last_logged.get(reason, float("-inf")) < _LOG_INTERVAL_SECONDS:
+        return
+    _last_logged[reason] = now
+    logger.warning(
+        "origin secret rejected",
+        extra={"reason": reason, "path": path, "enforced": enforced},
+    )
 
 
 class OriginSecretMiddleware:
@@ -69,7 +99,13 @@ class OriginSecretMiddleware:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and not _allowed(scope):
+        reason = _rejection(scope) if scope["type"] == "http" else None
+        if reason is None:
+            await self.app(scope, receive, send)
+            return
+        enforced = settings.origin_secret_enforce
+        _log_rejection(reason, scope["path"], enforced)
+        if enforced:
             response = JSONResponse(
                 {"detail": "Forbidden"},
                 status_code=403,

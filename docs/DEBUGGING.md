@@ -69,7 +69,7 @@
 
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
-| 所有 API 都回 `403` `{"detail":"Forbidden"}`，`/api/ping`、`/api/health` 正常 | Render 設了 `ORIGIN_SECRET`，但 Vercel 沒帶對的秘密：Vercel 沒設 `ORIGIN_SECRET`、值不一樣、或改完沒 Redeploy（沒設時 Vercel 送出的是字面上的 `$ORIGIN_SECRET`） | 先恢復：Render 刪掉 `ORIGIN_SECRET`。再照 `RUNBOOK.md` 4.1 的順序（Vercel 先、Render 後）重來 | C5 |
+| 所有 API 都回 `403` `{"detail":"Forbidden"}`，`/api/ping`、`/api/health` 正常 | Render 設了 `ORIGIN_SECRET`，但 Vercel 沒帶對的秘密。Render 的 Logs 搜 `origin secret rejected`，`reason=` 告訴你是哪一種：`placeholder`（Vercel 沒把環境變數代進去）、`mismatch`（值不一樣）、`missing`（沒帶） | 先恢復：Render 刪掉 `ORIGIN_SECRET`（或設 `ORIGIN_SECRET_ENFORCE=false` 只觀察）。再照 `RUNBOOK.md` 4.1 的順序重來 | C5 |
 | 本機前端打 API 都是 `403` | 本機 `backend/.env` 設了 `ORIGIN_SECRET`；Vite 的代理不會帶秘密 | 本機不要設 `ORIGIN_SECRET`（`.env.example` 有寫） | C5 |
 | 網頁打開了，但註冊、登入都失敗，Console 出現 `SyntaxError: Unexpected token '<'` | 前端打 `/api/...` 拿到的是 HTML（Vercel 的 404 頁或 index.html），不是 JSON：`vercel.json` 的 rewrite 沒生效或目的地網址錯 | 檢查 `frontend/vercel.json` 的 `destination` 是你的 Render 網址、結尾是 `/api/:path*`；Vercel 專案的 Root Directory 要是 `frontend`（否則讀不到 `vercel.json`） | 10 |
 | Console 出現 `Refused to load ...` 或 `Refused to evaluate a string as JavaScript`，後面接 `because it violates the following Content Security Policy directive` | 2026-12 起 `vercel.json` 有 CSP：script、樣式、圖片、連線都只准自己的網域，不准 `eval`／`new Function`。新加的第三方資源（字型、分析工具、CDN）、用了 `eval` 的套件會被擋；設了 `VITE_API_URL` 直接打後端的話，每個 API 請求都會被擋（本來就不該設） | 本機用 `npm run build && npm run preview` 重現（`vite.config.ts` 把 `vercel.json` 的標頭套到 preview；`npm run dev` 沒套，因為開發伺服器要插 inline script）。真的要用就在 CSP 加那個網域，不要加 `'unsafe-inline'`、`'unsafe-eval'`；能關掉 `eval` 就關（zod 的例子：`src/schemas/zodConfig.ts`）。`e2e/security-headers.spec.ts` 會抓 | 10 |
