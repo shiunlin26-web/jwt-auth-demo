@@ -116,7 +116,7 @@
 
 **給 AI 的任務**
 
-> 把專案上線，全部免費方案：後端用 Docker 部署到 Render（寫 `render.yaml`），前端部署到 Vercel，資料庫用 Neon。**前後端要同站**：前端只打自己網域的 `/api/*`，由 Vercel rewrites 轉發到 Render，前端程式裡不要出現後端網址；SPA 的其他路徑都回 `index.html`。refresh cookie 保持 `SameSite=Lax`，正式環境加 `Secure`，`Path` 只涵蓋 auth 路徑。連線池要能撐過資料庫休眠（pre-ping）。密鑰只放平台的環境變數。寫下每一步要在哪個平台按什麼，以及要填哪些環境變數。
+> 把專案上線，全部免費方案：後端用 Docker 部署到 Render（寫 `render.yaml`），前端部署到 Vercel，資料庫用 Neon。**前後端要同站**：前端只打自己網域的 `/api/*`，由 Vercel 轉發到 Render（`vercel.json`；本 repo 用 `routes` 而不是 `rewrites`，是因為轉發時要加 C5 的秘密標頭），前端程式裡不要出現後端網址；SPA 的其他路徑都回 `index.html`。refresh cookie 保持 `SameSite=Lax`，正式環境加 `Secure`，`Path` 只涵蓋 auth 路徑。連線池要能撐過資料庫休眠（pre-ping）。密鑰只放平台的環境變數。寫下每一步要在哪個平台按什麼，以及要填哪些環境變數。
 
 **驗收標準**
 

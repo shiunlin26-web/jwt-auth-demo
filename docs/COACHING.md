@@ -409,7 +409,7 @@
 | 2 | `src/api/client.ts:84` 的 `if (!refreshPromise) {` 改成 `if (true) {`，存檔，`npm test`；看完 `git checkout -- frontend/src/api/client.ts` 再 `npm test` | `1 failed`：`× single-flight：同時三個請求 401，只送一次 refresh`、`AssertionError: expected 3 to be 1`、`- Expected 1 / + Received 3`、`❯ src/api/client.test.ts:57:27` 指著 `expect(calls.refresh).toBe(1)`，合計 `1 failed \| 61 passed (62)`；改回來全部 passed（2026-12-08 是 `62 passed`） | 讀法跟 pytest 一樣：Expected 是測試要的、Received 是實際的、箭頭是哪一行。`calls.refresh` 從 `acceptOnly` 來：MSW 的假 refresh 端點每被打一次就 +1，所以能數「前端送了幾次」，用真後端反而難數。跟他在 Network 數到的「3 個 401、1 個 refresh、3 個 200」同一件事，現在機器數、CI 每次數。2026-12 起還有跨分頁的鎖：鎖只讓 3 個排隊，不會變成 1 個，所以這個測試照樣紅；鎖本身在 `refresh.test.ts`（假的鎖）和 e2e 的「兩個分頁同時換票」（真瀏覽器）測 |
 
 **收尾（不出題）**：Vitest 是前端的 pytest、MSW 是前端的測試資料庫，程式一行不改只是網路另一端換成假的；Network 看過的五件事各有一個測試在守；紅字一樣看 Expected / Received 和箭頭那行。等他說下一關。
-**動手玩**：`LEARNING.md` 關卡 16 的 2（拿掉 `_retry` 看 timeout）、5（自己寫 `RegisterForm.test.tsx`）。
+**動手玩**：`LEARNING.md` 關卡 16 的 2（拿掉 `_retry`；2026-12-08 實跑不會出現 5 秒的 timeout，Vitest 整個卡住，先跟他說 20 秒沒結果就 Ctrl+C，「卡住」就是無限 refresh 的證據，見該題的註記）、5（自己寫 `RegisterForm.test.tsx`）。
 
 ### 關卡 17：登入頻率限制（slowapi）
 
