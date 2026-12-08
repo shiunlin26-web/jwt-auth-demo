@@ -25,7 +25,9 @@ export function AppLayout() {
   const handleLogout = async () => {
     setError("");
     try {
-      await logout(); // 登出後 status 變成 unauthenticated，RequireAuth 會自動導到 /login
+      // 登出後 status 變成 unauthenticated，RequireAuth 會自動導到 /login。
+      // 【修正 2026-12】logout() 現在後端失敗也不丟錯誤（訊息走 notice）；catch 留著防萬一
+      await logout();
     } catch (e) {
       setError(getErrorMessage(e));
     }

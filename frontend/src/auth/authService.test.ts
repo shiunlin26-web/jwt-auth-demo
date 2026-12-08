@@ -93,6 +93,17 @@ describe("logout", () => {
     await expect(logout()).resolves.toBeUndefined();
 
     expect(status()).toBe("unauthenticated");
-    expect(useAuthStore.getState().notice).toMatch(/伺服器沒有回應/);
+    expect(useAuthStore.getState().notice).toMatch(/伺服器沒有確認登出/);
+  });
+
+  it("後端回 500（有回應但沒成功）→ 一樣清掉，訊息不能說「沒有回應」", async () => {
+    server.use(http.post("*/api/auth/logout", () => new HttpResponse(null, { status: 500 })));
+    useAuthStore.getState().setInitialized();
+    useAuthStore.getState().setAccessToken("t");
+
+    await logout();
+
+    expect(status()).toBe("unauthenticated");
+    expect(useAuthStore.getState().notice).toMatch(/伺服器沒有確認登出/);
   });
 });
