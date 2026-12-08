@@ -259,6 +259,6 @@
 - 【2026-12 已修】**前端沒有任何安全標頭**：`frontend/vercel.json` 加了 CSP（只准自己的網域、不准 inline script 和 `eval`）、`X-Frame-Options: DENY`、`nosniff` 等。zod 4 預設會用 `new Function` 探測，CSP 下會被擋（不影響功能但 Console 有紅字），`src/schemas/zodConfig.ts` 關掉它。**Vercel 實際送出的標頭只能部署後從外面看**（`RUNBOOK.md` 第 0 節第 3 步）；本機與 CI 用 `npm run preview` 套同一份標頭驗（`e2e/security-headers.spec.ts`）。C5（PR #148）之後 `/api` 由 `routes` 轉發，`vercel.json` 的 `headers` 不再套到 `/api` 的回應，API 的安全標頭改由後端 `security_headers.py` 加（PR #149）
 - 【2026-12 已修】**表單的無障礙**：欄位原本只有 placeholder、沒有 label，錯誤訊息沒接到欄位上，按鈕在填好之前是灰的（鍵盤跳不到、螢幕閱讀器不知道為什麼不能按）。現在每個欄位有 label（`ui.tsx` 的 `TextField`），錯誤用 `aria-describedby` 接上、`aria-invalid` 標紅、出現時會念（`role="alert"`），按下去才驗證並把游標移到第一個錯的欄位。e2e 改用 `getByLabel` 找欄位
 - 免費方案的條款會變；查證表在 `PLAN-INFRA.md` 第 8 節（2026-10-12 與 10-22 的結果）。
-- 各關卡文件裡的「測試有幾個」是當時的數字（關卡 4 寫 34、關卡 11 寫 39、關卡 13 寫 42、關卡 17 寫 51、關卡 19 寫 52、關卡 24 起 67、PR #115 起 70、2026-12 起 92、2026-12 批次 3 起 118、批次 4 起 150；前端關卡 16 寫 11、2026-12 起 16、批次 3 起 32、批次 4 起 52、PR #146 起 62；後端 2026-12-08 文件總檢查後是 189；Claude Code hook 的測試 46 個），以 `uv run pytest -q`、`npm test`、`node --test` 的輸出為準。
+- 各關卡文件裡的「測試有幾個」是當時的數字（關卡 4 寫 34、關卡 11 寫 39、關卡 13 寫 42、關卡 17 寫 51、關卡 19 寫 52、關卡 24 起 67、PR #115 起 70、2026-12 起 92、2026-12 批次 3 起 118、批次 4 起 150；前端關卡 16 寫 11、2026-12 起 16、批次 3 起 32、批次 4 起 52、PR #146 起 62；後端 2026-12-08 文件總檢查後是 190；Claude Code hook 的測試 46 個），以 `uv run pytest -q`、`npm test`、`node --test` 的輸出為準。
 - `LEARNING.md` 的「驗證方式」是寫給人自己照著做的清單，不是帶做腳本；帶做用 `COACHING.md`。兩邊若對不上，以現在的程式為準，修 `COACHING.md`，`LEARNING.md` 只加註記。
 - 這份文件的第 2 節會過期。每次合併 PR、換工具、進度變，都要更新它。

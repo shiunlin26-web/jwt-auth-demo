@@ -82,7 +82,7 @@ consumer：INSERT processedevent（主鍵 = 事件 id）→ 撞到就是重複�
 | 區塊 | 這裡用什麼 | 在哪跑 | 怎麼證明它會動 | 怎麼擴充 | 費用 | 換技術棧對照 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 前端 | React 19、Vite、Router、Zustand、TanStack Query、RHF + Zod、Tailwind | Vercel | `ci.yml` frontend job；`infra.yml` e2e job（Playwright 走註冊→登入→重整→登出） | 加頁面與 query、加 E2E 條數 | 免費 | Next.js / Vue / Svelte：守門員、伺服器狀態、代理的概念一樣 |
-| 後端 | FastAPI、SQLModel、Alembic、slowapi | Render（Docker） | `ci.yml` backend job（ruff、pyright、pytest（數量以輸出為準，2026-12-08 是 189 個）、alembic check、Docker smoke） | 新 route 另開檔案掛進 `/api`；改 `models.py` 一定產遷移 | 免費（冷啟動） | Express / NestJS / Spring / Go：middleware、DI、遷移工具對應 |
+| 後端 | FastAPI、SQLModel、Alembic、slowapi | Render（Docker） | `ci.yml` backend job（ruff、pyright、pytest（數量以輸出為準，2026-12-08 是 190 個）、alembic check、Docker smoke） | 新 route 另開檔案掛進 `/api`；改 `models.py` 一定產遷移 | 免費（冷啟動） | Express / NestJS / Spring / Go：middleware、DI、遷移工具對應 |
 | 資料庫 | Neon Postgres | Neon | `/api/health` 的 `db`、`migration`；關卡 18 的索引與鎖實驗 | 加表都掛 `user_id`；刪欄位分兩次部署；加必填欄位要有資料庫預設值 | 免費 | RDS / Cloud SQL / Supabase；遷移：Prisma、Flyway |
 | 登入 | access JWT 記憶體 + refresh cookie 輪替 | 後端 | pytest 的 refresh 輪替、重用偵測、改密碼後全部失效 | OAuth 登入另加 provider，token 設計不變 | 免費 | 任何語言：bcrypt / argon2 + JWT 函式庫 |
 | CI | GitHub Actions：`ci.yml`、`infra.yml`、`codeql.yml`（SAST）、`audit.yml`（每週套件漏洞掃描）、`deploy.yml`（選配）、`live-version.yml`（每天比對線上版本） | GitHub | Actions 分頁全綠；壞的 PR 合不進去；Security → Code scanning 沒有 open alert；Audit 每週綠 | 新基礎設施就加一個 job | 公開 repo 免費（CodeQL 私有要付費） | GitLab CI、CircleCI：job → steps → service 一樣 |
