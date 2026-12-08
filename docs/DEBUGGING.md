@@ -11,7 +11,7 @@
 
 **三個動作之後還找不到原因**（2026-12 加，借自 Matt Pocock 的 `diagnosing-bugs` skill，`docs/AI-WORKFLOW.md` 1.4）：
 
-1. **先做出一個「一跑就壞」的指令**：一個 `curl`、一個 `uv run pytest -k ...`、一個點擊步驟都可以，每次跑都看得到同一個錯。做不出來就還沒到猜原因的時候，先把重現的步驟縮小。修好之後，這個指令要變成通過的測試（`AGENTS.md`「先寫會紅的測試」）。
+1. **先做出一個「一跑就壞」的指令**：一個 `curl`、一個 `uv run pytest -k ...`、一個點擊步驟都可以，每次跑都看得到同一個錯。做不出來就還沒到猜原因的時候，先把重現的步驟縮小。修好之後，這個指令要變成通過的測試（本 repo 修 bug 的做法：`HANDOFF.md` 第 2 節「每個修正先寫會紅的測試」）。
 2. **猜原因要寫成可以被推翻的句子**：「如果原因是 cookie 的 Path 不對，那改成 `/` 之後 refresh 就會成功」。改了沒變，這個猜測就是錯的，換下一個；不要同時改兩個地方。
 3. **臨時加的 log 用同一個前綴**，例如 `print("[DEBUG-a4f2]", ...)`。修好之後 `git grep DEBUG-a4f2` 一次找完、全部刪掉，不會漏一行在正式環境。
 4. **貼 log 或輸出給別人（包括 AI）之前，先遮掉密鑰**：`.env` 的值、`Authorization: Bearer ...` 後面那串、cookie 裡的 `refresh_token`、資料庫連線字串的密碼。
@@ -33,7 +33,7 @@
 | `npm run dev` 報 `Cannot find native binding`，底下一層層 `Cannot find module '@rolldown/binding-win32-x64-msvc'` | `node_modules` 是在舊版 Node 下裝的：npm 對 engines 不符的**選用**套件會安靜地跳過、不報錯，所以 Rolldown 的原生套件根本沒裝，當時的 `npm ci` 看起來卻成功 | 先確認 `node -v` 是 22 以上，在 `frontend` 跑 `Remove-Item -Recurse -Force node_modules` 再 `npm ci`。**不要**照錯誤訊息刪 `package-lock.json`，repo 的 lockfile 是對的，刪了會重新產生一份、弄髒 git | 工具 |
 | 啟動時 `ValidationError ... Field required` | `.env` 少了必填設定（`DATABASE_URL`、`JWT_SECRET`），或 `.env` 不在 `backend` 裡；正式環境則是平台的環境變數沒設 | 本機補 `.env`；Render 到 Environment 分頁補 | 2、10 |
 | 啟動時 `ValidationError ... jwt_secret ... at least 32 characters` | `JWT_SECRET` 太短 | `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"` 重新產生 | 2 |
-| 啟動時 `Value error, 正式環境的設定不安全，拒絕啟動`，下一行是 `ENVIRONMENT 沒設，所以當成 production…`，底下列出 `COOKIE_SECURE=false`、`TRUSTED_PROXY_HOPS 沒設` | 2026-12 起 `ENVIRONMENT` 沒設就當成正式環境，正式環境漏設或設錯就拒絕啟動（`config.py` 的 `_check_production`）。本機的 `.env` 是那之前建的，沒有 `ENVIRONMENT=development` | `backend/.env` 加一行 `ENVIRONMENT=development`。`setup.ps1`／`setup.sh` 新建或從 USB 複製 `.env` 時會自動補，**已經存在的 `.env` 不會動**（Mac 那台要自己加） | 2 |
+| 啟動時 `Value error, 正式環境的設定不安全，拒絕啟動`，下一行是 `ENVIRONMENT 沒設，所以當成 production…`，底下列出 `COOKIE_SECURE=false`、`TRUSTED_PROXY_HOPS 沒設` | 2026-12 起 `ENVIRONMENT` 沒設就當成正式環境，正式環境漏設或設錯就拒絕啟動（`config.py` 的 `_check_production`）。本機的 `.env` 是那之前建的，沒有 `ENVIRONMENT=development` | `backend/.env` 加一行 `ENVIRONMENT=development`。重跑 `setup.ps1`／`setup.sh` 也會補：`.env` 沒有 `ENVIRONMENT` 時只加這一行，其他設定不動 | 2 |
 | `relation "user" does not exist` / `column ... does not exist` | 資料表沒建或不是最新 | `uv run alembic upgrade head`；正式環境看 Render log 裡 alembic 那段有沒有失敗 | 5 |
 | `TypeError: connect() got an unexpected keyword argument 'sslmode'` | Neon 的連線字串沒改成 asyncpg 格式 | 開頭 `postgresql+asyncpg://`、`sslmode=require` 改 `ssl=require`、刪掉 `channel_binding` | README |
 | `npm install`／`npm ci` 出現 `EBADENGINE` 警告 | Node 比 `package.json` 的 `engines`（22.22 以上）舊 | 升級 Node；`setup.ps1` 會自己重裝到對的版本 | README |
@@ -46,7 +46,7 @@
 | --- | --- | --- | --- |
 | `安裝套件` 那步紅：`The lockfile at uv.lock needs to be updated` | 改了 `pyproject.toml` 沒更新 lock 檔，`--frozen` 拒絕 | 本機在 `backend` 跑 `uv sync`（會更新 `uv.lock`），一起 commit | 9 |
 | `npm ci` 紅：`package.json and package-lock.json are not in sync` | 同上，前端版 | 本機 `npm install`，把 `package-lock.json` 一起 commit | 9 |
-| `Smoke test` 紅，log 裡 uvicorn 說 `running on http://127.0.0.1:8000` | 後端只聽容器自己的 loopback，外面連不到 | Dockerfile 的 `--host 0.0.0.0` | 9 |
+| 部署到 Render 後健康檢查打不通、部署失敗，或本機 `docker run -p 8000:8000` 連不到；log 裡 uvicorn 說 `running on http://127.0.0.1:8000` | 後端只聽容器自己的 loopback，外面連不到。CI 的 Smoke test 用 `docker run --network host`（容器和 runner 共用網路），這個錯在 CI **不會**紅 | Dockerfile 的 `--host 0.0.0.0` | 9 |
 | `Smoke test` 紅：`正式環境的 /docs 應該是 404，實際是 200`（或 `/openapi.json`） | 容器是用 `ENVIRONMENT=production` 跑的，正式環境不該公開 API 文件；`main.py` 建 `FastAPI(...)` 時的 `docs_url` 等三個參數被改掉了 | 照 `main.py` 的寫法：`is_production` 時三個都是 `None` | 9 |
 | `Smoke test` 紅，log 裡 alembic 報錯 | 遷移在容器啟動時失敗，uvicorn 根本沒起來 | 看 alembic 的錯誤；通常是遷移檔有問題或 `DATABASE_URL` 連不上 | 9 |
 | CI 綠但正式環境壞 | CI 的環境變數、DB、Python 版本和正式環境不同 | 比對 `ci.yml` 的 `env:` 和 Render 的 Environment；看 Render log | 10 |
@@ -69,16 +69,16 @@
 
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
-| 所有 API 都回 `403` `{"detail":"Forbidden"}`，`/api/ping`、`/api/health` 正常 | Render 設了 `ORIGIN_SECRET`，但 Vercel 沒帶對的秘密。Render 的 Logs 搜 `origin secret rejected`，`reason=` 告訴你是哪一種：`placeholder`（Vercel 沒把環境變數代進去）、`mismatch`（值不一樣）、`missing`（沒帶） | 先恢復：Render 刪掉 `ORIGIN_SECRET`（或設 `ORIGIN_SECRET_ENFORCE=false` 只觀察，回應標頭 `x-origin-secret-check` 會直接告訴你是哪一種）。再照 `RUNBOOK.md` 4.1 的順序重來 | C5 |
+| 所有 API 都回 `403` `{"detail":"Forbidden"}`，`/api/ping`、`/api/health` 正常 | Render 設了 `ORIGIN_SECRET`，但 Vercel 沒帶對的秘密。原因有幾種：`placeholder`（Vercel 沒把環境變數代進去）、`mismatch`（值不一樣）、`missing`（沒帶）、`duplicate`（帶了兩個） | 先恢復：Render 刪掉 `ORIGIN_SECRET`，或設 `ORIGIN_SECRET_ENFORCE=false` 只觀察：經過 Vercel 打一次，回應標頭 `x-origin-secret-check` 直接告訴你是哪一種。再照 `RUNBOOK.md` 4.1 的順序重來。Render 的 Logs 也會記（搜 `origin secret rejected`、看 `reason` 欄位），但同一類每分鐘只記一次，被掃描器先記走的話看不到自己那次，以回應標頭為準 | C5 |
 | 本機前端打 API 都是 `403` | 本機 `backend/.env` 設了 `ORIGIN_SECRET`；Vite 的代理不會帶秘密 | 本機不要設 `ORIGIN_SECRET`（`.env.example` 有寫） | C5 |
-| 網頁打開了，但註冊、登入都失敗，Console 出現 `SyntaxError: Unexpected token '<'` | 前端打 `/api/...` 拿到的是 HTML（Vercel 的 404 頁或 index.html），不是 JSON：`vercel.json` 的 rewrite 沒生效或目的地網址錯 | 檢查 `frontend/vercel.json` 的 `destination` 是你的 Render 網址、結尾是 `/api/:path*`；Vercel 專案的 Root Directory 要是 `frontend`（否則讀不到 `vercel.json`） | 10 |
+| 網頁打開了，但註冊、登入都失敗，Console 出現 `SyntaxError: Unexpected token '<'` | 前端打 `/api/...` 拿到的是 HTML（Vercel 的 404 頁或 index.html），不是 JSON：`vercel.json` 的 `/api` 轉發沒生效或目的地網址錯 | 檢查 `frontend/vercel.json` 的 `routes` 裡 `/api/(.*)` 那條，`dest` 是你的 Render 網址、結尾是 `/api/$1`（2026-12 C5 起 `/api` 在 `routes`，不在 `rewrites`）；Vercel 專案的 Root Directory 要是 `frontend`（否則讀不到 `vercel.json`） | 10 |
 | Console 出現 `Refused to load ...` 或 `Refused to evaluate a string as JavaScript`，後面接 `because it violates the following Content Security Policy directive` | 2026-12 起 `vercel.json` 有 CSP：script、樣式、圖片、連線都只准自己的網域，不准 `eval`／`new Function`。新加的第三方資源（字型、分析工具、CDN）、用了 `eval` 的套件會被擋；設了 `VITE_API_URL` 直接打後端的話，每個 API 請求都會被擋（本來就不該設） | 本機用 `npm run build && npm run preview` 重現（`vite.config.ts` 把 `vercel.json` 的標頭套到 preview；`npm run dev` 沒套，因為開發伺服器要插 inline script）。真的要用就在 CSP 加那個網域，不要加 `'unsafe-inline'`、`'unsafe-eval'`；能關掉 `eval` 就關（zod 的例子：`src/schemas/zodConfig.ts`）。`e2e/security-headers.spec.ts` 會抓 | 10 |
-| `/api/...` 回 404，Response 是 Render 的 `Not Found` | rewrite 到了 Render，但路徑少了 `/api`，或後端沒把 API 掛在 `/api` 底下 | `destination` 要是 `https://xxx.onrender.com/api/:path*`；後端 `main.py` 的 `APIRouter(prefix="/api")` | 10 |
+| `/api/...` 回 404，Response 是 Render 的 `Not Found` | 轉發到了 Render，但路徑少了 `/api`，或後端沒把 API 掛在 `/api` 底下 | `routes` 的 `dest` 要是 `https://xxx.onrender.com/api/$1`；後端 `main.py` 的 `APIRouter(prefix="/api")` | 10 |
 | 登入成功，**重新整理後掉登入**；DevTools → Application → Cookies 看不到 `refresh_token` | 1. cookie 是跨站設的（前端直接打 Render 網址，`VITE_API_URL` 設了）→ SameSite=Lax 不帶 2. `COOKIE_SECURE=true` 但網址是 http 3. cookie 的 path 和請求路徑對不上 | 1. 拿掉 `VITE_API_URL`，走 `/api` 代理 2. 正式環境一定是 https；本機 `.env` 設 `ENVIRONMENT=development`，cookie 就不加 Secure（2026-12 前是設 `COOKIE_SECURE=false`） 3. path 要是 `/api/auth` | 10 |
 | cookie 看得到，但 `/api/auth/refresh` 的 Request Headers 沒有 Cookie | path 不對：cookie 的 path 是 `/api/auth`，請求路徑不是以它開頭 | 確認前端 baseURL 是 `/api`（不是 `/api/`、不是後端網址） | 10 |
-| Console 出現 CORS 錯誤 | 前端沒走代理、直接打後端網域 | 平常不該出現；確認 `VITE_API_URL` 沒設、`vercel.json` rewrite 正確 | 10 |
-| 直接開 `https://xxx.vercel.app/settings` 是 404，從首頁點過去才正常 | SPA 的路由由前端處理，Vercel 沒有 `/settings` 這個檔案 | `vercel.json` 第二條 rewrite：非 `/api/` 的路徑都回 `index.html` | 10 |
-| 經過 Vercel 的 `/api/...` 全部 404，Response 是純文字 `Not Found`、標頭有 `x-render-routing: no-server`，但直接打 Render 網址是通的 | Vercel 轉發到了一個 Render 不認識的主機名稱。最常見是在 Deployments 按 Redeploy 時選到**最早 Import 的那筆**，它的 `vercel.json` 還是佔位字串 | 推一個 commit 到 main 讓 Vercel 從 git 重新部署；或 Deployments 找最新的 git 部署按 Promote to Production。之後 Redeploy 永遠選最上面那筆 | 10 |
+| Console 出現 CORS 錯誤 | 前端沒走代理、直接打後端網域 | 平常不該出現；確認 `VITE_API_URL` 沒設、`vercel.json` 的 `routes` 正確 | 10 |
+| 直接開 `https://xxx.vercel.app/settings` 是 404，從首頁點過去才正常 | SPA 的路由由前端處理，Vercel 沒有 `/settings` 這個檔案 | `vercel.json` 的 `rewrites`（只有一條）：非 `/api/` 的路徑都回 `index.html` | 10 |
+| 經過 Vercel 的 `/api/...` 全部 404，Response 是純文字 `Not Found`、標頭有 `x-render-routing: no-server`，但直接打 Render 的 `/api/ping` 是通的 | Vercel 轉發到了一個 Render 不認識的主機名稱。最常見是在 Deployments 按 Redeploy 時選到**最早 Import 的那筆**，它的 `vercel.json` 還是佔位字串 | 推一個 commit 到 main 讓 Vercel 從 git 重新部署；或 Deployments 找最新的 git 部署按 Promote to Production。之後 Redeploy 永遠選最上面那筆 | 10 |
 | 改了 Vercel 的環境變數，網站沒變 | `VITE_*` 變數是 **build 時**打包進去的，改了要重新 build | Deployments → 最新那筆 → Redeploy | 10 |
 | Render Dashboard 找不到以前的服務，以為被新的蓋掉 | 新服務在 Overview 的 Ungrouped Services，舊服務在某個 Project 裡；Project 只是分組 | 點 My projects；或把新服務 Move to project | 10 |
 | 推了程式碼，Vercel 有部署、Render 沒有 | Render 只看 `render.yaml` 的 `branch: main`；或 Render 的 Auto-Deploy 被關掉（在 Dashboard 按過 Rollback 或指定 commit 部署，Render 會自動關掉） | 確認推的是 main；Render 服務 Settings → Build & Deploy → Auto-Deploy 改回 After CI Checks Pass，再 Manual Deploy → Deploy latest commit（`RUNBOOK.md` 第 2 節） | 10 |
@@ -99,7 +99,7 @@
 
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
-| 登入回 429「這個帳號登入失敗次數太多」 | 同一個 email 15 分鐘內失敗 10 次（`LOGIN_FAILURE_LIMIT`），不管從哪個 IP 來；不存在的 email 也算 | 等回應的 `Retry-After` 秒數，或成功登入一次就清零。計數在記憶體，後端重啟也會清。被人故意打錯而擋住本人是已知的取捨（`rate_limit.py` 的註解） | 17 |
+| 登入回 429「這個帳號登入失敗次數太多」 | 同一個 email 15 分鐘內失敗 10 次（`LOGIN_FAILURE_LIMIT`），不管從哪個 IP 來；不存在的 email 也算 | 等回應的 `Retry-After` 秒數。被擋的期間密碼對也一樣擋（不然攻擊者看「這次不是 429」就知道猜中了），所以沒辦法靠成功登入一次解開；還沒到上限時，成功登入一次會清零。計數在記憶體，後端重啟也會清。被人故意打錯而擋住本人是已知的取捨（`rate_limit.py` 的註解） | 17 |
 | 登入回 429「請求太頻繁」，但只試了一兩次 | 頻率限制把所有人算成同一個 IP：`TRUSTED_PROXY_HOPS` 比實際代理層數少（正式環境要 2） | 開 `ENABLE_DEBUG_ENDPOINTS` 看 `/api/_ip` 的 `x_forwarded_for` 有幾段，據此設 hops | 17 |
 | 本機 `TRUSTED_PROXY_HOPS=0`，curl 帶 `X-Forwarded-For` 換假 IP 就繞過頻率限制；`/api/_ip` 的 `client_host` 是自己填的值 | uvicorn 預設相信從 `127.0.0.1` 連進來的 `X-Forwarded-For`，在程式拿到請求前就改了 `request.client.host` | 本機做這個實驗時啟動加 `--no-proxy-headers`（`Dockerfile` 與 k8s 已明寫）；線上不受影響，Render 連進容器的來源不是 127.0.0.1 | 17 |
 | 後端啟動或第一次登入就 500：`parameter \`response\` must be an instance of starlette.responses.Response` | 被 `@limiter.limit` 裝飾的端點少了 `response: Response` 參數 | 加上參數（slowapi 要用它塞標頭） | 17 |

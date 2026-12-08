@@ -5,12 +5,12 @@
 
 ## 認證基礎
 
-- **Q1 為什麼要兩種 token？** 一種的話不是太短命（一直重登）就是太長命（被偷了能用很久）；access 短命、不查資料庫所以快，refresh 長命、查資料庫所以能撤銷。詳見 `TOUR.md` 第 0 站、`PLAIN.md` 比喻表。
+- **Q1 為什麼要兩種 token？** 一種的話不是太短命（一直重登）就是太長命（被偷了能用很久）；access 短命、驗簽名就知道是誰（不用查 token 表、不用黑名單，這個專案只用主鍵查一列 user 對版本號，見 Q2），refresh 長命、每次換都查 token 表所以能撤銷。詳見 `TOUR.md` 第 0 站、`PLAIN.md` 比喻表。
 - **Q2 access token 不查資料庫，登出所有裝置後它不是還能用 30 分鐘？** 2026-12 以前是，刻意的取捨；現在不會：token 裡帶版本號（`ver`），登出所有裝置、改密碼把資料庫裡的版本號加一，對不上就 401。不用黑名單表，因為驗 token 時本來就會用 `sub` 查這個人，順便比一個數字。詳見 `API.md` 第 2 條、`LEARNING.md` 關卡 3 Q2（寫的是以前的取捨）。
 - **Q3 JWT 裡的資料別人看得到嗎？** 看得到，只有簽章沒有加密，所以只放不怕被看到的：`sub`、時間、`iss`／`aud`、版本號。詳見 `LEARNING.md` 關卡 1 觀念。
 - **Q4 認證和授權差在哪？** 認證是你是誰，授權是你能不能動這筆資料；本 repo 只有認證，練習專案一有第二張表每個端點都要查「屬於目前使用者嗎」並有測試。詳見 `API.md` 第 2 條、`CHAIN.md` 環 7。
 - **Q5 密碼用 bcrypt，refresh token 為什麼只用 SHA-256？** 密碼熵低要用慢的雜湊；refresh token 是 32 bytes 隨機值猜不到，快的就夠。詳見 `LEARNING.md` 關卡 1 Q5。
-- **Q6 密碼為什麼限制 72 bytes、只允許 ASCII？** bcrypt 只看前 72 bytes，超過的默默丟掉；在門口擋比默默截斷誠實。詳見 `LEARNING.md` 關卡 0。
+- **Q6 密碼為什麼限制 72 bytes、只允許 ASCII？** bcrypt 只處理前 72 bytes：有的實作超過的默默丟掉，這裡用的版本直接丟錯（關卡 0 的 500 就是這樣來的）；在門口擋，訊息清楚，也不會有人以為後半段密碼有算。詳見 `LEARNING.md` 關卡 0。
 
 ## token 放哪
 
@@ -20,7 +20,7 @@
 
 ## refresh 輪替
 
-- **Q10 什麼是輪替、什麼是重複使用偵測？** 每次換證舊的作廢發新的；拿已作廢的來換代表被偷過，該使用者全部撤銷。詳見 `LEARNING.md` 關卡 1 觀念、`TOUR.md` 第 7 站。
+- **Q10 什麼是輪替、什麼是重複使用偵測？** 每次換證舊的作廢發新的；拿已作廢的來換代表被偷過，撤銷那一次登入換出來的整組票（同一個 `family_id`），其他裝置不受影響（2026-12 以前是這個使用者全部撤銷）。詳見 `LEARNING.md` 關卡 1 觀念、`TOUR.md` 第 7 站。
 - **Q11 前端為什麼一定要 single-flight？** 同時三個 401 各自 refresh，後兩個拿舊 token 會被當成重複使用而登出；同一時間只能有一個 refresh。詳見 `client.ts` 的 `refreshPromise`、`TOUR.md` 第 13 站。兩個分頁也一樣，而 single-flight 的變數每個分頁各一份，所以 2026-12 起再加一層 `navigator.locks` 讓分頁排隊。
 
 ## cookie 與同站
@@ -40,7 +40,7 @@
 - **Q21 第一個請求等了一分鐘，壞了嗎？** 免費方案冷啟動（Render 閒置 15 分鐘、Neon 5 分鐘休眠），第二個請求正常就不是 bug。詳見 `DEBUGGING.md`「部署：後端」。
 - **Q22 `/api/ping` 和 `/api/health` 為什麼分開？** ping 是活著嗎（不碰資料庫，平台 health check 用），health 是能服務嗎（真的查資料庫）；用 readiness 當 liveness 會在資料庫短暫斷線時被平台不斷重啟。詳見 `LEARNING.md` 關卡 11 觀念 1。
 - **Q23 密鑰放哪？`render.yaml` 進 git 了。** 密鑰欄位標 `sync: false`，值在 Render 後台；前端 `VITE_*` 會被打包進網頁，永遠不能放密鑰。詳見 `LEARNING.md` 關卡 10 Q3。
-- **Q24 換 JWT 密鑰會把所有人登出嗎？** 幾乎無感：access token 失效但只剩幾分鐘，refresh token 是隨機字串跟密鑰無關，下一個 401 自動換票。詳見 `RUNBOOK.md` 第 4 節。
+- **Q24 換 JWT 密鑰會把所有人登出嗎？** 幾乎無感：access token 全部立刻失效（本來最多也只活 30 分鐘），refresh token 是隨機字串跟密鑰無關，下一個 401 自動換票。詳見 `RUNBOOK.md` 第 4 節。
 
 ## 前端狀態
 

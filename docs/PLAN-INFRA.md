@@ -83,7 +83,7 @@
 事實：
 
 - 私有 repo 的分鐘數是**整個帳號一池**，GitHub Free 每月 2000 分鐘、GitHub Pro 3000 分鐘；公開 repo 用標準 runner **不計分鐘**。macOS runner 計 10 倍。帳單頁的 View details 可以看每個 repo、每種 runner 各用多少。
-- 本 repo `ci.yml` 一次約 1.5 分鐘牆鐘，兩個 job 並行，計費約 3 分鐘；`on: push` 加 `pull_request` 讓每次推 PR 分支跑兩次；Dependabot 每週三組 PR。
+- 本 repo `ci.yml` 有三個 job：backend、frontend 各約 1.5 分鐘並行，加上 2026-12 的 hooks（ubuntu、windows、macos 各跑一次，各不到 1 分鐘）。公開 repo 不計分鐘；私有的話 Windows 計 2 倍、macOS 計 10 倍，hooks 的 macOS 那格會是最貴的一項；`on: push` 加 `pull_request` 讓每次推 PR 分支跑兩次；Dependabot 每週三組 PR。
 
 選項（私有專案可以複選；A 最省、其餘加起來約省一半）：
 
@@ -123,7 +123,7 @@
 
 | 服務 | 用途 | 免費方案 | 注意 |
 | --- | --- | --- | --- |
-| Render | 後端 | 每個 workspace 每月 750 小時；閒置 15 分鐘休眠，喚醒約 30～60 秒，休眠不計時數 | 兩個專案共用 750 小時，靠休眠夠用。**Pre-Deploy Command 只有付費方案有**，遷移改在 start command 跑；「After CI Checks Pass」免費方案不一定有，沒有就用 Deploy Hook（25-D） |
+| Render | 後端 | 每個 workspace 每月 750 小時；閒置 15 分鐘休眠，喚醒約 30～60 秒，休眠不計時數 | 兩個專案共用 750 小時，靠休眠夠用。**Pre-Deploy Command 只有付費方案有**，遷移改在 start command 跑；「After CI Checks Pass」免費方案不一定有，沒有就用 Deploy Hook（25-D）；2026-12 確認：本 repo 的免費方案有這個選項、線上正在用 |
 | Railway | 後端（備案） | 沒有長期免費方案 | 排除 |
 | Neon | 資料庫 | 100 個專案、每專案每月 100 CU 小時、0.5 GB 儲存、10 個分支；閒置 5 分鐘休眠；還原窗 6 小時 | 範例與練習各開專案，正式與開發分開 |
 | Vercel | 前端 | Hobby 免費，限非商業用途，rewrites 可用 | 個人學習符合 |

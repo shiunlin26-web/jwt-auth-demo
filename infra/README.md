@@ -29,7 +29,7 @@ E2E（後端起來之後，在 `frontend/`）：`npm run test:e2e`，想一步�
 
 追蹤：同一行前面加 `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318`，打幾個 API 後 `docker compose -f infra/compose.yaml --profile observability logs otel-collector` 看 span。
 
-訊息：`docker compose -f infra/compose.yaml --profile messaging up -d --build --wait`，前端註冊一個帳號，然後 `docker compose -f infra/compose.yaml --profile messaging logs worker consumer` 看 `published` 與 `consumed`；`docker compose -f infra/compose.yaml exec redpanda rpk topic consume user.registered -o start` 看 Kafka 裡的訊息長什麼樣。
+訊息：`docker compose -f infra/compose.yaml --profile messaging up -d --build --wait`，前端註冊一個帳號，然後 `docker compose -f infra/compose.yaml --profile messaging logs worker consumer` 看 `published` 與 `consumed`；`docker compose -f infra/compose.yaml --profile messaging exec redpanda rpk topic consume user.registered -o start` 看 Kafka 裡的訊息長什麼樣。
 
 Kubernetes（`brew install kind kubectl`，照 `infra.yml` 的 `k8s` job 一步一步做）：
 

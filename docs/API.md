@@ -34,7 +34,7 @@
 | 204 | 成功但沒東西好回（刪除、登出） | `POST /api/auth/logout` |
 | 400 | 業務規則不過（格式對、但不能做） | `Email already registered`、`新密碼不能和目前密碼相同` |
 | 401 | 沒登入、token 壞或過期 | `Not authenticated`、`Incorrect email or password`、refresh token 被重用 |
-| 403 | 登入了但沒權限（模板還沒用到） | 功能 4 的角色 |
+| 403 | 登入了但沒權限 | 功能 4 的角色。模板裡唯一的 403 是 C5：設了 `ORIGIN_SECRET`、請求沒帶對 `x-origin-secret`（跳過 Vercel 直接打 Render）回 `{"detail":"Forbidden"}`，`/api/ping`、`/api/health` 例外 |
 | 404 | 找不到、或不是你的 | `/api/_boom` 沒開時 |
 | 422 | 格式不對（Pydantic 自動） | email 沒有 `@`、密碼太短 |
 | 429 | 太頻繁（slowapi 以 IP 計；登入另外以帳號計） | 登入 10 次／分鐘；同一個 email 15 分鐘失敗 10 次 |
@@ -73,8 +73,10 @@ email 一律轉小寫再存、再比對（`schemas.py` 的 `normalize_email`，2
 
 - `X-Request-ID`：每個回應都有。請求帶了、而且格式合格（英數字和 `- _ . :`，最多 64 字）就用你的，沒帶或不合格後端產一個（12 碼 hex）。log 的每一行都有它，使用者回報「剛剛出錯」時請他附上 ID，`RUNBOOK.md` 第 1 節。
 - `Cache-Control: no-store`：所有 `/api` 回應預設都有（登入相關的 API 不能被任何地方快取）。之後公開的、可快取的列表再個別覆寫。
-- 前端網頁的安全標頭（CSP、`X-Frame-Options` 等）在 `frontend/vercel.json`，不在後端：HTML 是 Vercel 給的，後端只回 JSON。新功能要載入別的網域的東西（圖片、字型、第三方 API）時記得改 CSP，`DEBUGGING.md` 有症狀。
-- 頻率限制：`@limiter.limit("10/minute")` 寫在端點上；代理後面要設 `TRUSTED_PROXY_HOPS` 才會算到真正的客戶端 IP（`rate_limit.py`、`/api/_ip`）。新功能裡「會寄信、會花錢、會猜」的端點都要加。
+- 前端網頁的安全標頭（CSP、`X-Frame-Options` 等）在 `frontend/vercel.json`：HTML 是 Vercel 給的。新功能要載入別的網域的東西（圖片、字型、第三方 API）時記得改 CSP，`DEBUGGING.md` 有症狀。
+- API 回應的安全標頭（`nosniff`、`X-Frame-Options: DENY`、`Content-Security-Policy: default-src 'none'`、`Referrer-Policy`）由後端自己加（`security_headers.py`，2026-12）：C5 之後 `/api` 由 Vercel 的 `routes` 轉發，`vercel.json` 的 `headers` 不會套到 `/api`。`/api` 底下的新端點自動就有，不用另外做。
+- `x-origin-secret`（C5）：Vercel 轉發時加上的秘密標頭，後端比對完就拿掉，路由看不到它。直接打 Render 測 API 會拿到 403，要經過前端網址打（`RUNBOOK.md` 4.1）。
+- 頻率限制：`@limiter.limit(settings.auth_rate_limit)` 寫在端點上（預設 `10/minute`，可用環境變數 `AUTH_RATE_LIMIT` 改）；代理後面要設 `TRUSTED_PROXY_HOPS` 才會算到真正的客戶端 IP（`rate_limit.py`、`/api/_ip`）。新功能裡「會寄信、會花錢、會猜」的端點都要加。
 
 ## 7. 健康、除錯、文件
 
@@ -134,4 +136,4 @@ async def get_todo(todo_id: int, user: User = Depends(get_current_user), session
     return todo
 ```
 
-版本：v1（2026-10-27）。依據：`main.py`、`routes/auth.py`、`routes/users.py`、`dependencies.py`、`rate_limit.py`、`schemas.py`、`frontend/src/api/client.ts`，以及在乾淨目錄起服務實際打出來的回應。
+版本：v1（2026-10-27），2026-12 跟著程式補過（403、API 的安全標頭、每個帳號的登入上限）。依據：`main.py`、`routes/auth.py`、`routes/users.py`、`dependencies.py`、`rate_limit.py`、`origin_secret.py`、`security_headers.py`、`schemas.py`、`config.py`、`frontend/src/api/client.ts`，以及在乾淨目錄起服務實際打出來的回應。
