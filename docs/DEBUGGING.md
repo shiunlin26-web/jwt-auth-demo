@@ -124,6 +124,8 @@
 
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
+| 打開網頁顯示「連不上伺服器，還不知道你有沒有登入」和「重試」按鈕 | App 啟動時用 cookie 換票（`/api/auth/refresh`），沒有拿到 200 或 401：網路斷線、後端 5xx（最常見是 Render 冷啟動 30～60 秒，或 Vercel 等太久回 502）、或 130 秒都沒回應。2026-12 起才有這個畫面，以前這種情況直接顯示登入頁，登入過的人以為被登出 | 等一下按重試。一直出現就照開頭的「分段確認」：`/api/ping`、`/api/health`、Render Logs；Network 看 `/api/auth/refresh` 的 Status | 修正 2026-12 |
+| 畫面出現「這一頁出了問題」，有重新整理和回首頁 | 某個元件 render 時丟出錯誤，`app/router.tsx` 的 `errorElement` 接住（2026-12 以前是英文的 `Unexpected Application Error!` 加 stack） | Console 看 React Router 印出的錯誤和 stack；本機 `npm run dev` 時錯誤頁會直接顯示錯誤訊息 | 修正 2026-12 |
 | 同時發三個請求、或開兩個分頁，使用者突然被登出；後端有 `Refresh token reused` | 幾個請求各自去 refresh，晚到的用了已輪替的舊 token → 被當成重複使用，那次登入整組作廢 | 前端 single-flight（`client.ts` 的 `refreshPromise`，同分頁）和 `navigator.locks`（跨分頁排隊）。兩個都在還發生：找有沒有別的程式繞過 `refreshAccessToken()` 直接打 `/auth/refresh` | 1 |
 | 換了 `JWT_SECRET`，使用者會全部被登出嗎？ | 不會。access token 是 JWT，換了密鑰舊的全部失效；refresh token 是隨機字串、資料庫存雜湊，和密鑰無關 | 幾乎無感：下一個請求 401 → 前端自動 refresh → 拿到新密鑰簽的 access token。真的看到有人被登出，查的是 refresh token 過期或被撤銷，不是密鑰。`RUNBOOK.md` 第 4 節 | 11 |
 | 登出所有裝置（或改密碼）後，另一台的 access token 還能用 | 2026-12 起不該發生：`token_version` 加一，舊 token 下一個請求就 401（`dependencies.py`）。還能用表示線上跑的是更早的版本，或那個端點沒經過 `get_current_user`。（2026-12 前這是預期行為：access token 不查 DB，過期前都有效） | `/api/health` 的 `version` 對 main 最新的 commit；需要登入的端點一定要 `Depends(get_current_user)` | 3 |

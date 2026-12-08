@@ -31,7 +31,7 @@
 
 ## 2. 原則（以後加基礎設施的 job 也要守）
 
-1. **一塊一個 job**。基礎設施的 job 全部放 `.github/workflows/infra.yml`，**不放進 `ci.yml`**。觸發：`pull_request`（只有 `infra/**`、`backend/**`、`frontend/e2e/**`、`infra.yml` 本身有改動才跑）與 `workflow_dispatch`。這樣 Dependabot 和純文件 PR 不會去開 kind，分鐘數才省得下來（第 7 節）。
+1. **一塊一個 job**。基礎設施的 job 全部放 `.github/workflows/infra.yml`，**不放進 `ci.yml`**。觸發：`pull_request`（只有 `infra/**`、`backend/**`、`frontend/src/**`、`frontend/e2e/**`、幾個影響 e2e 的設定檔（清單在 `infra.yml` 開頭）、`infra.yml` 本身有改動才跑；`frontend/src/**` 是 2026-12 批次 4 補的，原本只改前端程式的 PR 不跑 e2e）與 `workflow_dispatch`。這樣 Dependabot 和純文件 PR 不會去開 kind，分鐘數才省得下來（第 7 節）。
 2. **同一個 image**。compose、k8s、Render 都用 `backend/Dockerfile`，不另寫第二份。
 3. **開關預設關**。`METRICS_ENABLED`、`OTEL_EXPORTER_OTLP_ENDPOINT`、`KAFKA_BOOTSTRAP_SERVERS` 沒設就等於沒這功能，Render 上的行為一行都不變。`.env.example` 要補說明。
 4. **兩條路線、同一組預期值**。每關的 COACHING 腳本分「Mac 路線」（親手跑）和「VM 路線」（看 CI job 的 log 第幾行）；看到的數字和字串要一樣。

@@ -44,11 +44,11 @@
 - **2026-12 重新開始**（2026-12-07 學習者決定；這條蓋過上面那條裡練習專案 `ledger` 的進度）：
   - 學習者停了約四週，要從頭再來、理解得更深。AI 當家教，本 repo 當範本。學法選 **C：骨架用搬的、核心自己寫**。搬的：CI、lint 設定、Dockerfile、Vite／tsconfig、UI 元件、測試設定，搬的時候講它是什麼。自己寫的：資料表、遷移、登入、前端攔截器與守門員、測試，之後是記帳功能。
   - 練習專案由學習者自己開一個**新的公開 repo**。舊的 `ledger` 怎麼處理（E 項目，見下面）等做區塊計畫時一起決定。
-  - 順序：先把本 repo 修到業界水準 → 把新專案切成區塊 → 一塊一塊帶。修的方式：每個修正先寫會紅的測試、在舊程式上確認紅了才修，修完請另一個 AI 只看程式獨立審查，上線後學習者用 Mozilla HTTP Observatory 掃。批次 1（PR #136）、批次 2（#137）、#138、批次 3（#139）已合併，**剩下批次 4（下一條）**。
+  - 順序：先把本 repo 修到業界水準 → 把新專案切成區塊 → 一塊一塊帶。修的方式：每個修正先寫會紅的測試、在舊程式上確認紅了才修，修完請另一個 AI 只看程式獨立審查，上線後學習者用 Mozilla HTTP Observatory 掃。批次 1（PR #136）、批次 2（#137）、#138、批次 3（#139）、批次 4（#141，2026-12-08）已合併。**下一步：C5 由學習者決定做不做（查證結果在下一條），然後把新專案切成區塊**。
   - 區塊的做法（學習者要的）：每塊給參考程式、預先寫好的這塊的測試、一頁說明（解決什麼問題、關鍵的 20 行、常見的錯）、檢查清單。流程：讀參考 → **關掉參考自己寫**（卡住先給提示，不行再給那幾行）→ 跑提供的測試 → 和參考逐條對照 → push 後 AI 用審 PR 的方式審 → 隔天抽考 5 分鐘。記帳功能的參考程式用「同一個寫法、不同的東西」（參考寫筆記的增刪查改，他寫帳戶）。第一堂先摸底一小時：不看筆記答幾題，再從空檔案寫一個會查資料庫的端點。
   - 留到新專案當功能自己設計，不在本 repo 修：C1 帳號生命週期（忘記密碼、Email 驗證、停用帳號；註冊會透露某個 email 有沒有註冊過）；C2 密碼雜湊改 Argon2id、檢查外洩密碼、調參數後登入時重新雜湊；C3 前端型別從 OpenAPI 產生、固定的錯誤碼；C4 換票與撤銷抽成 `auth/service.py`、資料庫 session 設 `expire_on_commit=False`。
   - E 項目（舊的 `ledger`）：E1 有 5 個 Dependabot PR 開著，每週的 Audit 從 11-16 起一直紅；E2 `AGENTS.md` 的「結構」沒填等小事（要封存就不用管）；E3 新專案也叫 `ledger` 的話，舊的先改名（例如 `ledger-v1`）再封存（Archive），Dependabot 和 Actions 會停。AI 的建議是改名後封存。
-- **批次 4（還沒做；2026-12-07 學習者同意範圍，12-08 換新對話接著做）**：一個問題一個 commit，全部放一個 PR，CI 全綠由 AI 合併（第 5 節第 15 條）。每個修正先寫會紅的測試、在舊程式上確認紅了才修；改到既有測試的要在 PR 說明寫清楚是規格改了。編號是 2026-12-07 給學習者的清單上的編號，跟他講時照用：
+- **批次 4（2026-12-08 做完，PR #141；2026-12-07 學習者同意範圍）**：一個問題一個 commit，全部放一個 PR，CI 全綠由 AI 合併（第 5 節第 15 條）。每個修正先寫會紅的測試、在舊程式上確認紅了才修；改到既有測試的要在 PR 說明寫清楚是規格改了。編號是 2026-12-07 給學習者的清單上的編號，跟他講時照用：
   - **B1**：（1）網頁剛打開時，refresh 遇到網路錯誤或 5xx（例如 Render 冷啟動），`auth/authService.ts` 的 `initializeAuth` 一律當成沒登入、顯示登入頁，其實 cookie 還有效。改成顯示「連不上伺服器」加重試按鈕，不顯示登入頁；只有 refresh 回 401 才是沒登入（`api/client.ts` 的 `postRefresh` 已經這樣分，網路錯誤和 5xx 會往外丟）。（2）`client.ts` 跨分頁換票的 `navigator.locks` 沒有逾時，一個分頁的 refresh 卡住，其他分頁會一直等。refresh 請求加 timeout，等鎖加 `signal: AbortSignal.timeout(...)`。逾時不能太短：伺服器可能已經換了票、瀏覽器卻沒收到新 cookie，下次拿舊票會被當成重複使用，整次登入作廢；所以要比冷啟動（30～60 秒，`DEBUGGING.md`）長。Vercel 轉發到外部網址的上限是 120 秒，逾時回 502（Vercel 文件，12-08 查）。只加逾時、不做（1）的話，冷啟動時被當成登出的情況會更多，所以兩件一起做
   - **B3**：`.github/workflows/infra.yml` 的 `paths` 沒有 `frontend/src/**`，只改前端程式的 PR 不會跑 e2e。加進去（公開 repo 不計分鐘）
   - **C5（先查證，再讓學習者決定做不做）**：有人跳過 Vercel、直接打 Render 的網址並自己填 `X-Forwarded-For`，每個 IP 的登入上限就繞得過；每個帳號的上限擋得住對單一帳號猜密碼，擋不住 password spraying（第 9 節）。解法是讓後端只收經過 Vercel 的請求：Vercel 轉發時帶一個秘密標頭，後端比對。12-08 初查：Vercel 文件說 `vercel.json` 的 `routes` 可以在轉發時用 `request.headers` 的 `set` 加請求標頭，而且會蓋掉訪客自己帶的同名標頭。還要確認四件事：免費方案能不能用；能不能和現有的 `rewrites` 並存；**秘密的值能不能從 Vercel 的環境變數來**（寫在 `vercel.json` 就進了公開 repo，等於公開）；`/api/health` 和 Render 自己的健康檢查要不要例外。查完向學習者報告，由他決定
@@ -61,9 +61,18 @@
   - **C13**：`frontend/src/app/router.tsx` 沒有 `errorElement`，頁面一出錯就是一片空白
   - **D4**：`RUNBOOK.md` 加一條：Dependabot 的 PR 被自己重新安裝套件取代時，要在 PR 說明寫「合併後請關掉 #N」。Dependabot 不會自己關（#136 合併後 #111 就沒被關掉）
   - 同一個 PR 也要更新本節最後「最近一次確認」那句
+  - **做完的結果**（2026-12-08，PR #141，每個 commit 在舊程式上怎麼紅寫在 PR 說明）：B1 分兩個 commit（連不上顯示重試；refresh 130 秒、等鎖 160 秒逾時），C6 的 `initializeAuth`「連不上」那種放在 B1 的 commit；B3、C8、C9 的測試在新檔 `backend/tests/test_repo_config.py`；C8 的 SHA 取自本 repo 自己的 Actions log（沒去讀 action 的 repo），註解只寫到大版本（`# v7`）；C9 是拿掉 `target-version`，讓 ruff 自己讀 `requires-python`；C12 是新模組 `token_cleanup.py`（啟動時清一次、之後每 6 小時，設定 `REFRESH_TOKEN_CLEANUP`）；C13 實際上不是全白，是 React Router 內建的英文 `Unexpected Application Error!` 加整段 stack。C15 確認過、不用註明：`infra/k8s/base/deployment.yaml` 用 `command` 蓋掉 Dockerfile 的 CMD、只跑 uvicorn，遷移只在 `migrate-job.yaml` 的 Job 跑一次，兩個檔案的註解都寫了。B2 註明在第 9 節
+  - **C5 的查證結果**（2026-12-08。這個容器連不到 vercel.com，來源是搜尋引擎摘錄的 Vercel 文件和 Vercel 在 GitHub 上的原始碼，**還沒在真的部署上試過**；等學習者決定做不做）：
+    1. 怎麼加：`vercel.json` 的 `routes` 加 `transforms`（`"type": "request.headers"`、`"op": "set"`）。新的 `rewrites` 只能改路徑、加不了請求標頭。另一條路是 Routing Middleware（專案根目錄的 `middleware.ts`，不是 Next.js 也能用，`@vercel/functions` 的 `rewrite(url, { request: { headers } })`）
+    2. 免費方案：transforms 所有方案都能用，不跑程式、不計費；Middleware 所有方案都能用，但算 Fluid compute 的額度（Hobby 每月 100 萬次呼叫、4 小時 Active CPU）
+    3. 和現有的 `rewrites`、`headers` 並存：Vercel 的 routing-utils 6.0.0 起允許；但 2025～2026 有人回報有 `routes` 時 `headers` 被忽略，那樣批次 3 的 CSP 等安全標頭會不見
+    4. 秘密從環境變數來：可以。transform 的 `args` 寫 `$ORIGIN_SECRET`，同一條加 `"env": ["ORIGIN_SECRET"]`，Vercel 執行時代換；值放 Vercel 的 Environment Variables，不進 repo
+    5. 要例外的：Render 的健康檢查（`render.yaml` 的 `healthCheckPath: /api/ping`）直接打 Render、不經過 Vercel；`live-version.yml` 也直接打 Render 的 `/api/health`（或改打 Vercel 的網址）
+    6. 還不確定、做之前要用一次 preview 部署確認的：`set` 會不會蓋掉訪客自己帶的同名標頭（文件說會，原始碼的註解寫「沒有才設」，自己帶一個假的秘密標頭打過去、看後端收到什麼）；`routes` 在的時候回應的安全標頭還在不在
+    7. 附帶確認：Vercel 等外部網址最多 120 秒、之後回 502（`ROUTER_EXTERNAL_TARGET_ERROR`），B1 的逾時照這個設
   - 決定不做：B2（k8s 跑兩個副本時，每個帳號的失敗上限實際是兩倍，因為次數存在各副本的記憶體；Render 只跑一台。在第 9 節註明一句即可）、B4（重複使用偵測不加寬限期，加了等於讓被偷的舊票那幾秒也能用）、C14（email 重複註冊回 400 不改成 409）、C15（k8s 多副本同時跑遷移；`infra/k8s/base/migrate-job.yaml` 已經改用 Job，先確認再決定要不要註明）、D1（`deploy.yml` 維持選配）、D2（公開 repo 60 天沒活動排程會停，註解已寫怎麼重開）、D3（#136 的說明是歷史紀錄不改）、D5（actionlint 先不跑）
 
-接手時先確認三件事：`git log --oneline -5` 的最新 commit 是哪一關、CI 是綠的（GitHub Actions 分頁）、線上 `/api/health` 的 `db` 是 `ok`、**`version` 是 main 最新的 commit、`migration` 是最新的遷移**（要開瀏覽器，本機確認不了）。只看 `db` 不夠：2026-10-28～12-07 線上停在舊版，`db` 一直是 `ok`（第 9 節）。每天的 Live version workflow 也會比對，Actions 分頁看它是不是綠的。最近一次確認：2026-12-08，PR #139 合併（`9c07cc3`）後，學習者確認線上 `migration` 是 `0009`（只有這個合併 commit 帶著 0009，所以 `version` 照理是 `9c07cc3`，他沒有貼出來）；正式網站登入、重新整理、登出時 Console 沒有紅字，Mozilla HTTP Observatory 拿到 A+。
+接手時先確認三件事：`git log --oneline -5` 的最新 commit 是哪一關、CI 是綠的（GitHub Actions 分頁）、線上 `/api/health` 的 `db` 是 `ok`、**`version` 是 main 最新的 commit、`migration` 是最新的遷移**（要開瀏覽器，本機確認不了）。只看 `db` 不夠：2026-10-28～12-07 線上停在舊版，`db` 一直是 `ok`（第 9 節）。每天的 Live version workflow 也會比對，Actions 分頁看它是不是綠的。最近一次確認：2026-12-08，PR #139 合併（`9c07cc3`）後，學習者確認線上 `migration` 是 `0009`（只有這個合併 commit 帶著 0009，所以 `version` 照理是 `9c07cc3`，他沒有貼出來）；正式網站登入、重新整理、登出時 Console 沒有紅字，Mozilla HTTP Observatory 拿到 A+。批次 4（#141）合併後還沒確認：沒有新遷移，`migration` 應該還是 `0009`，`version` 要是 #141 的合併 commit（這個環境連不到 Render，要學習者看）。
 
 ## 3. 一關要長什麼樣（給 AI 產出新關卡用）
 
@@ -112,7 +121,7 @@
 10. **架構與程式碼要是現代開發的專業水準**（2026-10-15 補充）。「這是教學模板」不是降低標準的理由：型別檢查、格式化、lint、測試、CI 全綠才合併，安全細節（例如 bcrypt 不能擋住 event loop、註冊的競態要處理）照正式專案的標準做。教學註解是加在專業程式碼上，不是用來解釋為什麼偷懶。
 11. **會碰到付費門檻的事要提早說**（2026-10-15 補充）。部署平台的設定、第三方服務的方案，只要有可能跳出付費頁，動手前先告訴學習者「這一步可能要錢，免費替代方案是＿＿」，讓他決定。已知的邊界：Render 的「After CI Checks Pass」在免費方案不一定有（替代：Deploy Hook）、Render Pre-Deploy Command 要付費（已改用啟動時跑遷移）、Railway 沒有長期免費方案（已排除）、GitHub Actions 私有 repo 每月 2000 分鐘、Neon / Sentry / Vercel Hobby 的額度見 `PLAN-INFRA.md` 第 8 節的查證表。
 12. **帶法是「帶著做」**（2026-10-20）：一次一個指令、他貼輸出、從輸出講，方法與每關腳本在 `docs/COACHING.md`。不要丟整關文件給他讀，不要描述畫面長相。全專案從關卡 0 重新帶一遍，仔細關與快速關的分法在 `COACHING.md` 第 2 節。
-13. **GitHub Actions 的分鐘數**（2026-10-22）：repo 已公開，標準 runner 不計分鐘；私有 repo 的分鐘數是整個帳號一池，把這套搬到私有專案時要注意。基礎設施的 job 一律放 `.github/workflows/infra.yml`，只在 PR 與手動觸發、只有 `infra/`、`backend/` 或 E2E 有改動才跑，不放進 `ci.yml`。省分鐘的做法與公開前做過的檢查記在 `docs/PLAN-INFRA.md` 第 7 節。
+13. **GitHub Actions 的分鐘數**（2026-10-22）：repo 已公開，標準 runner 不計分鐘；私有 repo 的分鐘數是整個帳號一池，把這套搬到私有專案時要注意。基礎設施的 job 一律放 `.github/workflows/infra.yml`，只在 PR 與手動觸發、只有 `infra/`、`backend/`、前端程式（2026-12 批次 4 補的）或 E2E 有改動才跑，不放進 `ci.yml`。省分鐘的做法與公開前做過的檢查記在 `docs/PLAN-INFRA.md` 第 7 節。
 14. **練習專案的工具與帶法**（2026-11-05）：AI 在 VM 的 **VS Code 擴充套件**裡做（桌面版裝不了），權限模式 **Manual**（每個改動先看 diff）；帶的人（可以是另一個雲端對話，手上有 jwt-auth-demo 當參考答案）只讀 `ledger`、不推。**搬模板一塊一塊搬**、每塊證明會動再往下（`PLAN-FULLSTACK.md` 5.1）；**commit 訊息由帶的人給完整指令**，學習者自己 commit、push。帶做時先講再往下，不要在一則訊息裡塞兩步；要貼進檔案的文字單獨放在程式碼框裡，框外是說明（曾經把「改成…」的指示整句被貼進 `AGENTS.md`）。**學習者用 VS Code 原始檔控制的按鈕 commit、Sync**（2026-11-10 確認）：commit 訊息只給純文字、單獨一個框，不要包在 `git commit -m` 裡（之前整行貼進訊息框，弄髒了 ledger 五個 commit 的訊息）。**帶的人自己看 ledger 的 CI 與 PR**：ledger 是公開 repo，用網頁讀取（WebFetch，或 web-fetch 子代理）開 `github.com/shiunlin26-web/ledger/actions`、`/pulls`、`/actions/runs/<id>` 看得到每次執行的成敗、哪個 job 失敗；容器裡的 `curl` 會被代理擋（403）、`add_repo` 要推送權限會被拒，都不是這條路。看不到的只有步驟 log（要登入），那時才請他貼。**不要叫他去看你自己看得到的東西**（2026-11-10 學習者明說）
 15. **jwt-auth-demo 的 PR 由 AI 合併**（2026-11-06）：學習者授權，AI 在本 repo 開的 PR，CI 全綠就自己合併（先訂閱 PR 通知等 CI，不輪詢；紅了先查原因修好，不跳過檢查），合完回報合併 commit。只限本 repo；**ledger 的 push、看 CI、合併仍是學習者自己做**，那是他在練的東西。
 
@@ -180,7 +189,7 @@
 
 > 先讀 jwt-auth-demo 的 `AGENTS.md` 和 `docs/HANDOFF.md`。練習專案環 1～6 已完成、已上線、CI 綠。題目是：＿＿＿。現在做環 7 的第一個功能：＿＿＿。把 `docs/CHAIN.md` 環 7「給 AI 的任務」套到這個功能上，列出你要做的事和驗收標準，等我確認再動手。只做這個功能，做完列出「我注意到但你沒要求、所以我沒做」的清單。
 
-**接著做範本修正的批次 4（2026-12-08 換新對話時用）：**
+**接著做範本修正的批次 4（2026-12-08 換新對話時用；已做完，PR #141）：**
 
 > 先讀 `AGENTS.md` 和 `docs/HANDOFF.md`（第 2 節「2026-12 重新開始」和「批次 4」兩條、第 5 節第 15 條）。照「批次 4」那條做：一個問題一個 commit；每個修正先寫會紅的測試，在舊程式上確認紅了才修；C5 只查證，查完先報告，不要動手。全部做完開一個 PR，請另一個 AI 只看程式獨立審查一次，CI 全綠就自己合併。最後回報：合併的 commit、要我去平台確認的事、「我注意到但你沒要求、所以我沒做」的清單。
 
@@ -204,18 +213,20 @@
 
 ## 9. 已知的限制與沒做的事
 
-- 前端測試（關卡 16）只覆蓋攔截器、守門員、三個表單與 `ui.tsx`、`vercel.json` 的安全標頭（後四項 2026-12 批次 3 加的）；端對端測試（Playwright，關卡 21）只走登入主路徑三條（2026-12 加了一條「兩個分頁同時換票」，批次 3 加了一條「正式 build 沒有違反 CSP」），其他頁面靠 Vitest 與手動。
+- 前端測試（關卡 16）只覆蓋攔截器、守門員、三個表單與 `ui.tsx`、`vercel.json` 的安全標頭（後四項 2026-12 批次 3 加的），批次 4 加了 App 啟動時的登入檢查、登出清 query 快取、頁面出錯的錯誤頁；端對端測試（Playwright，關卡 21）只走登入主路徑三條（2026-12 加了一條「兩個分頁同時換票」，批次 3 加了一條「正式 build 沒有違反 CSP」），其他頁面靠 Vitest 與手動。
 - `LEARNING.md` 已完成的關卡是歷史紀錄：裡面的檔名、指令是當時的版本（例如關卡 6 以前用 `App.tsx`、關卡 9 以前用 `pip`）。開頭和關卡 6 有換算說明，不要回去改寫。
 - `PLAN.md` 的 20 天時程已經過期（實際進度比它快），只當設計理由看，不當行事曆。
 - 【2026-12 已修】兩個分頁同時換票原本會觸發重複使用偵測而登出（關卡 1 Q2、關卡 6 Q4 的答案是修之前的情況）：前端用 `navigator.locks` 讓分頁排隊（`client.ts`），後端偵測到重用只撤銷那次登入（`family_id`）。e2e 有一條用真瀏覽器開兩個分頁測。
 - 【2026-12 已修】同一個人同時有兩個請求在改 refresh token 時，撤銷會漏票：換票換到一半，另一個請求偵測到重用（或登出所有裝置、改密碼），剛換出來的新票沒被刪到。現在會改票的操作都先鎖使用者那一列（`routes/auth.py` 的 `lock_user`），`test_auth.py` 有讓兩個請求真的交錯的測試。登出也改成刪掉那次登入的整組票。
-- 登入的頻率限制還擋不住 **password spraying**（一組常見密碼輪流試很多個帳號，每個帳號只錯一兩次）：每個帳號的限制（`rate_limit.py` 下半）數不到；IP 的限制在有人跳過 Vercel、直接打 Render 的網址並自己填 `X-Forwarded-For` 時會被繞過（hops=2 假設請求一定經過 Vercel）。要補得讓 Render 只接受經過 Vercel 的請求（例如 Vercel 轉發時帶一個秘密標頭、後端比對）。Vercel 的 rewrites 能不能加請求標頭、免費方案能不能用都還沒查證，還沒做（2026-12-08 初查的結果與還要確認的事，見第 2 節「批次 4」的 C5）。
+- 登入的頻率限制還擋不住 **password spraying**（一組常見密碼輪流試很多個帳號，每個帳號只錯一兩次）：每個帳號的限制（`rate_limit.py` 下半）數不到；IP 的限制在有人跳過 Vercel、直接打 Render 的網址並自己填 `X-Forwarded-For` 時會被繞過（hops=2 假設請求一定經過 Vercel）。要補得讓 Render 只接受經過 Vercel 的請求（例如 Vercel 轉發時帶一個秘密標頭、後端比對）。Vercel 的 rewrites 能不能加請求標頭、免費方案能不能用都還沒查證，還沒做（2026-12-08 的查證結果與做之前要確認的事，見第 2 節「批次 4」的 C5）。
+- 每個帳號的登入失敗上限（`rate_limit.py` 下半）存在各程序的記憶體：k8s 跑兩個副本（`infra/k8s/base/deployment.yaml`）時，實際上限是兩倍。Render 只跑一台，線上不受影響；要準就改成 Redis（`rate_limit.py` 開頭）。2026-12 批次 4 決定不改，只註明（B2）
+- 【2026-12 批次 4 已修】三個行為和舊文件寫的不一樣：網頁剛打開時連不上伺服器（冷啟動、5xx、斷線）不再顯示登入頁，改成「連不上伺服器」和重試（`auth/ServerUnreachable.tsx`）；過期的 refresh token 不再只在那個人登入時清，web 程序啟動時、之後每 6 小時清所有人的（`token_cleanup.py`，關卡 3 寫的是修之前的情況）；頁面出錯顯示「這一頁出了問題」（`pages/ErrorPage.tsx`）
 - 【2026-12-07 已修】**2026-10-28～12-07 後端沒有部署**：關卡 11 的 Render 退版演練（10-28）在 Dashboard 按了 Rollback，Render 自動把 Auto-Deploy 關掉，演練步驟沒有寫要改回來。這段時間合併的後端（關卡 17 起的 `--no-proxy-headers`、email 轉小寫的 0007、500 回 JSON、批次 1、批次 2）都沒上線，前端（Vercel）有，新前端配舊後端跑了五週；`deploy.yml` 沒設 Deploy Hook 時只印跳過，也沒發現。12-07 驗證 `/api/health` 時看到 `migration` 0006、`version` 停在 10-28 的 `13fdfc2`，手動部署（0006 → 0008 一次跑完）、Auto-Deploy 改回 After CI Checks Pass。之後：RUNBOOK 第 2 節的退版步驟加上「改回 Auto-Deploy」，加了每天比對線上版本的 `live-version.yml`。**這段時間在正式環境做的驗證，測到的是 10-28 的後端**。
 - 【2026-12 已修】**登出所有裝置、改密碼後，其他裝置的 access token 原本還能用到過期（最多 30 分鐘）**（關卡 3 的限制、Q2，`QA.md` Q2，`PLAIN.md`、`TOUR.md` 寫的是修之前的情況）：`user` 表多了 `token_version`（遷移 0009），這兩個動作把它加一，token 裡的 `ver` 對不上就 401。每個請求本來就要查這個人，沒有多一次查詢。單一裝置登出不加一。登入、改密碼在驗密碼（bcrypt）之後、鎖住使用者時再對一次版本號：驗密碼那一兩百毫秒裡被撤銷的，也擋得下來（`test_auth.py` 有讓請求真的停在中間的測試）。部署這版之後每個登入中的人第一個請求會 401 一次、前端自動換票，使用者看不出來
 - 【2026-12 已修】**正式環境的設定原本是「預設不安全」**：`COOKIE_SECURE` 預設 false、`TRUSTED_PROXY_HOPS` 預設 0、`/docs` 一律公開、`JWT_ALGORITHM` 任意字串（填 `none` 就不簽章）。現在 `ENVIRONMENT` 沒設就當成正式環境，正式環境漏設或設錯拒絕啟動，`/docs`、`/openapi.json` 不公開，演算法只收 HS256／384／512；設定錯誤的訊息也不再附輸入值（以前 `JWT_SECRET` 太短時會把它印進 log）
 - 【2026-12 已修】**前端沒有任何安全標頭**：`frontend/vercel.json` 加了 CSP（只准自己的網域、不准 inline script 和 `eval`）、`X-Frame-Options: DENY`、`nosniff` 等。zod 4 預設會用 `new Function` 探測，CSP 下會被擋（不影響功能但 Console 有紅字），`src/schemas/zodConfig.ts` 關掉它。**Vercel 實際送出的標頭只能部署後從外面看**（`RUNBOOK.md` 第 0 節第 3 步）；本機與 CI 用 `npm run preview` 套同一份標頭驗（`e2e/security-headers.spec.ts`）
 - 【2026-12 已修】**表單的無障礙**：欄位原本只有 placeholder、沒有 label，錯誤訊息沒接到欄位上，按鈕在填好之前是灰的（鍵盤跳不到、螢幕閱讀器不知道為什麼不能按）。現在每個欄位有 label（`ui.tsx` 的 `TextField`），錯誤用 `aria-describedby` 接上、`aria-invalid` 標紅、出現時會念（`role="alert"`），按下去才驗證並把游標移到第一個錯的欄位。e2e 改用 `getByLabel` 找欄位
 - 免費方案的條款會變；查證表在 `PLAN-INFRA.md` 第 8 節（2026-10-12 與 10-22 的結果）。
-- 各關卡文件裡的「測試有幾個」是當時的數字（關卡 4 寫 34、關卡 11 寫 39、關卡 13 寫 42、關卡 17 寫 51、關卡 19 寫 52、關卡 24 起 67、PR #115 起 70、2026-12 起 92、2026-12 批次 3 起 118；前端關卡 16 寫 11、2026-12 起 16、批次 3 起 32），以 `uv run pytest -q`、`npm test` 的輸出為準。
+- 各關卡文件裡的「測試有幾個」是當時的數字（關卡 4 寫 34、關卡 11 寫 39、關卡 13 寫 42、關卡 17 寫 51、關卡 19 寫 52、關卡 24 起 67、PR #115 起 70、2026-12 起 92、2026-12 批次 3 起 118、批次 4 起 149；前端關卡 16 寫 11、2026-12 起 16、批次 3 起 32、批次 4 起 52），以 `uv run pytest -q`、`npm test` 的輸出為準。
 - `LEARNING.md` 的「驗證方式」是寫給人自己照著做的清單，不是帶做腳本；帶做用 `COACHING.md`。兩邊若對不上，以現在的程式為準，修 `COACHING.md`，`LEARNING.md` 只加註記。
 - 這份文件的第 2 節會過期。每次合併 PR、換工具、進度變，都要更新它。
