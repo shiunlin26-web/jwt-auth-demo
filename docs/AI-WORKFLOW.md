@@ -261,9 +261,9 @@ hook 是 Claude Code 在固定時間點自動執行的小程式：學習者送�
 | 腳本 | 什麼時候跑（事件／matcher） | 做什麼 | 規則 |
 | --- | --- | --- | --- |
 | `zh-reminder.mjs` | `UserPromptSubmit`（每次送出訊息）；`SessionStart` 的 `compact`、`resume`（壓縮、接續之後） | 在對話裡加一句「學習者讀繁體中文」 | R1 |
-| `zh-stop-check.mjs` | `Stop`（每次回覆完） | 扣掉程式碼區塊、行內程式碼、網址、路徑、引用、有數字的詞之後，英文單字至少 8 個、而且中文字不到英文單字的一半，就擋下來要它用繁體中文重寫。`stop_hook_active` 是 true（已經是被擋之後的重寫）就放行，不會無限迴圈 | R1 |
-| `guard-files.mjs` | `PreToolUse`：`Read`、`Edit`、`Write`、`NotebookEdit`、`Grep` | `.env`、`*.env`（`.env.example` 不算）讀寫都擋；`backend/migrations/versions/*.py` 已經在 `main` 或 `origin/main` 上的擋改寫（分支上剛產生的可以改） | R2、R3 |
-| `guard-shell.mjs` | `PreToolUse`：`Bash`、`PowerShell` | 擋 `--no-verify`、`git commit -n`、`git -c core.hooksPath=…`、`--allow-empty`；擋 force push 或刪除 `main`／`master`（自己的分支可以）；擋參數裡有 `.env` 檔的指令 | R3、R4、R5 |
+| `zh-stop-check.mjs` | `Stop`（每次回覆完） | 扣掉程式碼區塊、行內程式碼、網址、路徑、引用、有數字的詞之後，只算「英文句子」（連續 3 個以上、用空白隔開的英文單字；「ruff check、pyright、pytest」這種頓號隔開的術語清單不算），英文單字至少 8 個、而且中文字不到英文單字的一半，就擋下來要它用繁體中文重寫。`stop_hook_active` 是 true（已經是被擋之後的重寫）就放行，不會無限迴圈 | R1 |
+| `guard-files.mjs` | `PreToolUse`：`Read`、`Edit`、`Write`、`NotebookEdit`、`Grep` | `.env`、`*.env`（`.env.example` 不算）讀寫都擋，`Grep` 的 `glob` 指名 `.env` 也擋；`backend/migrations/versions/*.py` 已經在 `main` 或 `origin/main` 上的擋改寫（分支上剛產生的可以改） | R2、R3 |
+| `guard-shell.mjs` | `PreToolUse`：`Bash`、`PowerShell` | 擋 `--no-verify`、`git commit -n`、`git -c core.hooksPath=…`、`--allow-empty`；擋 force push（含 `--mirror`）或刪除 `main`／`master`（自己的分支可以）；擋參數裡有 `.env` 檔（含 `*.env`、`.env*`）、或 `python -c`、`node -e` 的程式碼裡有 `'.env'` 的指令。`bash -c`／`-lc`、`eval`、`cmd /c`、`$(…)` 裡的指令也會拆開看 | R3、R4、R5 |
 
 設計上的幾個決定：
 
@@ -272,7 +272,8 @@ hook 是 Claude Code 在固定時間點自動執行的小程式：學習者送�
 - **擋下時給理由和正確做法**（中文），Claude 才知道改用什麼，不會想別的辦法繞。
 - **hook 自己出錯（輸入壞掉、沒裝 git）就放行**：寧可漏擋一次，也不要卡住所有工作；規則的正本還在 `AGENTS.md`。
 - `.env` 原本打算用權限的 deny 規則（官方建議）擋檔案工具，最後統一用 hook：同一份程式能測試，也蓋得到 `Grep`、`NotebookEdit` 和指令。
-- 中文的門檻用現有文件校準過：`docs/` 等 14 份文件的 306 個中文章節全部放行（中文字／英文單字最低 1.8 倍，門檻是 0.5 倍）；官方的英文文件 330 段全部擋下。
+- 中文的門檻用現有文件校準過：`docs/` 等 14 份中文文件全部放行（達到判斷門檻的章節裡，中文字／英文單字最低 4.44 倍，門檻是 0.5 倍）；官方的英文文件 469 段全部擋下。
+- **獨立審查（PR #144）抓到、已修**：commit 訊息用「- 」開頭的條列被誤當成 `-n`；`Grep` 帶 `glob` 會讀到 `.env`；專案路徑經過 symlink 時 hook 全部不做事；中文回覆列一串工具名被誤擋；幾種漏擋的寫法。每個都先有會紅的測試。
 
 ### 4.2 對學習者的影響
 
@@ -290,7 +291,8 @@ hook 是 Claude Code 在固定時間點自動執行的小程式：學習者送�
 - **用指令改遷移檔**（`sed -i`、`rm`、`git checkout`）：`guard-files.mjs` 只看檔案工具；指令能寫檔案的方式太多，硬擋會誤擋，靠文件和 PR 審查。
 - **子代理的回覆**：Stop 只檢查主對話；子代理的報告是給主對話看的，不是給學習者看的。
 - **不是 force 的 `git push origin main`**：GitHub 的 branch protection 會擋，不重複做。
-- 指令裡**找**「.env」這幾個字（例如 `grep "\.env" docs`）會被當成碰到 `.env` 而擋下：理由裡會說改用 Grep 工具。這是刻意的取捨：`grep JWT backend/.env` 這種真的會讀到密鑰的指令長得一樣。
+- `Grep` 帶 `glob: "*"` 這種什麼都配的寫法，會讀到被 `.gitignore` 的 `.env`，hook 判斷不了（不能為了它擋所有帶 glob 的搜尋）。
+- 指令裡**找**「.env」這幾個字（例如 `grep "\.env" docs`）會被當成碰到 `.env` 而擋下：理由裡會說改用 Grep 工具、不要帶 glob。這是刻意的取捨：`grep JWT backend/.env` 這種真的會讀到密鑰的指令長得一樣。
 
 ### 4.4 怎麼測、怎麼暫時關
 
