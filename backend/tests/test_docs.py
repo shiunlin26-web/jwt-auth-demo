@@ -7,6 +7,7 @@ ErrorPage.tsx 等檔案，搬家清單（docs/CHAIN.md 附錄 A）沒跟著加�
 這個檔只檢查本 repo 自己的文件，搬到別的專案時不要搬（附錄 A 有寫）。
 """
 
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -106,15 +107,25 @@ def test_文件地圖列出每份文件():
 # ---------- 故障演練（docs/drills/）----------
 
 
-def test_故障演練的patch套得上():
+def test_故障演練的patch套得上(tmp_path):
     # 改到 patch 碰的那幾行（例如 client.ts），patch 就套不上，學習者照 drills/README.md 做第一步就失敗。
-    # 紅了就照新程式重做那個 patch（埋同一個 bug），並確認 LEARNING.md 關卡 20 的症狀與答案還對
+    # 紅了就照新程式重做那個 patch（埋同一個 bug），並確認 LEARNING.md 關卡 20 的症狀與答案還對。
+    #
+    # 對 commit 過的版本（HEAD）檢查，不看工作目錄：演練時 patch 已經套在工作目錄上，
+    # 對工作目錄檢查一定紅，錯誤訊息還會說出 bug 在哪個檔、哪一行。
+    # 做法：用一個暫時的 index 讀進 HEAD，git apply --cached 只看 index
+    env = {**os.environ, "GIT_INDEX_FILE": str(tmp_path / "index")}
+    subprocess.run(["git", "read-tree", "HEAD"], cwd=REPO, env=env, check=True)
     patches = tracked(":(glob)docs/drills/*.patch")
     assert patches
     broken = {}
     for patch in patches:
         result = subprocess.run(
-            ["git", "apply", "--check", patch], cwd=REPO, capture_output=True, text=True
+            ["git", "apply", "--cached", "--check", patch],
+            cwd=REPO,
+            env=env,
+            capture_output=True,
+            text=True,
         )
         if result.returncode != 0:
             broken[patch] = result.stderr.strip()
