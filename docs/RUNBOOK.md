@@ -118,7 +118,7 @@ uv run alembic upgrade head   # 再升回去
    - 經過 Vercel：`https://jwt-auth-demo-zeta.vercel.app/api/me` → `401`（不是 403：過了這一關，只是沒登入）
    - 經過 Vercel 但自己帶假的秘密：同上加 `-H "x-origin-secret: fake"` → 還是 `401`（Vercel 的 `set` 會蓋掉訪客帶的值；是 403 的話代表沒蓋掉，先照退路恢復，再查）
    - 開前端網址登入、重新整理、登出，都正常；`/api/health` 照常
-   - API 的回應也有安全標頭：`curl.exe -sI https://jwt-auth-demo-zeta.vercel.app/api/ping` 看得到 `X-Content-Type-Options: nosniff`（`routes` 和 `headers` 一起用時的先後順序文件沒寫，這行確認）
+   - API 的回應也有安全標頭：`curl.exe -s -D - -o NUL https://jwt-auth-demo-zeta.vercel.app/api/ping` 看得到 `x-content-type-options: nosniff`（`-D -` 是印出回應標頭；不用 `-I`，後端不接受 HEAD、會回 405）。2026-12-08 起這些標頭是後端自己加的：`/api` 改走 `routes` 之後，`vercel.json` 的 `headers` 不會加到 `/api` 的回應
 
 **換秘密**（懷疑外洩、定期）：網站不中斷的順序是
 1. Render：`ORIGIN_SECRET_PREVIOUS` 設成舊的、`ORIGIN_SECRET` 設成新的 → Save（這時新舊都收）
