@@ -127,6 +127,14 @@ async def test_出錯時這一層的變數裡沒有秘密_Sentry收不到(monkey
         tb = tb.tb_next
 
 
+def test_設定值頭尾的空白和換行會拿掉(monkeypatch):
+    # 在 Render 貼值時很容易多帶一個換行；不拿掉的話每個請求都比對失敗，整個網站 403
+    monkeypatch.setenv("ORIGIN_SECRET", "  " + SECRET + "\n")
+    s = Settings()  # pyright: ignore[reportCallIssue]
+    assert s.origin_secret is not None
+    assert s.origin_secret.get_secret_value() == SECRET
+
+
 def test_秘密太短拒絕啟動(monkeypatch):
     # 自己想的短字串猜得到；Vercel 官方範例是 openssl rand -hex 32（64 個字）
     monkeypatch.setenv("ORIGIN_SECRET", "short")

@@ -13,7 +13,7 @@ CORS 網址、cookie 的 secure 直接寫死在程式碼裡。
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import AliasChoices, Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -122,6 +122,15 @@ class Settings(BaseSettings):
     origin_secret: SecretStr | None = Field(default=None, min_length=32)
     # 換秘密時放舊的那組，兩組都收，換的過程網站不中斷（RUNBOOK.md「換 ORIGIN_SECRET」）。換完清掉
     origin_secret_previous: SecretStr | None = Field(default=None, min_length=32)
+
+    @field_validator("origin_secret", "origin_secret_previous", mode="before")
+    @classmethod
+    def _strip_secret(cls, value: object) -> object:
+        """【修正 2026-12（C5）】拿掉頭尾的空白和換行，再檢查長度。
+
+        在 Render 的 Environment 貼值時很容易多帶一個換行；留著的話每個請求都比對失敗，整個網站 403
+        """
+        return value.strip() if isinstance(value, str) else value
 
     @property
     def cors_origin_list(self) -> list[str]:
