@@ -86,3 +86,47 @@ describe("vercel.json 的安全標頭", () => {
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
   });
 });
+
+/**
+ * 【修正 2026-12（C5）】轉發 /api 到 Render 時帶秘密標頭，後端沒看到就 403（backend/origin_secret.py）
+ *
+ * 照 Vercel 官方文件「Restricting your origin to Vercel traffic」：rewrites 加不了請求標頭，要用 routes 的 transforms。
+ * set 會蓋掉訪客自己帶的同名標頭（文件原文），訪客偽造不了。值從 Vercel 的環境變數來，不進 repo（repo 是公開的）
+ */
+type Transform = {
+  type: string;
+  op: string;
+  target: { key: string };
+  args: string;
+  env?: string[];
+};
+type RawConfig = {
+  rewrites?: { source: string; destination: string }[];
+  routes?: { src: string; dest?: string; transforms?: Transform[] }[];
+};
+const raw = JSON.parse(
+  readFileSync(new URL("./vercel.json", import.meta.url), "utf8"),
+) as RawConfig;
+
+describe("vercel.json：/api 帶秘密標頭轉發到 Render（C5）", () => {
+  const apiRoute = raw.routes?.find((route) => route.src.startsWith("/api/"));
+
+  it("/api 的轉發在 routes 裡，目的地是 Render", () => {
+    expect(apiRoute?.dest).toMatch(/^https:\/\/jwt-auth-demo-backend\.onrender\.com\/api\//);
+  });
+
+  it("用 set 加 x-origin-secret，值從環境變數 ORIGIN_SECRET 來（不寫死在檔案裡）", () => {
+    const transform = apiRoute?.transforms?.find((t) => t.target.key === "x-origin-secret");
+    expect(transform).toEqual({
+      type: "request.headers",
+      op: "set",
+      target: { key: "x-origin-secret" },
+      args: "$ORIGIN_SECRET",
+      env: ["ORIGIN_SECRET"],
+    });
+  });
+
+  it("rewrites 裡不能再有 /api：兩邊都對得上時誰先生效文件沒寫，留著可能變成不帶秘密的轉發", () => {
+    expect(raw.rewrites?.some((rule) => rule.source.startsWith("/api"))).toBe(false);
+  });
+});
