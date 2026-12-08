@@ -99,8 +99,22 @@ def unsigned_token(payload: dict) -> str:
 
 
 def valid_payload(**overrides) -> dict:
+    """和 create_access_token 簽出來的內容一樣。剛註冊的使用者 token_version 是 0"""
     now = datetime.now(timezone.utc)
-    return {"sub": "1", "iat": now, "exp": now + timedelta(minutes=5)} | overrides
+    return {
+        "sub": "1",
+        "iat": now,
+        "exp": now + timedelta(minutes=5),
+        "iss": settings.jwt_issuer,
+        "aud": settings.jwt_audience,
+        "ver": 0,
+    } | overrides
+
+
+def payload_without(claim: str) -> dict:
+    payload = valid_payload()
+    del payload[claim]
+    return payload
 
 
 @pytest.mark.parametrize(
@@ -114,6 +128,14 @@ def valid_payload(**overrides) -> dict:
         pytest.param(lambda: unsigned_token(valid_payload()), id="alg-none沒有簽章"),
         pytest.param(lambda: sign(valid_payload(), algorithm="HS512"), id="換了演算法"),
         pytest.param(lambda: sign(valid_payload())[:-4] + "AAAA", id="簽章被改過"),
+        # 【修正 2026-12】iss（誰簽的）、aud（給誰用的）不對：同一把密鑰之後若也簽別種 token
+        # （例如忘記密碼的重設連結），那種 token 不能拿來當 access token 用
+        pytest.param(lambda: sign(valid_payload(iss="someone-else")), id="別人簽的"),
+        pytest.param(lambda: sign(valid_payload(aud="password-reset")), id="給別的用途的"),
+        pytest.param(lambda: sign(payload_without("aud")), id="沒有aud"),
+        # 【修正 2026-12】版本號對不上（登出所有裝置、改密碼之後）或根本沒有
+        pytest.param(lambda: sign(valid_payload(ver=1)), id="版本號不對"),
+        pytest.param(lambda: sign(payload_without("ver")), id="沒有版本號"),
     ],
 )
 # 「換了演算法」那組故意用同一把密鑰簽 HS512，PyJWT 會警告密鑰太短；這是測試要的情境，不是問題

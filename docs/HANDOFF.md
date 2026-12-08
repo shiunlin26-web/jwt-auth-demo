@@ -135,7 +135,9 @@
 **環境變數名稱**（值在各平台，永遠不在 git；本機放 `backend/.env`，範本是 `backend/.env.example`）：
 
 - 必填：`DATABASE_URL`（`postgresql+asyncpg://`、Neon 用 `ssl=require`；`setup.ps1` 會把 Neon 原始格式自動轉好）、`JWT_SECRET`（至少 32 字元，`setup.ps1` 自動產生）
-- 正式環境另設：`COOKIE_SECURE=true`、`LOG_JSON=true`（這兩個在 `render.yaml`）、`SENTRY_DSN`
+- `ENVIRONMENT`（2026-12 起）：本機、CI、compose、kind 是 `development`；正式環境 `production`（`render.yaml`）。**沒設就當成 `production`**，正式環境的檢查會擋下本機（`DEBUGGING.md`「安裝與啟動」）。`backend/.env.example` 和 `setup.ps1`／`setup.sh` 新建的 `.env` 都有這行；學習者 USB 上的 `jwt.env`（`-EnvFile`）沒有也沒關係，腳本複製後會補。**Mac 上已經存在的 `backend/.env` 腳本不會動，第一次拉到 2026-12 這版要自己加一行 `ENVIRONMENT=development`**
+- 正式環境另設：`COOKIE_SECURE=true`、`LOG_JSON=true`、`TRUSTED_PROXY_HOPS=2`（這三個在 `render.yaml`）、`SENTRY_DSN`。2026-12 起正式環境 `COOKIE_SECURE=false` 或沒設 `TRUSTED_PROXY_HOPS` 會拒絕啟動（舊版繼續服務）
+- 選填：`JWT_ISSUER`、`JWT_AUDIENCE`（access token 的 `iss`、`aud`，預設是本 repo 的名字；練習專案搬過去時改成自己的）
 - 測試：`TEST_DATABASE_URL`（不能和 `DATABASE_URL` 相同，測試會清空資料表）
 - 演練用：`ENABLE_DEBUG_ENDPOINTS=true` 開 `/api/_boom`，玩完關掉
 - 前端平常**不設** `VITE_API_URL`（設了會變跨站，cookie 失效）
@@ -176,14 +178,18 @@
 
 ## 9. 已知的限制與沒做的事
 
-- 前端測試（關卡 16）只覆蓋攔截器、守門員、登入表單；端對端測試（Playwright，關卡 21）只走登入主路徑三條（2026-12 加了一條「兩個分頁同時換票」），其他頁面靠 Vitest 與手動。
+- 前端測試（關卡 16）只覆蓋攔截器、守門員、三個表單與 `ui.tsx`、`vercel.json` 的安全標頭（後四項 2026-12 批次 3 加的）；端對端測試（Playwright，關卡 21）只走登入主路徑三條（2026-12 加了一條「兩個分頁同時換票」，批次 3 加了一條「正式 build 沒有違反 CSP」），其他頁面靠 Vitest 與手動。
 - `LEARNING.md` 已完成的關卡是歷史紀錄：裡面的檔名、指令是當時的版本（例如關卡 6 以前用 `App.tsx`、關卡 9 以前用 `pip`）。開頭和關卡 6 有換算說明，不要回去改寫。
 - `PLAN.md` 的 20 天時程已經過期（實際進度比它快），只當設計理由看，不當行事曆。
 - 【2026-12 已修】兩個分頁同時換票原本會觸發重複使用偵測而登出（關卡 1 Q2、關卡 6 Q4 的答案是修之前的情況）：前端用 `navigator.locks` 讓分頁排隊（`client.ts`），後端偵測到重用只撤銷那次登入（`family_id`）。e2e 有一條用真瀏覽器開兩個分頁測。
 - 【2026-12 已修】同一個人同時有兩個請求在改 refresh token 時，撤銷會漏票：換票換到一半，另一個請求偵測到重用（或登出所有裝置、改密碼），剛換出來的新票沒被刪到。現在會改票的操作都先鎖使用者那一列（`routes/auth.py` 的 `lock_user`），`test_auth.py` 有讓兩個請求真的交錯的測試。登出也改成刪掉那次登入的整組票。
 - 登入的頻率限制還擋不住 **password spraying**（一組常見密碼輪流試很多個帳號，每個帳號只錯一兩次）：每個帳號的限制（`rate_limit.py` 下半）數不到；IP 的限制在有人跳過 Vercel、直接打 Render 的網址並自己填 `X-Forwarded-For` 時會被繞過（hops=2 假設請求一定經過 Vercel）。要補得讓 Render 只接受經過 Vercel 的請求（例如 Vercel 轉發時帶一個秘密標頭、後端比對）。Vercel 的 rewrites 能不能加請求標頭、免費方案能不能用都還沒查證，還沒做。
 - 【2026-12-07 已修】**2026-10-28～12-07 後端沒有部署**：關卡 11 的 Render 退版演練（10-28）在 Dashboard 按了 Rollback，Render 自動把 Auto-Deploy 關掉，演練步驟沒有寫要改回來。這段時間合併的後端（關卡 17 起的 `--no-proxy-headers`、email 轉小寫的 0007、500 回 JSON、批次 1、批次 2）都沒上線，前端（Vercel）有，新前端配舊後端跑了五週；`deploy.yml` 沒設 Deploy Hook 時只印跳過，也沒發現。12-07 驗證 `/api/health` 時看到 `migration` 0006、`version` 停在 10-28 的 `13fdfc2`，手動部署（0006 → 0008 一次跑完）、Auto-Deploy 改回 After CI Checks Pass。之後：RUNBOOK 第 2 節的退版步驟加上「改回 Auto-Deploy」，加了每天比對線上版本的 `live-version.yml`。**這段時間在正式環境做的驗證，測到的是 10-28 的後端**。
+- 【2026-12 已修】**登出所有裝置、改密碼後，其他裝置的 access token 原本還能用到過期（最多 30 分鐘）**（關卡 3 的限制、Q2，`QA.md` Q2，`PLAIN.md`、`TOUR.md` 寫的是修之前的情況）：`user` 表多了 `token_version`（遷移 0009），這兩個動作把它加一，token 裡的 `ver` 對不上就 401。每個請求本來就要查這個人，沒有多一次查詢。單一裝置登出不加一。登入、改密碼在驗密碼（bcrypt）之後、鎖住使用者時再對一次版本號：驗密碼那一兩百毫秒裡被撤銷的，也擋得下來（`test_auth.py` 有讓請求真的停在中間的測試）。部署這版之後每個登入中的人第一個請求會 401 一次、前端自動換票，使用者看不出來
+- 【2026-12 已修】**正式環境的設定原本是「預設不安全」**：`COOKIE_SECURE` 預設 false、`TRUSTED_PROXY_HOPS` 預設 0、`/docs` 一律公開、`JWT_ALGORITHM` 任意字串（填 `none` 就不簽章）。現在 `ENVIRONMENT` 沒設就當成正式環境，正式環境漏設或設錯拒絕啟動，`/docs`、`/openapi.json` 不公開，演算法只收 HS256／384／512；設定錯誤的訊息也不再附輸入值（以前 `JWT_SECRET` 太短時會把它印進 log）
+- 【2026-12 已修】**前端沒有任何安全標頭**：`frontend/vercel.json` 加了 CSP（只准自己的網域、不准 inline script 和 `eval`）、`X-Frame-Options: DENY`、`nosniff` 等。zod 4 預設會用 `new Function` 探測，CSP 下會被擋（不影響功能但 Console 有紅字），`src/schemas/zodConfig.ts` 關掉它。**Vercel 實際送出的標頭只能部署後從外面看**（`RUNBOOK.md` 第 0 節第 3 步）；本機與 CI 用 `npm run preview` 套同一份標頭驗（`e2e/security-headers.spec.ts`）
+- 【2026-12 已修】**表單的無障礙**：欄位原本只有 placeholder、沒有 label，錯誤訊息沒接到欄位上，按鈕在填好之前是灰的（鍵盤跳不到、螢幕閱讀器不知道為什麼不能按）。現在每個欄位有 label（`ui.tsx` 的 `TextField`），錯誤用 `aria-describedby` 接上、`aria-invalid` 標紅、出現時會念（`role="alert"`），按下去才驗證並把游標移到第一個錯的欄位。e2e 改用 `getByLabel` 找欄位
 - 免費方案的條款會變；查證表在 `PLAN-INFRA.md` 第 8 節（2026-10-12 與 10-22 的結果）。
-- 各關卡文件裡的「測試有幾個」是當時的數字（關卡 4 寫 34、關卡 11 寫 39、關卡 13 寫 42、關卡 17 寫 51、關卡 19 寫 52、關卡 24 起 67、PR #115 起 70、2026-12 起 92；前端關卡 16 寫 11、2026-12 起 16），以 `uv run pytest -q`、`npm test` 的輸出為準。
+- 各關卡文件裡的「測試有幾個」是當時的數字（關卡 4 寫 34、關卡 11 寫 39、關卡 13 寫 42、關卡 17 寫 51、關卡 19 寫 52、關卡 24 起 67、PR #115 起 70、2026-12 起 92、2026-12 批次 3 起 118；前端關卡 16 寫 11、2026-12 起 16、批次 3 起 32），以 `uv run pytest -q`、`npm test` 的輸出為準。
 - `LEARNING.md` 的「驗證方式」是寫給人自己照著做的清單，不是帶做腳本；帶做用 `COACHING.md`。兩邊若對不上，以現在的程式為準，修 `COACHING.md`，`LEARNING.md` 只加註記。
 - 這份文件的第 2 節會過期。每次合併 PR、換工具、進度變，都要更新它。

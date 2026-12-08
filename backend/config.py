@@ -11,9 +11,9 @@ CORS 網址、cookie 的 secure 直接寫死在程式碼裡。
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=Path(__file__).parent / ".env",
         extra="ignore",  # .env 裡有這裡沒定義的變數時忽略，不要報錯
+        # 【修正 2026-12】設定錯誤時，錯誤訊息不要附上輸入值。不然 JWT_SECRET 太短、DATABASE_URL 格式錯時，
+        # 密鑰或資料庫密碼會跟著錯誤訊息印進 Render 的 Logs（log 會被保存、也可能被別人看到）
+        hide_input_in_errors=True,
     )
 
     # ---- 必填（沒有預設值，.env 沒填就啟動失敗）----
@@ -31,15 +34,30 @@ class Settings(BaseSettings):
     # HS256 建議金鑰至少 32 bytes，太短容易被暴力破解（PyJWT 也會警告）
     jwt_secret: str = Field(min_length=32)
 
+    # 【修正 2026-12】跑在哪裡。沒設就當成 production：預設要是安全的那一邊（fail closed）。
+    # 反過來（預設 development）的話，搬到新平台忘了設，正式網站就會默默用開發用的設定：
+    # cookie 沒有 Secure、/docs 公開、頻率限制把所有人算成同一個 IP，而且不會有任何錯誤訊息。
+    # 本機、CI、compose、k8s（kind）明確設 development；production 的檢查在最下面的 _check_production
+    environment: Literal["development", "production"] = "production"
+
     # ---- 選填（有預設值）----
-    jwt_algorithm: str = "HS256"
+    # 【修正 2026-12】只收 HMAC（共用一把 JWT_SECRET 的演算法）。以前是任意字串：
+    # 填 none 等於不簽章；填 RS256 要公私鑰，這裡沒有，第一次簽 token 才 500
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     jwt_expire_minutes: int = 30
+    # 【修正 2026-12】access token 的 iss（誰簽的）與 aud（給誰用的），驗證時兩個都要對（security.py）。
+    # 現在只有一種 token，看起來多餘；它防的是之後：同一把 JWT_SECRET 若也拿來簽別種 token
+    # （例如忘記密碼的重設連結，aud 會是別的值），那種 token 不能被當成 access token 用。
+    # 搬到別的專案時改成那個專案的名字；同一把密鑰的正式與測試環境也可以用不同的 iss 分開
+    jwt_issuer: str = "jwt-auth-demo"
+    jwt_audience: str = "jwt-auth-demo-api"
     refresh_token_expire_days: int = 7
 
     # 允許哪些前端網址呼叫 API，多個用逗號分隔
     cors_origins: str = "http://localhost:5173"
 
-    # refresh token cookie 是否只在 HTTPS 傳送。本機是 http 所以預設 False，正式環境要 True
+    # refresh token cookie 是否只在 HTTPS 傳送。本機是 http 要 False，正式環境一定 True。
+    # 【修正 2026-12】沒設時跟著 environment 走（_check_production）；正式環境設成 false 會拒絕啟動
     cookie_secure: bool = False
 
     # 【關卡 4】跑測試用的資料庫。測試會清空資料表，所以一定要和 DATABASE_URL 不同！
@@ -91,13 +109,55 @@ class Settings(BaseSettings):
     # 換算一個帳號一小時最多被猜 40 次，比 OWASP ASVS 4.0 2.2.1 的「每小時不超過 100 次」嚴
     login_failure_limit: str = "10/15 minutes"
     # 前面有幾層可信的代理（決定從 X-Forwarded-For 的哪一段取客戶端 IP，見 rate_limit.py）。
-    # 本機 0；只有 Render 1；Vercel + Render 2（render.yaml 設 2）
-    trusted_proxy_hops: int = 0
+    # 本機 0；只有 Render 1；Vercel + Render 2（render.yaml 設 2）。
+    # 【修正 2026-12】正式環境一定要明確設定（設 0 也算），見 _check_production
+    trusted_proxy_hops: int = Field(default=0, ge=0)
 
     @property
     def cors_origin_list(self) -> list[str]:
         """把 "a,b,c" 轉成 ["a", "b", "c"]"""
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @model_validator(mode="after")
+    def _check_production(self) -> Self:
+        """【修正 2026-12】正式環境漏設或設錯，啟動時就擋下來，不要上線後才發現
+
+        model_fields_set 是「有明確給值的欄位」，環境變數、.env、建構參數都算（給 0 或 false 也算）。
+        用它分辨「沒設」和「設成跟預設一樣的值」。
+        Render 部署時新版起不來，舊版會繼續服務，網站不會壞；錯誤訊息在 Render 的 Logs。
+        """
+        if "cookie_secure" not in self.model_fields_set:
+            self.cookie_secure = self.is_production
+        if not self.is_production:
+            return self
+
+        problems = []
+        if not self.cookie_secure:
+            problems.append(
+                "COOKIE_SECURE=false：正式環境是 https，cookie 一定要加 Secure，拿掉這個設定即可"
+            )
+        if "trusted_proxy_hops" not in self.model_fields_set:
+            problems.append(
+                "TRUSTED_PROXY_HOPS 沒設：前面有幾層代理就設幾（只有 Render 1、Vercel + Render 2、沒有代理 0），"
+                "說明見 rate_limit.py"
+            )
+        if problems:
+            # environment 也沒設的話，多半是本機的 .env 少了這行。提示放最前面：照下面第一條
+            # （拿掉 COOKIE_SECURE）做還是起不來。也要寫明正式環境不能這樣做，免得有人在 Render 加 development 讓它過
+            hint = (
+                ""
+                if "environment" in self.model_fields_set
+                else "ENVIRONMENT 沒設，所以當成 production。本機開發：在 backend/.env 加一行 "
+                "ENVIRONMENT=development 就好，下面不用改；正式環境：照下面每一條改，不要設 development\n"
+            )
+            raise ValueError(
+                "正式環境的設定不安全，拒絕啟動：\n" + hint + "- " + "\n- ".join(problems)
+            )
+        return self
 
 
 # 整個專案共用這一個 settings 物件：from config import settings

@@ -17,7 +17,9 @@ import { useAuthStore } from "../auth/authStore";
 // 本機：Vite 的 server.proxy 把 /api/* 轉到 http://localhost:8000（vite.config.ts）
 // 正式：Vercel 的 rewrites 把 /api/* 轉到 Render（vercel.json）
 // 兩邊對瀏覽器來說都是「同一個網站」，refresh cookie 才會被帶上。
-// VITE_API_URL 留著當逃生口：想直接打後端（例如除錯）時才設定。
+// VITE_API_URL 留著當逃生口：想直接打後端（例如除錯）時才設定，只在本機 npm run dev 用。
+// 【修正 2026-12】正式環境的 CSP（vercel.json 的 default-src 'self'）只准連自己的網站，
+// 設了這個、打包上線的話每個 API 請求都會被瀏覽器擋掉（本來就不該設：cookie 會變跨站）
 export const API_URL: string = import.meta.env.VITE_API_URL ?? "/api";
 
 export type TokenResponse = {

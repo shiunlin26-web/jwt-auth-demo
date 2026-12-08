@@ -112,7 +112,7 @@ powershell -ExecutionPolicy Bypass -File $HOME\jwt-auth-demo\scripts\setup.ps1 -
 | 參數 | 用途 |
 | --- | --- |
 | `-SkipTests` | 跳過最後的 pytest + vitest（測試資料庫在 Neon，跑一次約 4 分鐘；想確認基準線時再拿掉） |
-| `-EnvFile D:\jwt.env` | 不手打連線字串，從 USB 或雲端硬碟上的檔案複製成 `backend/.env`（內容就是一份 `.env`，**不要**放進 repo） |
+| `-EnvFile D:\jwt.env` | 不手打連線字串，從 USB 或雲端硬碟上的檔案複製成 `backend/.env`（內容就是一份 `.env`，**不要**放進 repo；沒有 `ENVIRONMENT=development` 這行時腳本會補） |
 
 **跑完之後**，開兩個終端機：
 
@@ -197,6 +197,8 @@ DATABASE_URL=postgresql+asyncpg://...   # 第 1 步的連線字串
 JWT_SECRET=至少32個字元的隨機字串
 ```
 
+`.env.example` 裡的 `ENVIRONMENT=development` 要留著：沒有它會當成正式環境，正式環境的檢查會讓本機起不來（`docs/DEBUGGING.md`「安裝與啟動」）。
+
 其他設定（token 有效期、CORS 網址、cookie、SQL log）都有預設值，要改的話看 `.env.example` 裡的說明。
 所有設定集中定義在 `backend/config.py`，少填或格式不對，後端啟動時就會直接報錯並指出是哪一個。
 
@@ -221,7 +223,7 @@ uv run uvicorn main:app --reload --port 8000
 確認：
 
 - <http://localhost:8000/api/ping> 回傳 `{"message":"pong"}`
-- <http://localhost:8000/docs> 可以看到 Swagger API 文件，也能直接在這裡測試
+- <http://localhost:8000/docs> 可以看到 Swagger API 文件，也能直接在這裡測試（只有 `ENVIRONMENT=development` 才有，正式環境是 404）
 
 ## 3. 啟動前端
 

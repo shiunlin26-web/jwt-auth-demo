@@ -37,4 +37,11 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found",
         )
+    # 【修正 2026-12】版本號對不上：這個人之後登出了所有裝置或改了密碼，這張 token 作廢。
+    # 回 401 跟其他壞掉的 token 一樣的訊息；前端看到 401 會去換票，換不到（refresh token 也撤銷了）才登出
+    if payload["ver"] != user.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
     return user

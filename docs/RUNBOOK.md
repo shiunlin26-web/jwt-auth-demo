@@ -9,6 +9,9 @@
    - `migration` 是最新的遷移編號（和 `backend/migrations/versions/` 最大的那個一樣）
    - `version` 是你剛推的 commit（GitHub 上 main 最新 commit 的前 7 碼對得上）
 2. 開前端網址，登入、重新整理還在。
+3. 改過 `frontend/vercel.json` 的那次部署（2026-12 加安全標頭的那次也算）多做一步：開 <https://developer.mozilla.org/en-US/observatory>（Mozilla HTTP Observatory，免費、不用登入），輸入前端網址掃一次，`Content Security Policy`、`X-Frame-Options`、`X-Content-Type-Options` 要是通過。再開前端網址按 F12 → Console，登入、重新整理、登出，不能有紅字 `Refused to ...`（被 CSP 擋了，`DEBUGGING.md` 有怎麼查）。
+
+**合併之前**：PR 說它會新增或檢查環境變數時，先到 Render → Environment 對一次 `render.yaml`（Blueprint 不一定會把新的變數同步過去）。例：2026-12 起正式環境 `COOKIE_SECURE=false` 或沒有 `TRUSTED_PROXY_HOPS` 會拒絕啟動。拒絕啟動時舊版會繼續服務，網站不會壞，但新版就一直上不去，第 1 步的 `version` 會對不上。
 
 `version` 對不上 = Render 還沒部署完，或 Auto-Deploy 沒觸發（見 DEBUGGING.md）。沒觸發先看兩個地方：
 Render → Settings → Build & Deploy → **Auto-Deploy** 是不是 **After CI Checks Pass**（在 Dashboard 退版或指定 commit 部署過，Render 會自動把它關掉，見第 2 節），
@@ -42,6 +45,11 @@ Render 有一鍵退版，不用改程式碼：
 
 > ⚠️ 退版不會退資料庫。如果壞的那版跑了遷移（例如加了欄位），舊版程式通常還是能跑（多一個欄位不影響）；
 > 但如果遷移是「刪欄位、改型別」，舊版可能會壞。這就是為什麼遷移要寫成「先加、後刪」兩步，見第 3 節。
+>
+> ⚠️ **跨過遷移的退版在這個 repo 起不來**（2026-12 實測）：容器啟動時先跑 `alembic upgrade head`（`Dockerfile` 最後一行），
+> 舊版的 image 不認得資料庫裡比較新的遷移編號，報 `Can't locate revision identified by '0009'` 就結束了。
+> Rollback 會顯示失敗，現在的版本繼續服務（網站不會因此壞掉），但也退不回去。這時只能 roll forward：修 main、推上去。
+> 上面那段「舊版通常還是能跑」只適用於沒有新遷移的退版。合併帶遷移的 PR 前多想一次：上線之後就回不去了。
 
 ### Kubernetes 的退版（關卡 23，只有本機 kind 或自己的叢集才用得到）
 
@@ -84,7 +92,7 @@ uv run alembic upgrade head   # 再升回去
 什麼時候要換：懷疑外洩、離職交接、定期（例如一年一次）。
 
 **這個專案換密鑰幾乎無感**，因為：
-- access token 是 JWT，換了密鑰舊的全部失效，但它本來就只有 30 分鐘
+- access token 是 JWT，換了密鑰舊的全部失效，但它本來就只有 30 分鐘（改 `JWT_ISSUER`、`JWT_AUDIENCE` 效果一樣）
 - refresh token **不是** JWT，是隨機字串、DB 存雜湊，和密鑰無關，照常有效
 - 所以使用者下次請求 401 → 前端自動 refresh → 拿到新密鑰簽的 access token。**不用重新登入**
 

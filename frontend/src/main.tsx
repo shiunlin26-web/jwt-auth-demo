@@ -1,3 +1,5 @@
+// 【修正 2026-12】一定要第一個：zod 的設定要在任何 schema 建立之前（zodConfig.ts 有說明）
+import "./schemas/zodConfig.ts";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { StrictMode } from "react";

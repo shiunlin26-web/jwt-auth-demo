@@ -8,16 +8,26 @@ import { server } from "../test/server";
 import { LoginForm } from "./LoginForm";
 
 describe("LoginForm", () => {
-  it("欄位沒填完之前按鈕是 disabled", async () => {
+  // 【修正 2026-12】原本是「欄位沒填完之前按鈕是 disabled」。灰掉的按鈕鍵盤跳不到、螢幕閱讀器只念「無法使用」，
+  // 使用者不知道哪裡沒填。改成按鈕一直可以按，按了才告訴你哪裡不對，游標直接移過去
+  it("沒填就按登入：不送出，標出沒填的欄位，游標移到第一個", async () => {
     const user = userEvent.setup();
     render(<LoginForm />);
-    const button = screen.getByRole("button", { name: "登入" });
 
-    expect(button).toBeDisabled();
-    await user.type(screen.getByPlaceholderText("Email"), "a@b.com");
-    expect(button).toBeDisabled(); // 密碼還沒填
-    await user.type(screen.getByPlaceholderText("Password"), "x");
-    expect(button).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "登入" }));
+
+    const email = screen.getByLabelText("Email");
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email).toHaveAccessibleDescription("請輸入 Email");
+    expect(email).toHaveFocus();
+    expect(screen.getByLabelText("密碼")).toHaveAccessibleDescription("請輸入密碼");
+    expect(useAuthStore.getState().accessToken).toBeNull(); // 沒有送出
+  });
+
+  it("每個欄位都有看得到的 label，而且標成必填", () => {
+    render(<LoginForm />);
+    expect(screen.getByLabelText("Email")).toBeRequired();
+    expect(screen.getByLabelText("密碼")).toBeRequired();
   });
 
   it("密碼錯誤：顯示後端的訊息，按鈕恢復可按（可以直接重試）", async () => {
@@ -29,7 +39,7 @@ describe("LoginForm", () => {
     const user = userEvent.setup();
     render(<LoginForm defaultEmail="a@b.com" />);
 
-    await user.type(screen.getByPlaceholderText("Password"), "wrong");
+    await user.type(screen.getByLabelText("密碼"), "wrong");
     await user.click(screen.getByRole("button", { name: "登入" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -43,7 +53,7 @@ describe("LoginForm", () => {
     const user = userEvent.setup();
     render(<LoginForm defaultEmail="a@b.com" />);
 
-    await user.type(screen.getByPlaceholderText("Password"), "correct-password");
+    await user.type(screen.getByLabelText("密碼"), "correct-password");
     await user.click(screen.getByRole("button", { name: "登入" }));
 
     await expect.poll(() => useAuthStore.getState().accessToken).toBe("login-token");

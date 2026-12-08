@@ -170,14 +170,22 @@ if (-not (Test-Path ".env")) {
         $lines = @(
             "DATABASE_URL=$db",
             "JWT_SECRET=$secret",
-            "COOKIE_SECURE=false"
+            "ENVIRONMENT=development"
         )
         if ($testDb -ne "") { $lines += "TEST_DATABASE_URL=$testDb" }
         Set-Content -Path ".env" -Value $lines -Encoding ascii
         Write-Host "已寫入 backend\.env（JWT_SECRET 每次重建都不一樣，只影響本機的 token，沒關係）"
     }
 } else {
-    Write-Host "backend\.env 已存在，不動它"
+    Write-Host "backend\.env 已存在，不重建"
+}
+
+# 【修正 2026-12】ENVIRONMENT 沒設會當成正式環境（config.py），本機起不來。
+# 舊的 jwt.env、這之前建的 .env 都沒有這行，沒有就補上；其他設定一律不動。
+# 先換行再寫：檔案最後一行沒有換行字元時才不會黏在一起。用 .NET 寫，不會加 BOM（BOM 會讓第一個設定讀不到）
+if (-not (Select-String -Path ".env" -Pattern "^ENVIRONMENT=" -Quiet)) {
+    [System.IO.File]::AppendAllText((Join-Path (Get-Location) ".env"), "`nENVIRONMENT=development`n")
+    Write-Host "backend\.env 沒有 ENVIRONMENT，補上 ENVIRONMENT=development（用 -EnvFile 的話，也可以把這行加進那個檔案）"
 }
 
 Step "backend：alembic upgrade head"

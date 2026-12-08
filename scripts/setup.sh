@@ -125,13 +125,21 @@ if [ ! -f .env ]; then
     {
       echo "DATABASE_URL=$db"
       echo "JWT_SECRET=$secret"
-      echo "COOKIE_SECURE=false"
+      echo "ENVIRONMENT=development"
       [ -n "$test_db" ] && echo "TEST_DATABASE_URL=$test_db"
     } > .env
     echo "已寫入 backend/.env（JWT_SECRET 每次重建都不一樣，只影響本機的 token，沒關係）"
   fi
 else
-  echo "backend/.env 已存在，不動它"
+  echo "backend/.env 已存在，不重建"
+fi
+
+# 【修正 2026-12】ENVIRONMENT 沒設會當成正式環境（config.py），本機起不來。
+# 舊的 jwt.env、這之前建的 .env（Mac 上那份）都沒有這行，沒有就補上；其他設定一律不動。
+# 先換行再寫：檔案最後一行沒有換行字元時才不會黏在一起
+if ! grep -q '^ENVIRONMENT=' .env; then
+  printf '\nENVIRONMENT=development\n' >> .env
+  echo "backend/.env 沒有 ENVIRONMENT，補上 ENVIRONMENT=development（用 --env-file 的話，也可以把這行加進那個檔案）"
 fi
 
 step "backend：alembic upgrade head"

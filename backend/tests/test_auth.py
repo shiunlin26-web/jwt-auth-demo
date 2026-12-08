@@ -280,9 +280,38 @@ async def test_登出所有裝置(make_client):
     assert await count_refresh_tokens() == 0
     assert (await laptop.post("/api/auth/refresh")).status_code == 401
 
-    # 關卡 3 的限制：電腦手上的 access token 在過期前還是能用
+    # 【修正 2026-12】關卡 3 原本的限制是「電腦手上的 access token 在過期前還是能用」（最多 30 分鐘）。
+    # 現在登出所有裝置會把 token_version 加一，舊的 access token 立刻失效（dependencies.py）
     res = await laptop.get("/api/me", headers=auth_header(laptop_token))
-    assert res.status_code == 200
+    assert res.status_code == 401
+    res = await phone.get("/api/me", headers=auth_header(token))
+    assert res.status_code == 401  # 按下去的這台也一樣：它的 cookie 也清掉了，等於登出
+
+
+async def test_登出所有裝置之後重新登入_新的access_token可以用(make_client):
+    # 版本號加一之後，新發的 token 要帶新的版本號：登入、換票都是
+    phone, laptop = make_client(), make_client()
+    await register(phone)
+    token = (await login(phone)).json()["access_token"]
+    await phone.post("/api/auth/logout-all", headers=auth_header(token))
+
+    new_token = (await login(laptop)).json()["access_token"]
+    assert (await laptop.get("/api/me", headers=auth_header(new_token))).status_code == 200
+    refreshed = (await laptop.post("/api/auth/refresh")).json()["access_token"]
+    assert (await laptop.get("/api/me", headers=auth_header(refreshed))).status_code == 200
+
+
+async def test_登出單一裝置_其他裝置的access_token照常可用(make_client):
+    # 單一裝置登出只撤銷那次登入的 refresh token，不動 token_version：
+    # 動了的話其他裝置每一台都要多換一次票（使用者感覺不到，但多一倍請求），換來的只是「這台的 access token 早幾分鐘失效」
+    phone, laptop = make_client(), make_client()
+    await register(phone)
+    await login(phone)
+    laptop_token = (await login(laptop)).json()["access_token"]
+
+    assert (await phone.post("/api/auth/logout")).status_code == 204
+
+    assert (await laptop.get("/api/me", headers=auth_header(laptop_token))).status_code == 200
 
 
 async def test_登出所有裝置需要access_token(client):
@@ -315,6 +344,21 @@ async def test_改密碼成功(make_client):
     assert (await laptop.post("/api/auth/refresh")).status_code == 401  # 其他裝置被登出
     assert (await login(make_client())).status_code == 401  # 舊密碼不能用
     assert (await login(make_client(), password="new-password-1")).status_code == 200
+
+
+async def test_改密碼後_舊的access_token立刻失效_這台拿到的新token可以用(make_client):
+    # 【修正 2026-12】密碼多半是懷疑外洩才改的：別人手上的 access token 不能再用 30 分鐘
+    phone, laptop = make_client(), make_client()
+    await register(phone)
+    token = (await login(phone)).json()["access_token"]
+    laptop_token = (await login(laptop)).json()["access_token"]
+
+    res = await change_password(phone, token, PASSWORD, "new-password-1")
+    new_token = res.json()["access_token"]
+
+    assert (await laptop.get("/api/me", headers=auth_header(laptop_token))).status_code == 401
+    assert (await phone.get("/api/me", headers=auth_header(token))).status_code == 401
+    assert (await phone.get("/api/me", headers=auth_header(new_token))).status_code == 200
 
 
 async def test_改密碼時目前密碼錯誤回400(client):
@@ -499,3 +543,74 @@ async def test_換票換到一半時登出所有裝置或改密碼_剛換出來�
     assert (await revoke).status_code in (200, 204)
     # 電腦剛換到的新票也要作廢：「登出所有裝置」「改密碼」就是要所有其他裝置重新登入
     assert (await laptop.post("/api/auth/refresh")).status_code == 401
+
+
+# ---------- 【修正 2026-12】驗密碼（bcrypt）的那一段時間裡，別的請求撤銷了登入 ----------
+# bcrypt 一次一兩百毫秒，這段時間裡另一個請求可能改了密碼或登出所有裝置、已經 commit。
+# 讓第一個請求停在「密碼驗過了、還沒鎖使用者」的地方，等另一個請求做完，再讓它繼續。
+
+
+class PausedCheck:
+    def __init__(self) -> None:
+        self.paused = asyncio.Event()
+        self.resume = asyncio.Event()
+
+
+def pause_after_next_password_check(monkeypatch: pytest.MonkeyPatch) -> PausedCheck:
+    """讓「下一次」驗密碼做完之後停住；之後再驗就不停了"""
+    state = PausedCheck()
+    original = routes.auth.verify_password
+
+    async def verify_and_pause(plain: str, hashed: str) -> bool:
+        ok = await original(plain, hashed)
+        if not state.paused.is_set():
+            state.paused.set()
+            await state.resume.wait()
+        return ok
+
+    monkeypatch.setattr(routes.auth, "verify_password", verify_and_pause)
+    return state
+
+
+async def test_用舊密碼登入時剛好改了密碼_這個登入不能成功(make_client, monkeypatch):
+    # 不擋的話：密碼外洩、本人正在改密碼，攻擊者同一時間用舊密碼登入，就拿到一組改密碼之後還有效的登入
+    owner, attacker = make_client(), make_client()
+    await register(owner)
+    token = (await login(owner)).json()["access_token"]
+    paused = pause_after_next_password_check(monkeypatch)
+
+    attempt = asyncio.create_task(login(attacker))
+    await asyncio.wait_for(paused.paused.wait(), 5)
+    changed = await change_password(owner, token, PASSWORD, "new-password-1")
+    assert changed.status_code == 200
+    paused.resume.set()
+
+    res = await attempt
+    assert res.status_code == 401
+    assert res.json()["detail"] == "Incorrect email or password"
+    assert attacker.cookies.get("refresh_token") is None
+    assert await count_refresh_tokens() == 1  # 只有改密碼那台剛拿到的
+
+
+async def test_驗目前密碼時token被撤銷了_不能改密碼(make_client, monkeypatch):
+    # 攻擊者拿著偷來的 access token 和舊密碼改密碼；本人同一時間按了「登出所有裝置」。
+    # get_current_user 是在撤銷之前驗的，鎖住之後要再對一次版本號
+    owner, attacker = make_client(), make_client()
+    await register(owner)
+    owner_token = (await login(owner)).json()["access_token"]
+    stolen_token = (await login(attacker)).json()["access_token"]
+    paused = pause_after_next_password_check(monkeypatch)
+
+    attempt = asyncio.create_task(
+        change_password(attacker, stolen_token, PASSWORD, "hacked-pass-1")
+    )
+    await asyncio.wait_for(paused.paused.wait(), 5)
+    res = await owner.post("/api/auth/logout-all", headers=auth_header(owner_token))
+    assert res.status_code == 204
+    paused.resume.set()
+
+    res = await attempt
+    assert res.status_code == 401
+    assert res.json()["detail"] == "Invalid or expired token"
+    assert (await login(owner)).status_code == 200  # 密碼沒被改掉
+    assert (await login(owner, password="hacked-pass-1")).status_code == 401

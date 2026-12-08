@@ -97,8 +97,8 @@ async def delete_expired_refresh_tokens(session: AsyncSession, user_id: int) -> 
     )
 
 
-async def lock_user(session: AsyncSession, user_id: int) -> None:
-    """【修正 2026-12】鎖住這個使用者那一列，直到 commit 或 rollback
+async def lock_user(session: AsyncSession, user_id: int) -> int:
+    """【修正 2026-12】鎖住這個使用者那一列，直到 commit 或 rollback；回傳鎖到當下的 token_version
 
     會新增或刪除 refresh token 的地方（登入、換票、登出、登出所有裝置、改密碼）都先呼叫這個，
     同一個人的這些操作就會排隊，一次做一個。
@@ -110,12 +110,20 @@ async def lock_user(session: AsyncSession, user_id: int) -> None:
     先鎖使用者：後到的請求在第一句就開始等，等到時前一個已經 commit，接下來每一句都看得到那張新票。
 
     順序固定「先鎖使用者、再碰票」，兩個請求不會各拿一個鎖、互相等對方（deadlock）。
+
+    回傳的 token_version 是鎖到之後才讀的，一定是最新的：發 access token、把版本號加一都用這個值。
+    只查這一個欄位（不是整個 User 物件），同一個 session 裡已經載入過的 User 不會被沿用成舊的值
     """
-    await session.exec(select(User.id).where(col(User.id) == user_id).with_for_update())
+    result = await session.exec(
+        select(User.token_version).where(col(User.id) == user_id).with_for_update()
+    )
+    return result.one()
 
 
-async def lock_token_owner(session: AsyncSession, token_hash: str) -> None:
+async def lock_token_owner(session: AsyncSession, token_hash: str) -> int | None:
     """【修正 2026-12】換票、登出時手上只有票：先查出票是誰的，再鎖住那個人（lock_user）
+
+    回傳那個人的 token_version；查不到這張票就回 None（也沒有鎖任何東西）
 
     這裡只查 user_id 一個欄位，不載入整張票：鎖到之前，票可能已經被前一個請求改過或刪掉，
     鎖到之後再讀一次才是最新的。（如果這裡就載入了，同一個 session 再查一次時
@@ -125,8 +133,9 @@ async def lock_token_owner(session: AsyncSession, token_hash: str) -> None:
         select(RefreshToken.user_id).where(col(RefreshToken.token_hash) == token_hash)
     )
     user_id = result.first()
-    if user_id is not None:
-        await lock_user(session, user_id)
+    if user_id is None:
+        return None
+    return await lock_user(session, user_id)
 
 
 # 【關卡 17】註冊也限制：不然可以用腳本灌一堆假帳號。
@@ -223,11 +232,17 @@ async def login(
     user_id = user.id
     request.state.user_id = user_id  # 【關卡 20】讓 request log 記下是誰
 
-    # 簽 access token
-    access_token = create_access_token(user_id)
-
-    # 【修正 2026-12】下面會刪過期的票、發新票：先鎖住這個人（lock_user 有說明為什麼）
-    await lock_user(session, user_id)
+    # 【修正 2026-12】下面會刪過期的票、發新票：先鎖住這個人（lock_user 有說明為什麼）。
+    # access token 鎖到之後才簽，帶的是最新的 token_version：剛好有別的裝置在「登出所有裝置」時，不會簽出一張馬上作廢的
+    token_version = await lock_user(session, user_id)
+    # 【修正 2026-12】驗密碼（bcrypt）的那一兩百毫秒裡，別的請求可能改了密碼或登出所有裝置，已經 commit 了。
+    # 版本號變了就當成密碼不對：不然這個用舊密碼的登入會拿到一組改密碼之後還有效的票
+    if token_version != user.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+        )
+    access_token = create_access_token(user_id, token_version)
 
     # 【關卡 5】記錄最後登入時間（下面 commit 時一起寫入）
     user.last_login_at = datetime.now(timezone.utc)
@@ -259,7 +274,7 @@ async def refresh(
     # 查 DB：先雜湊再比對
     # 【修正 2026-12】先鎖住這張票的主人，再讀票：同一個人同時有別的請求在改票的話，排在它後面（lock_user 有說明）
     token_hash = hash_token(refresh_token)
-    await lock_token_owner(session, token_hash)
+    token_version = await lock_token_owner(session, token_hash)
     # with_for_update() 會把這一列鎖住直到 commit，
     # 同一個 token 同時來兩個請求時，第二個會等第一個做完才讀，不會兩個都換成功
     result = await session.exec(
@@ -309,7 +324,9 @@ async def refresh(
     set_refresh_cookie(response, new_refresh_token)
 
     # 簽新的 access token
-    access_token = create_access_token(user_id)
+    # 查得到票，lock_token_owner 一定也查到了主人（票不會在鎖之後才出現：雜湊是新的隨機值）
+    assert token_version is not None
+    access_token = create_access_token(user_id, token_version)
     return Token(access_token=access_token)
 
 
@@ -353,11 +370,12 @@ async def logout_all(
 ):
     """【關卡 3】登出所有裝置：刪掉這個使用者的所有 refresh token
 
-    ⚠️ 其他裝置手上的 access token 在過期前（最多 JWT_EXPIRE_MINUTES 分鐘）還是能用，
-    因為驗證 access token 不查 DB。等它過期、要 refresh 時才會失敗被登出。
+    【修正 2026-12】原本的限制：其他裝置手上的 access token 在過期前（最多 JWT_EXPIRE_MINUTES 分鐘）還是能用。
+    現在把 token_version 加一，所有已經發出去的 access token 下一個請求就是 401（dependencies.py）
     """
     assert current_user.id is not None
-    await lock_user(session, current_user.id)  # 【修正 2026-12】lock_user 有說明
+    token_version = await lock_user(session, current_user.id)  # 【修正 2026-12】lock_user 有說明
+    current_user.token_version = token_version + 1
     await revoke_all_refresh_tokens(session, current_user.id)
     await session.commit()
 
@@ -398,8 +416,17 @@ async def change_password(
     # 【修正 2026-12】下面要撤銷、發新票：先鎖住這個人（lock_user 有說明）。
     # 新密碼的雜湊先算好再鎖，bcrypt 那上百毫秒不佔著鎖
     new_hashed_password = await hash_password(data.new_password)
-    await lock_user(session, user_id)
+    token_version = await lock_user(session, user_id)
+    # 【修正 2026-12】get_current_user 是在驗目前密碼（bcrypt）之前驗 token 的，這段時間裡 token 可能被撤銷了
+    # （別的裝置改了密碼或登出所有裝置）。鎖住之後再對一次，不然拿著已撤銷的 token 還能把密碼改掉
+    if token_version != current_user.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+        )
     current_user.hashed_password = new_hashed_password
+    # 【修正 2026-12】所有已經發出去的 access token 立刻失效（包括這台現在用的這張），這台在最後拿新的
+    current_user.token_version = token_version + 1
 
     # 4. 撤銷所有 refresh token → 其他裝置之後 refresh 會失敗、被登出
     #    （密碼可能就是因為外洩才改的，舊的登入狀態都不該再信任）
@@ -410,4 +437,4 @@ async def change_password(
     await session.commit()
 
     set_refresh_cookie(response, new_refresh_token)
-    return Token(access_token=create_access_token(user_id))
+    return Token(access_token=create_access_token(user_id, token_version + 1))

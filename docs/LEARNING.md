@@ -321,6 +321,7 @@ Neon 後台 → Tables → `refreshtoken`。每重新整理一次頁面，就多
 2. **重現開發時真的踩到的 bug**
    在 `routes/auth.py` 的 `refresh` 最後，把 `create_access_token(user_id)` 改成 `create_access_token(rt.user_id)`，重新整理頁面。後端會回 500，terminal 顯示 `MissingGreenlet` 錯誤。
    原因：`commit()` 之後，SQLAlchemy 會把 `rt` 的屬性標成「過期」，下次讀取時要重新查 DB。但在 async 裡，這種「偷偷去查 DB」的動作不被允許。所以要在 commit **之前**先把 `user_id` 存到變數。**這是 async SQLAlchemy 最常見的坑之一。**
+   > **2026-12 註記**：`create_access_token` 多了第二個參數 `token_version`（關卡 3 的註記），那行現在是 `create_access_token(user_id, token_version)`，改成 `create_access_token(rt.user_id, token_version)` 一樣重現得出來。
 
 3. **拿掉 commit，看刪除會不會生效**
    把重複使用偵測那段的 `await session.commit()` 註解掉，再做一次「驗證 2」。回應一樣是 401，但去 Neon 看，token **沒有被刪掉**。因為 `raise` 之後的程式碼不會執行，而沒有 commit 的修改會被丟棄（rollback）。
@@ -506,6 +507,8 @@ const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 >
 > 改了 `.env` 之後要**重啟**（後端 `Ctrl+C` 再啟動、前端 `Ctrl+C` 再 `npm run dev`）。`--reload` 只會偵測程式碼的變動，不會重讀 `.env`。
 
+> **2026-12 註記**：多了 `ENVIRONMENT`（`development`／`production`），**沒設就當成 `production`**：預設要是安全的那一邊。正式環境裡 `COOKIE_SECURE` 沒設就是 `true`，設成 `false` 或沒設 `TRUSTED_PROXY_HOPS` 就拒絕啟動（`config.py` 的 `_check_production`），`/docs` 不公開；`JWT_ALGORITHM` 只收 `HS256`、`HS384`、`HS512`（以前填 `none` 等於不簽章）；多了 `JWT_ISSUER`、`JWT_AUDIENCE`。設定錯誤的訊息也不再附上輸入值（以前 `JWT_SECRET` 太短時會整串印進 log）。本機 `.env` 要有 `ENVIRONMENT=development`，`setup.ps1`／`setup.sh` 會補。這是 fail fast 往前一步：不只「必填的沒填」會擋，「正式環境用了開發用的值」也會擋。
+
 ### 驗證方式
 
 1. **fail fast**：把 `backend/.env` 的 `JWT_SECRET` 那行暫時註解掉（前面加 `#`），啟動後端。terminal 會看到：
@@ -592,6 +595,8 @@ const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 ```
 
 這就是為什麼 access token 要設得很短。重新整理頁面會立刻 refresh，所以重新整理就能馬上看到被登出。
+
+> **2026-12 註記**：這個限制已經補上，做法就是下面 Q2 的答案：`user` 表加 `token_version`（遷移 0009），簽 token 時放進去（`ver`），改密碼、登出所有裝置把它加一，`get_current_user` 對不上就 401。Q2 說的代價（每個請求多查一次資料庫）在這個 repo 不存在：`get_current_user` 本來就會用 `sub` 查這個人，版本號跟著那一列一起讀出來。單一裝置登出不加一（只丟掉這台的票）。所以下面「驗證 1」無痕視窗按「取得我的資料」現在是**被登出**，不是「還能用」；「動手玩 1」不用等一分鐘。
 
 ### 程式怎麼寫
 
@@ -989,6 +994,7 @@ with pytest.raises(ValueError):
 
 1. **弄壞程式，看測試抓不抓得到**：把 `routes/auth.py` 裡 `refresh` 的 `rt.revoked = True` 這行註解掉，跑 `python -m pytest`。應該會有 2 個測試失敗，讀讀看錯誤訊息，想想為什麼是這兩個。改回來。
 2. **重現第 1 關的坑**：把 `refresh` 最後的 `create_access_token(user_id)` 改成 `create_access_token(rt.user_id)`，跑測試，會看到好幾個 `MissingGreenlet` 失敗。改回來。
+   > **2026-12 註記**：那行現在是 `create_access_token(user_id, token_version)`，改成 `create_access_token(rt.user_id, token_version)`。
 3. **自己寫一個測試**（很短，照著別的測試改就好）：在 `test_auth.py` 最下面加上：
    ```python
    async def test_email格式錯誤回422(client):
@@ -2339,6 +2345,8 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 > 如果 Blueprint 建立失敗，退回手動：New → Web Service → 選 repo → Runtime 選 Docker、Root Directory 填 `backend`、Instance Type 選 Free、Environment 加三個變數（`DATABASE_URL`、`JWT_SECRET`、`COOKIE_SECURE=true`）、Health Check Path 填 `/api/ping`。
 
+> **2026-12 註記**：`render.yaml` 多了 `ENVIRONMENT=production`。正式環境 `COOKIE_SECURE=false` 或沒設 `TRUSTED_PROXY_HOPS` 會拒絕啟動，手動建的話這兩個也要加（`TRUSTED_PROXY_HOPS=2`）。`vercel.json` 也多了 `headers`（CSP 等安全標頭），部署後用 Mozilla HTTP Observatory 掃一次，`RUNBOOK.md` 第 0 節。
+
 **4. 把 Render 網址填進 `vercel.json`，commit、push**
 
 > 改這個檔案本身不會部署任何東西，它只是讓 repo 裡有正確的設定。第 5 步 Vercel Import 的當下會立刻部署一次，所以**先改好再 Import**，否則會帶著佔位字串部署，還得再 push 一次。
@@ -2805,6 +2813,8 @@ Prettier 和 ruff format 都是「幾乎沒有選項」的工具，這是刻意�
 
 另外兩個小的：`dependencies.py` 只接 PyJWT 的錯誤而不是 `except Exception`（以前程式自己的 bug 也會被包成 401，查不到原因）；`main.py` 加 lifespan 在關機時 `engine.dispose()`（部署換版時連線好好關掉，免費方案的連線數上限很小）。
 
+> **2026-12 註記**：`require` 現在是六個欄位（`exp`、`sub`、`iat`、`iss`、`aud`、`ver`），`decode` 也驗 `iss`、`aud` 的值（`config.py` 的 `jwt_issuer`、`jwt_audience`）。防的是之後：同一把 `JWT_SECRET` 若也拿來簽別種 token（例如重設密碼的連結），那種 token 不能被當成 access token 用。`ver` 見關卡 3 的註記。`jwt_algorithm` 改成只收 HS256／384／512。
+
 ### 驗證方式
 
 1. **後端**（在 `backend`）：`uv sync`（多了 pyright）→ `uv run ruff format --check .`、`uv run ruff check .`、`uv run pyright`、`uv run pytest -q` 四個都綠，測試 42 個
@@ -2943,6 +2953,8 @@ const onSubmit = async (data: LoginInput) => {
 - **`handleSubmit(onSubmit)`**：先 `preventDefault`，跑 Zod，全過才呼叫 `onSubmit` 並把**型別正確的資料**傳進來
 - **`setError("root")`**：後端回的錯誤（密碼錯、email 已註冊）不屬於任何欄位，掛在 `root`（關卡 15 改回 `useState`，見上方註記）
 - **`isSubmitting`**：`onSubmit` 還在 `await` 時是 true，按鈕 disabled，擋住連點兩次
+
+> **2026-12 註記**：`mode` 改成 `onTouched`（離開欄位才第一次驗，之後邊打邊更新），按鈕只剩 `disabled={isSubmitting}`，不再「`!isValid` 就灰」：灰掉的按鈕鍵盤跳不到、螢幕閱讀器只念「無法使用」，使用者不知道哪裡沒填。現在按下去才驗證：錯的欄位標紅（`aria-invalid`）、錯誤用 `aria-describedby` 接到欄位上、出現時會念（`role="alert"`），游標移到第一個錯的欄位。欄位用 `ui.tsx` 的 `TextField`（有 label）。下面驗證方式第 2、4 步的「按鈕灰」以現在為準：按鈕一直能按，按下去才顯示錯誤。
 
 **3. `RegisterForm` 的 `register` 撞名**：`useForm` 回傳的 `register` 和 `api/auth.ts` 的 `register` 同名，import 時改名 `register as registerUser`。
 
@@ -3131,6 +3143,8 @@ Tailwind 不執行你的程式，它只用正規表示式掃描原始碼裡「�
 **MSW 的關鍵**：它在「網路層」攔截。axios 照常送請求，MSW 接住回假資料，**程式碼一行都不用改**，不用把 `getMe` 改成可注入的、不用 mock axios。這和「資料庫換成測試資料庫、程式碼不變」是同一個精神。
 
 **Testing Library 的關鍵**：用**使用者看得到的方式**找元素（`getByRole("button", { name: "登入" })`、`getByPlaceholderText`），不用 class 名或元件內部的 state。換了 Tailwind class、換了 useState 成 React Hook Form，測試都不用改。這就是為什麼關卡 15 的 `Alert` 要有 `role="alert"`。
+
+> **2026-12 註記**：欄位有了 label，測試改用 `getByLabelText("Email")` 找欄位（比 placeholder 更接近使用者怎麼認欄位，螢幕閱讀器念的也是 label）。`LoginForm.test.tsx` 的「按鈕灰」測試換成「沒填就按登入：錯誤標在欄位上、游標移到第一個」；另外加了 `RegisterForm`、`ChangePasswordForm`、`ui.tsx` 和 `vercel.json` 的測試。
 
 ### 程式怎麼寫
 
@@ -3775,6 +3789,7 @@ cookie 是瀏覽器自動帶的，這是優點（重新整理後還在）也是�
 2. **git bisect**：假設不知道是哪個 commit 弄壞的。`git bisect start`、`git bisect bad HEAD`、`git bisect good <關卡 12 的 commit>`，每一步跑 `uv run pytest -q -x`，`git bisect good/bad` 回報，幾步之後它指出第一個壞的 commit。用第 4 題的 patch 做成一個 commit 在分支上練，練完 `git bisect reset` 並刪分支。
 3. **request_id 串起來**：前端 Console `fetch("/api/me")` 後看回應標頭的 `x-request-id`，到後端 log 搜同一個 id。正式環境到 Render Logs 搜。
 4. **讓測試抓第 2 題**：`test_rules.py` 加一個測試：`payload = decode_access_token(create_access_token(1))`，assert `payload["exp"] - payload["iat"] == settings.jwt_expire_minutes * 60`。套上 `02.patch` 跑一次，應該紅。這就是「修完加一個測試」。
+   > **2026-12 註記**：`create_access_token` 多了第二個參數，寫成 `create_access_token(1, 0)`。`02.patch`、`03.patch`、`04.patch` 照新程式重做過（舊的套不上），埋的 bug 一樣。
 5. **故意製造 500 看 log**：`ENABLE_DEBUG_ENDPOINTS=true` 打 `/api/_boom`，在 terminal 找那筆 ERROR，從最後一行往上讀到 `main.py` 的哪一行。
 
 ### 想一想
@@ -3842,6 +3857,8 @@ cookie 是瀏覽器自動帶的，這是優點（重新整理後還在）也是�
 
 用使用者看得到的東西：`getByPlaceholder("Email")`、`getByRole("button", { name: "登入" })`、`getByRole("heading", { name: "嗨，…" })`。不用 CSS class 或 id：改樣式測試不該壞，改文案才該壞（那本來就要重新確認）。每個測試註冊自己的帳號（email 帶時間戳），所以可以平行跑、重跑不會撞「已存在」。
 
+> **2026-12 註記**：欄位有了 label，`e2e` 改用 `getByLabel("Email")`、`getByLabel("密碼", { exact: true })` 找欄位（共用的放在 `e2e/helpers.ts`）。另外加了 `security-headers.spec.ts`：在 `npm run build && npm run preview`（套上 `vercel.json` 的安全標頭）上走一次註冊、登入、重新整理、登出，確認 CSP 沒有擋到自己的東西。
+
 ### 程式怎麼寫
 
 `infra/compose.yaml` 的核心三段：
@@ -3893,8 +3910,9 @@ CI 的 `e2e` job（`infra.yml`）：compose 起後端 → `npm ci` → `npx play
 2. `curl -s localhost:8000/api/health` 的 `migration` 是最新的遷移編號（現在 `0006`）。
 3. `docker compose -f infra/compose.yaml logs backend` 看得到 `Running upgrade … -> 0006` 與 `Application startup complete`。
 
-   > 2026-11-05 註記：最新的遷移變成 `0007`（email 轉小寫），上面兩條的 `0006` 現在是 `0007`。2026-12 再註記：現在是 `0008`（refresh token 的 family_id）。
+   > 2026-11-05 註記：最新的遷移變成 `0007`（email 轉小寫），上面兩條的 `0006` 現在是 `0007`。2026-12 再註記：現在是 `0008`（refresh token 的 family_id）。批次 3 之後是 `0009`（`user.token_version`）。
 4. `npm run test:e2e`（在 `frontend/`）最後一行 `3 passed`（2026-12 註記：加了「兩個分頁同時換票」，現在是 `4 passed`）。
+   > **2026-12 註記**（批次 3）：多了 `security-headers.spec.ts`，現在是 `5 passed`；Infra workflow 的 `e2e` job 也是。
 5. GitHub Actions 的 Infra workflow：`compose` job 的 Smoke test 有 `✅ compose 整套跑起來了`，`e2e` job 有 `3 passed`（2026-12 起 `4 passed`），run 頁面底部有 `playwright-report` artifact。
 
 ### 動手玩

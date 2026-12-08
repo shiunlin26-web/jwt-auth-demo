@@ -26,6 +26,7 @@
 | `npm run dev` 報 `Cannot find native binding`，底下一層層 `Cannot find module '@rolldown/binding-win32-x64-msvc'` | `node_modules` 是在舊版 Node 下裝的：npm 對 engines 不符的**選用**套件會安靜地跳過、不報錯，所以 Rolldown 的原生套件根本沒裝，當時的 `npm ci` 看起來卻成功 | 先確認 `node -v` 是 22 以上，在 `frontend` 跑 `Remove-Item -Recurse -Force node_modules` 再 `npm ci`。**不要**照錯誤訊息刪 `package-lock.json`，repo 的 lockfile 是對的，刪了會重新產生一份、弄髒 git | 工具 |
 | 啟動時 `ValidationError ... Field required` | `.env` 少了必填設定（`DATABASE_URL`、`JWT_SECRET`），或 `.env` 不在 `backend` 裡；正式環境則是平台的環境變數沒設 | 本機補 `.env`；Render 到 Environment 分頁補 | 2、10 |
 | 啟動時 `ValidationError ... jwt_secret ... at least 32 characters` | `JWT_SECRET` 太短 | `uv run python -c "import secrets; print(secrets.token_urlsafe(32))"` 重新產生 | 2 |
+| 啟動時 `Value error, 正式環境的設定不安全，拒絕啟動`，下一行是 `ENVIRONMENT 沒設，所以當成 production…`，底下列出 `COOKIE_SECURE=false`、`TRUSTED_PROXY_HOPS 沒設` | 2026-12 起 `ENVIRONMENT` 沒設就當成正式環境，正式環境漏設或設錯就拒絕啟動（`config.py` 的 `_check_production`）。本機的 `.env` 是那之前建的，沒有 `ENVIRONMENT=development` | `backend/.env` 加一行 `ENVIRONMENT=development`。`setup.ps1`／`setup.sh` 新建或從 USB 複製 `.env` 時會自動補，**已經存在的 `.env` 不會動**（Mac 那台要自己加） | 2 |
 | `relation "user" does not exist` / `column ... does not exist` | 資料表沒建或不是最新 | `uv run alembic upgrade head`；正式環境看 Render log 裡 alembic 那段有沒有失敗 | 5 |
 | `TypeError: connect() got an unexpected keyword argument 'sslmode'` | Neon 的連線字串沒改成 asyncpg 格式 | 開頭 `postgresql+asyncpg://`、`sslmode=require` 改 `ssl=require`、刪掉 `channel_binding` | README |
 | `npm install`／`npm ci` 出現 `EBADENGINE` 警告 | Node 比 `package.json` 的 `engines`（22.22 以上）舊 | 升級 Node；`setup.ps1` 會自己重裝到對的版本 | README |
@@ -39,6 +40,7 @@
 | `安裝套件` 那步紅：`The lockfile at uv.lock needs to be updated` | 改了 `pyproject.toml` 沒更新 lock 檔，`--frozen` 拒絕 | 本機在 `backend` 跑 `uv sync`（會更新 `uv.lock`），一起 commit | 9 |
 | `npm ci` 紅：`package.json and package-lock.json are not in sync` | 同上，前端版 | 本機 `npm install`，把 `package-lock.json` 一起 commit | 9 |
 | `Smoke test` 紅，log 裡 uvicorn 說 `running on http://127.0.0.1:8000` | 後端只聽容器自己的 loopback，外面連不到 | Dockerfile 的 `--host 0.0.0.0` | 9 |
+| `Smoke test` 紅：`正式環境的 /docs 應該是 404，實際是 200`（或 `/openapi.json`） | 容器是用 `ENVIRONMENT=production` 跑的，正式環境不該公開 API 文件；`main.py` 建 `FastAPI(...)` 時的 `docs_url` 等三個參數被改掉了 | 照 `main.py` 的寫法：`is_production` 時三個都是 `None` | 9 |
 | `Smoke test` 紅，log 裡 alembic 報錯 | 遷移在容器啟動時失敗，uvicorn 根本沒起來 | 看 alembic 的錯誤；通常是遷移檔有問題或 `DATABASE_URL` 連不上 | 9 |
 | CI 綠但正式環境壞 | CI 的環境變數、DB、Python 版本和正式環境不同 | 比對 `ci.yml` 的 `env:` 和 Render 的 Environment；看 Render log | 10 |
 
@@ -47,6 +49,9 @@
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
 | 部署一直 `Deploy failed`，log 最後是 `ValidationError ... Field required` | 環境變數沒設（最常見是 `DATABASE_URL` 或 `JWT_SECRET`） | Environment 分頁補上，Manual Deploy | 10 |
+| 部署 `Deploy failed`，log 最後是 `正式環境的設定不安全，拒絕啟動` | 2026-12 起正式環境會檢查設定：Render 的 Environment 裡 `COOKIE_SECURE=false`，或少了 `TRUSTED_PROXY_HOPS` | Environment 分頁照訊息改（`render.yaml` 是對的值：`COOKIE_SECURE=true`、`TRUSTED_PROXY_HOPS=2`），Manual Deploy。新版起不來時舊版繼續服務，網站不會中斷 | 10 |
+| 正式網址的 `/docs`、`/openapi.json` 是 404 | 預期：正式環境不公開 API 文件（2026-12 起，`main.py`），等於不把每個端點和欄位的地圖送給攻擊者 | 要看文件在本機開 <http://localhost:8000/docs>（`.env` 有 `ENVIRONMENT=development`） | 10 |
+| 部署 2026-12 那版之後，每個登入中的人第一個請求 401，接著自己恢復 | 舊的 access token 沒有 `iss`、`aud`、`ver`，新版不收；前端看到 401 自動換票，拿到新格式的 | 預期，只發生一次，使用者看不出來。部署切換的那幾秒新舊兩版同時在服務，舊版不收新版簽的 token（帶 `aud`），同一個人可能連續 401、看到一次錯誤訊息，重試就好，不會被登出。之後改 `JWT_ISSUER`、`JWT_AUDIENCE`、`JWT_SECRET` 也會這樣 | 11 |
 | 部署顯示 live，但開網址一直 502 或 `Bad Gateway` | 後端沒聽 Render 給的 `$PORT`，或聽 `127.0.0.1` | Dockerfile 的 CMD 要用 `--host 0.0.0.0 --port ${PORT:-8000}` | 10 |
 | 第一個請求等 30～60 秒，或 Vercel 回 504，第二次就正常 | **免費方案冷啟動**：Render 閒置 15 分鐘休眠、Neon 閒置 5 分鐘休眠 | 不是 bug。等它醒來再試一次。要避免只能付費 | 10 |
 | 閒置一段時間後第一個請求 500：`connection is closed` / `ConnectionDoesNotExistError` | Neon 休眠後連線池裡的舊連線死了 | `database.py` 的 `pool_pre_ping=True`（已加）。還發生就看是不是 Neon 那邊的 compute 被關掉 | 10 |
@@ -58,8 +63,9 @@
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
 | 網頁打開了，但註冊、登入都失敗，Console 出現 `SyntaxError: Unexpected token '<'` | 前端打 `/api/...` 拿到的是 HTML（Vercel 的 404 頁或 index.html），不是 JSON：`vercel.json` 的 rewrite 沒生效或目的地網址錯 | 檢查 `frontend/vercel.json` 的 `destination` 是你的 Render 網址、結尾是 `/api/:path*`；Vercel 專案的 Root Directory 要是 `frontend`（否則讀不到 `vercel.json`） | 10 |
+| Console 出現 `Refused to load ...` 或 `Refused to evaluate a string as JavaScript`，後面接 `because it violates the following Content Security Policy directive` | 2026-12 起 `vercel.json` 有 CSP：script、樣式、圖片、連線都只准自己的網域，不准 `eval`／`new Function`。新加的第三方資源（字型、分析工具、CDN）、用了 `eval` 的套件會被擋；設了 `VITE_API_URL` 直接打後端的話，每個 API 請求都會被擋（本來就不該設） | 本機用 `npm run build && npm run preview` 重現（`vite.config.ts` 把 `vercel.json` 的標頭套到 preview；`npm run dev` 沒套，因為開發伺服器要插 inline script）。真的要用就在 CSP 加那個網域，不要加 `'unsafe-inline'`、`'unsafe-eval'`；能關掉 `eval` 就關（zod 的例子：`src/schemas/zodConfig.ts`）。`e2e/security-headers.spec.ts` 會抓 | 10 |
 | `/api/...` 回 404，Response 是 Render 的 `Not Found` | rewrite 到了 Render，但路徑少了 `/api`，或後端沒把 API 掛在 `/api` 底下 | `destination` 要是 `https://xxx.onrender.com/api/:path*`；後端 `main.py` 的 `APIRouter(prefix="/api")` | 10 |
-| 登入成功，**重新整理後掉登入**；DevTools → Application → Cookies 看不到 `refresh_token` | 1. cookie 是跨站設的（前端直接打 Render 網址，`VITE_API_URL` 設了）→ SameSite=Lax 不帶 2. `COOKIE_SECURE=true` 但網址是 http 3. cookie 的 path 和請求路徑對不上 | 1. 拿掉 `VITE_API_URL`，走 `/api` 代理 2. 正式環境一定是 https，本機 `.env` 要 `COOKIE_SECURE=false` 3. path 要是 `/api/auth` | 10 |
+| 登入成功，**重新整理後掉登入**；DevTools → Application → Cookies 看不到 `refresh_token` | 1. cookie 是跨站設的（前端直接打 Render 網址，`VITE_API_URL` 設了）→ SameSite=Lax 不帶 2. `COOKIE_SECURE=true` 但網址是 http 3. cookie 的 path 和請求路徑對不上 | 1. 拿掉 `VITE_API_URL`，走 `/api` 代理 2. 正式環境一定是 https；本機 `.env` 設 `ENVIRONMENT=development`，cookie 就不加 Secure（2026-12 前是設 `COOKIE_SECURE=false`） 3. path 要是 `/api/auth` | 10 |
 | cookie 看得到，但 `/api/auth/refresh` 的 Request Headers 沒有 Cookie | path 不對：cookie 的 path 是 `/api/auth`，請求路徑不是以它開頭 | 確認前端 baseURL 是 `/api`（不是 `/api/`、不是後端網址） | 10 |
 | Console 出現 CORS 錯誤 | 前端沒走代理、直接打後端網域 | 平常不該出現；確認 `VITE_API_URL` 沒設、`vercel.json` rewrite 正確 | 10 |
 | 直接開 `https://xxx.vercel.app/settings` 是 404，從首頁點過去才正常 | SPA 的路由由前端處理，Vercel 沒有 `/settings` 這個檔案 | `vercel.json` 第二條 rewrite：非 `/api/` 的路徑都回 `index.html` | 10 |
@@ -120,5 +126,5 @@
 | --- | --- | --- | --- |
 | 同時發三個請求、或開兩個分頁，使用者突然被登出；後端有 `Refresh token reused` | 幾個請求各自去 refresh，晚到的用了已輪替的舊 token → 被當成重複使用，那次登入整組作廢 | 前端 single-flight（`client.ts` 的 `refreshPromise`，同分頁）和 `navigator.locks`（跨分頁排隊）。兩個都在還發生：找有沒有別的程式繞過 `refreshAccessToken()` 直接打 `/auth/refresh` | 1 |
 | 換了 `JWT_SECRET`，使用者會全部被登出嗎？ | 不會。access token 是 JWT，換了密鑰舊的全部失效；refresh token 是隨機字串、資料庫存雜湊，和密鑰無關 | 幾乎無感：下一個請求 401 → 前端自動 refresh → 拿到新密鑰簽的 access token。真的看到有人被登出，查的是 refresh token 過期或被撤銷，不是密鑰。`RUNBOOK.md` 第 4 節 | 11 |
-| 登出所有裝置後，另一台還能用幾分鐘 | access token 不查 DB，過期前都有效 | 預期行為。`JWT_EXPIRE_MINUTES` 越短影響越小 | 3 |
+| 登出所有裝置（或改密碼）後，另一台的 access token 還能用 | 2026-12 起不該發生：`token_version` 加一，舊 token 下一個請求就 401（`dependencies.py`）。還能用表示線上跑的是更早的版本，或那個端點沒經過 `get_current_user`。（2026-12 前這是預期行為：access token 不查 DB，過期前都有效） | `/api/health` 的 `version` 對 main 最新的 commit；需要登入的端點一定要 `Depends(get_current_user)` | 3 |
 | commit 之後讀物件屬性出現 `MissingGreenlet` | async SQLAlchemy 在 commit 後把屬性標成過期，再讀會偷偷查 DB | commit **前**先把要用的值存到變數 | 1 |
