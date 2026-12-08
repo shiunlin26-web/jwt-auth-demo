@@ -44,7 +44,7 @@
 
 | 症狀 | 原因 | 修法 | 關卡 |
 | --- | --- | --- | --- |
-| `安裝套件` 那步紅：`The lockfile at uv.lock needs to be updated` | 改了 `pyproject.toml` 沒更新 lock 檔，`--frozen` 拒絕 | 本機在 `backend` 跑 `uv sync`（會更新 `uv.lock`），一起 commit | 9 |
+| `安裝套件` 那步紅：`The lockfile at uv.lock needs to be updated` | 改了 `pyproject.toml` 沒更新 lock 檔，`--locked` 拒絕 | 本機在 `backend` 跑 `uv sync`（會更新 `uv.lock`），一起 commit | 9 |
 | `npm ci` 紅：`package.json and package-lock.json are not in sync` | 同上，前端版 | 本機 `npm install`，把 `package-lock.json` 一起 commit | 9 |
 | 部署到 Render 後健康檢查打不通、部署失敗，或本機 `docker run -p 8000:8000` 連不到；log 裡 uvicorn 說 `running on http://127.0.0.1:8000` | 後端只聽容器自己的 loopback，外面連不到。CI 的 Smoke test 用 `docker run --network host`（容器和 runner 共用網路），這個錯在 CI **不會**紅 | Dockerfile 的 `--host 0.0.0.0` | 9 |
 | `Smoke test` 紅：`正式環境的 /docs 應該是 404，實際是 200`（或 `/openapi.json`） | 容器是用 `ENVIRONMENT=production` 跑的，正式環境不該公開 API 文件；`main.py` 建 `FastAPI(...)` 時的 `docs_url` 等三個參數被改掉了 | 照 `main.py` 的寫法：`is_production` 時三個都是 `None` | 9 |

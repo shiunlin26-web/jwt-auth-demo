@@ -28,7 +28,7 @@ WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 
 # 【快取關鍵】先只複製套件清單，裝套件。程式碼還沒複製進來，所以改程式碼不會讓這一層失效。
-# --frozen：嚴格照 uv.lock 裝，lock 檔和 pyproject 對不上就直接失敗（不會偷偷升級）
+# --frozen：照 uv.lock 裝、不重新解析版本（不會偷偷升級）。它不檢查 lock 是不是最新的，那由 CI 的 uv sync --locked 擋
 # --no-dev：不裝 pytest、ruff 這些開發用套件，正式環境用不到
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project

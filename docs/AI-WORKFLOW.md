@@ -205,7 +205,7 @@
 | # | 規則 | 出處 | 誰把關 | 為什麼這樣分 |
 | --- | --- | --- | --- | --- |
 | R6 | 改了 `models.py` 一定要產生遷移 | `AGENTS.md`「慣例」（`models.py` 那條） | CI：`alembic check`（`.github/workflows/ci.yml:101`） | CI 比對 models 和遷移，對不上就紅，不用 hook |
-| R7 | 改 `pyproject.toml` 要 commit `uv.lock`；改 `package.json` 要 commit `package-lock.json` | `AGENTS.md`「慣例」（`pyproject.toml` 那條） | CI：`uv sync --frozen`（`ci.yml:85`）、`npm ci`（`ci.yml:183`） | 鎖檔對不上時這兩個指令會失敗 |
+| R7 | 改 `pyproject.toml` 要 commit `uv.lock`；改 `package.json` 要 commit `package-lock.json` | `AGENTS.md`「慣例」（`pyproject.toml` 那條） | CI：`uv sync --locked`（`ci.yml:85`）、`npm ci`（`ci.yml:183`） | 鎖檔對不上時這兩個指令會失敗 |
 | R8 | 推之前跑 ruff format／check、pyright、pytest、prettier、eslint、typecheck、vitest、build、hook 的測試（`node --test`） | `AGENTS.md`「慣例」（推之前本機跑那條） | CI 跑同一套（`ci.yml:87`～`107`、`185`～`198`） | 本機先跑是省一輪 CI 的時間；漏跑 CI 會紅，不會壞掉 main |
 | R9 | 型別、格式、lint、測試、CI 全綠才合併 | `AGENTS.md`「慣例」（專業水準那條）、`HANDOFF.md` 第 5 節第 10 條 | CI + branch protection | 合併鍵在 CI 紅的時候按不下去 |
 | R10 | 每個 workflow 寫 `permissions:`；action 用 commit SHA 釘 | `.github/workflows/ci.yml` 開頭 `permissions:` 的註解 | CI：`backend/tests/test_repo_config.py` | 已經是測試 |

@@ -165,7 +165,7 @@
 - CI 用正式資料庫跑測試：測試會清空它。用 service container，每次都是乾淨的。
 - CI 的環境變數和正式環境不一致：CI 綠、正式紅。
 - 只跑測試不跑 Docker：Dockerfile 壞了要到部署時才知道。
-- `npm install` / 非嚴格安裝：CI 裝的版本和你本機不一樣。要 `npm ci`、`uv sync --frozen` 這類嚴格模式。
+- `npm install` / 非嚴格安裝：CI 裝的版本和你本機不一樣。要 `npm ci`、`uv sync --locked` 這類嚴格模式（`uv sync --frozen` 不算：它不檢查 lock 是不是最新的）。
 
 **換技術棧會長怎樣**
 

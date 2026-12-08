@@ -80,10 +80,10 @@ jobs:
         with:
           enable-cache: true
 
-      # --frozen：嚴格照 uv.lock 裝。lock 檔和 pyproject.toml 對不上就失敗，
+      # --locked：照 uv.lock 裝，lock 檔和 pyproject.toml 對不上就失敗（【修正 2026-12】原本的 --frozen 不檢查這個，過時的 lock 照裝）
       # 逼你在本機先跑 uv lock / uv sync，確保「CI 裝的」和「你裝的」一模一樣
       - name: 安裝套件
-        run: uv sync --frozen
+        run: uv sync --locked
 
       - name: Lint（ruff）
         run: uv run ruff check .
@@ -179,7 +179,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      # npm ci 而不是 npm install：嚴格照 package-lock.json 裝，和後端的 uv sync --frozen 是同一個意思
+      # npm ci 而不是 npm install：嚴格照 package-lock.json 裝，和後端的 uv sync --locked 是同一個意思
       - name: 安裝套件
         run: npm ci
 
