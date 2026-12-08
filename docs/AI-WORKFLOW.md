@@ -3,7 +3,7 @@
 > 2026-12-08 整理。給學習者和接手的 AI 看：外面的人怎麼和 Claude Code 一起開發、哪些做法適合這個專案、
 > 這個專案的規則各由誰把關（hook、CI、還是要 AI 或人判斷）。
 > **規則的正本還是 `AGENTS.md`**（任何 AI 工具都讀它）；這份只是把規則分類、說明為什麼這樣分。
-> 第 1、2 節是研究（有日期，外面的東西會變，以官方文件為準）；第 3 節是規則分類表。
+> 第 1、2 節是研究（有日期，外面的東西會變，以官方文件為準）；第 3 節是規則分類表；第 4 節是 Claude Code hook 的說明。
 
 ## 1. Matt Pocock 的 skills（只研究、沒安裝）
 
@@ -52,7 +52,7 @@
 | `diagnosing-bugs` | 練習專案 | 第一步「先做出會紅的指令」就是本專案的規則；壞處是會自己啟動，所以要改成你叫才用 |
 | `writing-for-agents` | 兩邊都可以 | 維護 AGENTS.md 和文件時用，執行時不花什麼 |
 | `retro` | 兩邊都可以 | 一關或一個功能結束時叫一次，找出「哪條規則該變成自動檢查」 |
-| `git-guardrails-claude-code` | **不建議直接裝** | 本 repo 用不了（擋 push）；它的做法已經參考到第二段的 hook 裡（見 1.3） |
+| `git-guardrails-claude-code` | **不建議直接裝** | 本 repo 用不了（擋 push）；它的做法已經參考到第 4 節的 hook 裡（見 1.3） |
 
 **怎麼裝**（擇一，不要兩種都用，不然每個 skill 會有兩份，`README.md` 說的）：
 
@@ -60,19 +60,19 @@
 - **只裝幾個（建議）**：把需要的資料夾複製到專案的 `.claude/skills/<名字>/`（例：`skills/engineering/tdd/` 整個資料夾，含 `tests.md`、`mocking.md`；`agents/openai.yaml` 是給 Codex 的，可以不要）。好處是每個檔案都看得到、可以改：在 `SKILL.md` 開頭的 frontmatter 加 `disable-model-invocation: true`，它就只在你打 `/tdd` 時才用，不會在帶做時自己跳出來。
 - **用 skills.sh 選**：`npx skills@latest add mattpocock/skills --skill=tdd`（`skills/in-progress/README.md` 寫的格式；沒試過一次給好幾個 `--skill`）。它複製的是檔案，之後要自己 `npx skills@latest update`。
 - 三種都不用 `/setup-matt-pocock-skills`：上面建議的四個不需要 issue tracker。
-- 都是英文寫的；本專案的 `AGENTS.md`「一律繁體中文」會照樣讀進對話，第二段的 hook 也會擋英文回覆。
+- 都是英文寫的；本專案的 `AGENTS.md`「一律繁體中文」會照樣讀進對話，第 4 節的 hook 也會擋英文回覆。
 
-### 1.3 `git-guardrails-claude-code` 的做法（第二段 hook 的參考）
+### 1.3 `git-guardrails-claude-code` 的做法（第 4 節 hook 的參考）
 
 - **怎麼掛**：`PreToolUse`、`matcher: "Bash"`，設定在 `.claude/settings.json`，指令是 `"$CLAUDE_PROJECT_DIR"/.claude/hooks/block-dangerous-git.sh`（`skills/misc/git-guardrails-claude-code/SKILL.md`）。
 - **怎麼判斷**：從標準輸入讀 hook 的 JSON，用 `jq` 取 `tool_input.command`，對 9 個字串做 `grep -E`：`git push`、`git reset --hard`、`git clean -fd`、`git clean -f`、`git branch -D`、`git checkout \.`、`git restore \.`、`push --force`、`reset --hard`。對到就把原因印到 stderr、`exit 2`（Claude Code 把 exit 2 當成「擋下」，stderr 給 AI 看）。
 - **借得到的**：exit 2 + stderr 擋下的做法；用假的 JSON 餵腳本來測（`SKILL.md` 的驗證步驟就是 `echo '{"tool_input":{"command":"git push origin main"}}' | 腳本`）。
 - **不借的**：
-  - **Windows 跑不了**：bash 加 `jq`，Windows 沒有 `jq` 時取到空字串、什麼都不擋，而且不報錯。第二段改用 Node 寫。
-  - **整串字串比對會誤擋**：`git commit -m "說明 git push 的用法"`、`echo "reset --hard"` 都會被擋。第二段要把指令拆開，只看真的在跑的 git 指令。
+  - **Windows 跑不了**：bash 加 `jq`，Windows 沒有 `jq` 時取到空字串、什麼都不擋，而且不報錯。第 4 節改用 Node 寫。
+  - **整串字串比對會誤擋**：`git commit -m "說明 git push 的用法"`、`echo "reset --hard"` 都會被擋。第 4 節的 hook 把指令拆開，只看真的在跑的 git 指令。
   - **也會漏擋**：`git -C 目錄 push`、兩個空格、`git checkout -- .` 都擋不到。
   - **擋所有 push**：本 repo 不能用。
-  - 擋下時只說「使用者不准」，沒說為什麼、該怎麼做；第二段的訊息要寫原因和正確做法。
+  - 擋下時只說「使用者不准」，沒說為什麼、該怎麼做；第 4 節的訊息寫了原因和正確做法。
   - 作者在 `SCOPE.md` 說 `misc/` 不再維護。
 
 ### 1.4 不裝也值得借的想法
@@ -91,7 +91,7 @@
 | # | 來源 | 類別 | 為什麼選 |
 | --- | --- | --- | --- |
 | S1 | [Best practices for Claude Code](https://code.claude.com/docs/en/best-practices) | 官方 | 正本。原本的工程部落格〈Claude Code: Best practices for agentic coding〉現在直接轉址到這頁 |
-| S2 | [Hooks reference](https://code.claude.com/docs/en/hooks)、[Hooks guide](https://code.claude.com/docs/en/hooks-guide) | 官方 | 第二段寫 hook 的格式依據 |
+| S2 | [Hooks reference](https://code.claude.com/docs/en/hooks)、[Hooks guide](https://code.claude.com/docs/en/hooks-guide) | 官方 | 第 4 節 hook 的格式依據 |
 | S3 | [How Claude remembers your project](https://code.claude.com/docs/en/memory) | 官方 | CLAUDE.md／AGENTS.md 怎麼被讀 |
 | S4 | [Skills](https://code.claude.com/docs/en/skills)、[Subagents](https://code.claude.com/docs/en/sub-agents)、[Common workflows](https://code.claude.com/docs/en/common-workflows)、[Settings](https://code.claude.com/docs/en/settings) | 官方 | skill、子代理、plan mode、設定檔在哪 |
 | S5 | [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents)（2025-09-29） | Anthropic 工程部落格 | context 管理的原理 |
@@ -107,7 +107,7 @@
 
 - 只寫 AI 讀程式找不到的東西：確切的指令、會誤導人的程式、沒寫進 repo 的決定、「已經糾正過兩次的事」（S1）。
 - 一個檔案 200 行以內，太長 AI 比較不會照做；只跟某個資料夾有關的規則可以放 `.claude/rules/`，流程放 skill（S1、S3）。
-- **不要再堆「IMPORTANT」、全大寫**，會讓 AI 過度套用；**沒有例外的規則放 hook 或 deny 規則**（S1）。這就是本文第 3 節和第二段 hook 的依據。
+- **不要再堆「IMPORTANT」、全大寫**，會讓 AI 過度套用；**沒有例外的規則放 hook 或 deny 規則**（S1）。這就是本文第 3 節和第 4 節 hook 的依據。
 - CLAUDE.md 是當成一則訊息送進對話的，「不保證一定照做」；專案根目錄的 CLAUDE.md **在 `/compact` 之後會重新讀一次**（S3）。所以「壓縮後換英文」不是因為規則不見，是 AI 沒照做，這更需要 hook 檢查。
 - `CLAUDE.md` 只寫 `@AGENTS.md` 是官方寫的共用做法，Windows 上比 symlink 穩（S3）。**本專案已經這樣做**。
 - `/context` 看哪些東西讀進來了（S1、S3）。
@@ -146,7 +146,7 @@
 - 現在多數模型有 1M token 的視窗、會自動壓縮，用完的情況少；但**不相關的工作之間要 `/clear`**；`/compact` 少用；跨好幾天的工作用 `/rename` 加 `--resume`（S1）。
 - context 是有限的「注意力預算」；三個做法：壓縮、把進度寫成筆記檔、子代理只回 1,000～2,000 token 的摘要（S5）。
 - S7 不用 `/compact`，改成「把計畫和進度寫進一個 .md → `/clear` → 從檔案接著做」。本專案的 `HANDOFF.md` 第 8 節開場提示就是這個做法。
-- 官方的 hook 文件有寫：SessionStart 的 `compact` matcher 可以在壓縮後補回重要的規則（S2）。第二段的繁體中文 hook 用這個。
+- 官方的 hook 文件有寫：SessionStart 的 `compact` matcher 可以在壓縮後補回重要的規則（S2）。第 4 節的繁體中文 hook 用這個。
 
 **審查**
 
@@ -157,9 +157,9 @@
 
 | 做法 | 來源 | 本專案現況 | 建議 |
 | --- | --- | --- | --- |
-| 沒有例外的規則交給 hook／deny 規則，偏好留在文件 | S1 | 全部寫在文件 | **第二段做**（第 3 節的 R1～R5） |
-| 壓縮後用 SessionStart（`compact`）補回規則 | S2 | 沒有 | **第二段做**（繁體中文） |
-| 回覆完用 Stop hook 檢查 | S1、S2 | 沒有 | **第二段做**（英文多於中文就要求重寫） |
+| 沒有例外的規則交給 hook／deny 規則，偏好留在文件 | S1 | 全部寫在文件 | **已做**（第 3 節的 R1～R5，第 4 節） |
+| 壓縮後用 SessionStart（`compact`）補回規則 | S2 | 沒有 | **已做**（繁體中文） |
+| 回覆完用 Stop hook 檢查 | S1、S2 | 沒有 | **已做**（英文多於中文就要求重寫） |
 | `CLAUDE.md` 只寫 `@AGENTS.md` | S3 | 已經這樣 | 維持 |
 | AGENTS.md 短、指向其他文件 | S1、S6 | 81 行，指向 HANDOFF 第 6 節文件地圖 | 維持 |
 | 先寫會紅的測試、要 AI 拿出指令和輸出當證據 | S1、S9 | 已經是規則（`HANDOFF.md:47`） | 維持 |
@@ -180,7 +180,7 @@
 
 **怎麼讀**：「誰把關」有五種。
 
-- **hook**：Claude Code 的 hook，在 AI 動手前或回覆後由程式自動檢查（第二段做，做完在這欄標 ✅）。**只管得到 Claude Code**，Cursor、Codex、學習者自己在 VS Code 按的按鈕都管不到。
+- **hook**：Claude Code 的 hook，在 AI 動手前或回覆後由程式自動檢查（第 4 節）。**只管得到 Claude Code**，Cursor、Codex、學習者自己在 VS Code 按的按鈕都管不到。
 - **CI**：`.github/workflows/` 已經在檢查，沒過就不能合併（main 有 branch protection）。
 - **平台**：GitHub 的 branch protection、`.gitignore` 這類不靠 AI 自覺的設定。
 - **AI**：要 AI 讀懂情境自己判斷，機器判斷不了；寫在文件裡，靠 AI 遵守、靠 PR 審查抓。
@@ -192,11 +192,11 @@
 
 | # | 規則 | 出處 | 誰把關 | 為什麼這樣分 |
 | --- | --- | --- | --- | --- |
-| R1 | 和學習者對話一律用繁體中文（程式碼、指令、錯誤訊息、檔名照原文） | `AGENTS.md:60`、`docs/HANDOFF.md:28` | **hook**（第二段）+ AI | 對話被壓縮之後 AI 換成英文回、被學習者抓到過（`AGENTS.md:60` 的括號）。壓縮後 AI 只剩摘要，規則可能不在眼前，所以要在每次送出訊息、壓縮或接續之後再注入一次；回覆完能用「扣掉程式碼、網址、路徑後，中文字和英文字的比例」判斷，夾英文術語不會誤擋 |
-| R2 | 不改 `backend/migrations/versions/` 裡已存在的檔案（新增遷移可以） | `AGENTS.md:63`、`AGENTS.md:79` | **hook**（第二段） | 已經跑過的遷移被改了，正式資料庫不會重跑，各環境的資料表從此不一樣；CI 的 `alembic check` 只比對「最後的結構」，抓不到「改了舊檔」。看檔名就能判斷：那個資料夾、檔案已經存在、動作是寫入 |
-| R3 | 不碰 `.env`、任何含密鑰的東西；`.env` 永遠不進 git | `AGENTS.md:66`、`AGENTS.md:80` | `.gitignore`（平台）+ **hook**（第二段） | `.gitignore` 擋得住 `git add .`，擋不住 `git add -f`；而且 AI **讀**了 `.env`，密鑰就送進對話、到了外部服務，收不回來。檔名是 `.env` 或 `*.env`（`.env.example` 不算）就能判斷 |
-| R4 | git 不用 `--no-verify`、不做空 commit 繞過檢查 | `AGENTS.md:73` | **hook**（第二段） | 看指令就能判斷（`--no-verify`、`git commit -n`、`--allow-empty`），正常工作用不到，幾乎不會誤擋。本 repo 現在沒有 git hook，`--no-verify` 目前繞不過什麼；但規則是寫給「搬去別的專案」的模板用的，練習專案加了 pre-commit 就有用 |
-| R5 | main 一律走 PR，不 force push main | `docs/HANDOFF.md:130`（第 5 節第 6 條） | GitHub branch protection（平台）+ **hook**（第二段） | 伺服器端已經擋，hook 是在本機先擋、給一句中文說明，免得 AI 被拒之後想別的辦法繞。看指令就能判斷（`git push` 帶 `--force`／`-f`／`+main`，目標是 main） |
+| R1 | 和學習者對話一律用繁體中文（程式碼、指令、錯誤訊息、檔名照原文） | `AGENTS.md:60`、`docs/HANDOFF.md:28` | **hook ✅**（`zh-reminder.mjs`、`zh-stop-check.mjs`）+ AI | 對話被壓縮之後 AI 換成英文回、被學習者抓到過（`AGENTS.md:60` 的括號）。壓縮後 AI 只剩摘要，規則可能不在眼前，所以要在每次送出訊息、壓縮或接續之後再注入一次；回覆完能用「扣掉程式碼、網址、路徑後，中文字和英文字的比例」判斷，夾英文術語不會誤擋 |
+| R2 | 不改 `backend/migrations/versions/` 裡已存在的檔案（新增遷移可以） | `AGENTS.md:63`、`AGENTS.md:79` | **hook ✅**（`guard-files.mjs`） | 已經跑過的遷移被改了，正式資料庫不會重跑，各環境的資料表從此不一樣；CI 的 `alembic check` 只比對「最後的結構」，抓不到「改了舊檔」。看檔名就能判斷：那個資料夾、檔案已經存在、動作是寫入 |
+| R3 | 不碰 `.env`、任何含密鑰的東西；`.env` 永遠不進 git | `AGENTS.md:66`、`AGENTS.md:80` | `.gitignore`（平台）+ **hook ✅**（`guard-files.mjs`、`guard-shell.mjs`） | `.gitignore` 擋得住 `git add .`，擋不住 `git add -f`；而且 AI **讀**了 `.env`，密鑰就送進對話、到了外部服務，收不回來。檔名是 `.env` 或 `*.env`（`.env.example` 不算）就能判斷 |
+| R4 | git 不用 `--no-verify`、不做空 commit 繞過檢查 | `AGENTS.md:73` | **hook ✅**（`guard-shell.mjs`） | 看指令就能判斷（`--no-verify`、`git commit -n`、`--allow-empty`），正常工作用不到，幾乎不會誤擋。本 repo 現在沒有 git hook，`--no-verify` 目前繞不過什麼；但規則是寫給「搬去別的專案」的模板用的，練習專案加了 pre-commit 就有用 |
+| R5 | main 一律走 PR，不 force push main | `docs/HANDOFF.md:130`（第 5 節第 6 條） | GitHub branch protection（平台）+ **hook ✅**（`guard-shell.mjs`） | 伺服器端已經擋，hook 是在本機先擋、給一句中文說明，免得 AI 被拒之後想別的辦法繞。看指令就能判斷（`git push` 帶 `--force`／`-f`／`+main`，目標是 main） |
 
 ### 3.2 CI 或平台已經在檢查的
 
@@ -250,3 +250,58 @@
 | R41 | 只用免費方案，不買網域 | `docs/HANDOFF.md:126` |
 
 這一類沒有一條能做成 hook：都要看對話的內容和學習者的狀態。R1（繁體中文）是唯一能從回覆的文字直接判斷的帶人規則。
+
+## 4. Claude Code hook（`.claude/`）
+
+hook 是 Claude Code 在固定時間點自動執行的小程式：學習者送出訊息時、AI 要用工具之前、AI 回覆完之後。
+它不靠 AI 自覺，所以拿來守第 3 節裡「一定要遵守、能機械判斷、很少誤擋」的規則。格式照官方文件 <https://code.claude.com/docs/en/hooks>（2026-12-08 讀的）。
+
+### 4.1 有哪些
+
+| 腳本 | 什麼時候跑（事件／matcher） | 做什麼 | 規則 |
+| --- | --- | --- | --- |
+| `zh-reminder.mjs` | `UserPromptSubmit`（每次送出訊息）；`SessionStart` 的 `compact`、`resume`（壓縮、接續之後） | 在對話裡加一句「學習者讀繁體中文」 | R1 |
+| `zh-stop-check.mjs` | `Stop`（每次回覆完） | 扣掉程式碼區塊、行內程式碼、網址、路徑、引用、有數字的詞之後，英文單字至少 8 個、而且中文字不到英文單字的一半，就擋下來要它用繁體中文重寫。`stop_hook_active` 是 true（已經是被擋之後的重寫）就放行，不會無限迴圈 | R1 |
+| `guard-files.mjs` | `PreToolUse`：`Read`、`Edit`、`Write`、`NotebookEdit`、`Grep` | `.env`、`*.env`（`.env.example` 不算）讀寫都擋；`backend/migrations/versions/*.py` 已經在 `main` 或 `origin/main` 上的擋改寫（分支上剛產生的可以改） | R2、R3 |
+| `guard-shell.mjs` | `PreToolUse`：`Bash`、`PowerShell` | 擋 `--no-verify`、`git commit -n`、`git -c core.hooksPath=…`、`--allow-empty`；擋 force push 或刪除 `main`／`master`（自己的分支可以）；擋參數裡有 `.env` 檔的指令 | R3、R4、R5 |
+
+設計上的幾個決定：
+
+- **用 Node 寫、用 `node` 直接執行**（`"command": "node"`、`"args": [腳本]`），不經過 shell：Windows、Mac、雲端 Linux 都一樣。bash + `jq` 在 Windows 沒有 `jq` 時會什麼都不擋也不報錯（1.3）。
+- **指令照 shell 的規則拆開再看**，不比對整串字：引號裡是同一個參數、heredoc 的內容（commit 訊息）不看，所以 commit 訊息裡寫「不用 --no-verify」不會被擋；`git -C 目錄 push -f`、`bash -c "…"`、`$(…)` 也看得到。
+- **擋下時給理由和正確做法**（中文），Claude 才知道改用什麼，不會想別的辦法繞。
+- **hook 自己出錯（輸入壞掉、沒裝 git）就放行**：寧可漏擋一次，也不要卡住所有工作；規則的正本還在 `AGENTS.md`。
+- `.env` 原本打算用權限的 deny 規則（官方建議）擋檔案工具，最後統一用 hook：同一份程式能測試，也蓋得到 `Grep`、`NotebookEdit` 和指令。
+- 中文的門檻用現有文件校準過：`docs/` 等 14 份文件的 306 個中文章節全部放行（中文字／英文單字最低 1.8 倍，門檻是 0.5 倍）；官方的英文文件 330 段全部擋下。
+
+### 4.2 對學習者的影響
+
+- **AI 回了英文**：你會先看到那則英文回覆，接著 AI 自己用繁體中文重寫一次（Stop hook 是在回覆完之後才檢查，擋不住已經印出來的那則）。
+- **每次送出訊息**，對話裡多一句提醒（看不到，大約幾十個 token）。
+- **AI 被擋下時**，它會收到中文理由，改用正確做法；你不用做什麼。如果你真的要它做被擋的事（例如你自己決定要 force push main），要自己在終端機做，hook 只擋 AI。
+- **你自己的操作完全不受影響**：VS Code 的 commit、Sync 按鈕、你在終端機打的指令，都不經過 Claude Code 的 hook。
+- 第一次在一台電腦用 Claude Code 打開這個 repo，會跳「信任這個資料夾」的確認；按信任之後 hook 才會跑（官方的安全設計）。雲端 session 會直接讀。
+- 需要電腦上有 Node（`scripts/setup.ps1`、`setup.sh` 本來就會裝，前端要用）。
+
+### 4.3 管不到的
+
+- **Cursor、Codex 等其他工具**：hook 是 Claude Code 的功能。規則的正本是 `AGENTS.md`。
+- **練習專案 `ledger`**：hook 在這個 repo 的 `.claude/`，要的話整個資料夾搬過去（第 1 節的 skill 也一樣是各 repo 自己裝）。
+- **用指令改遷移檔**（`sed -i`、`rm`、`git checkout`）：`guard-files.mjs` 只看檔案工具；指令能寫檔案的方式太多，硬擋會誤擋，靠文件和 PR 審查。
+- **子代理的回覆**：Stop 只檢查主對話；子代理的報告是給主對話看的，不是給學習者看的。
+- **不是 force 的 `git push origin main`**：GitHub 的 branch protection 會擋，不重複做。
+- 指令裡**找**「.env」這幾個字（例如 `grep "\.env" docs`）會被當成碰到 `.env` 而擋下：理由裡會說改用 Grep 工具。這是刻意的取捨：`grep JWT backend/.env` 這種真的會讀到密鑰的指令長得一樣。
+
+### 4.4 怎麼測、怎麼暫時關
+
+- 測試（repo 根目錄）：`node --test ".claude/hooks/tests/*.test.mjs"`。每個 hook 都用假的輸入 JSON 測「該擋的擋、不該擋的放行」，CI 的 `hooks` job 在 Linux、Windows、macOS 各跑一次。
+- 在 Claude Code 裡打 `/hooks` 看現在掛了哪些。
+- 自己手動試一個：`echo '{"tool_name":"Bash","tool_input":{"command":"git push -f origin main"}}' | node .claude/hooks/guard-shell.mjs`（Windows PowerShell 把 `echo` 換成 `'...' |`）。
+- 暫時全部關掉：在 `.claude/settings.local.json`（不進 git）寫 `{"disableAllHooks": true}`，或啟動時加 `--settings '{"disableAllHooks": true}'`。官方沒有只關一個的開關。**關掉之前先想一下是不是誤擋**：誤擋就是 bug，照 `AGENTS.md`「修 bug 先寫會紅的測試」修。
+
+### 4.5 要加新的 hook
+
+1. 先在第 3 節的表確認它符合三個標準（一定要遵守、能機械判斷、很少誤擋）。偏好、要看語意的，留在文件。
+2. 先寫測試：該擋的、**不該擋的**（後者要更多，用真的會出現的指令或回覆）。
+3. 腳本放 `.claude/hooks/`，掛在 `.claude/settings.json`（`settings.test.mjs` 會檢查每支腳本都有掛、都有測試）；更新本節和第 3 節的「誰把關」。
+
