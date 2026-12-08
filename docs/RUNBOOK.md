@@ -111,13 +111,14 @@ uv run alembic upgrade head   # 再升回去
 1. 產生秘密：`uv run python -c "import secrets; print(secrets.token_hex(32))"`（在 `backend/`；或 PowerShell 的 `RandomNumberGenerator`），存到密碼管理器。**不要貼到對話、文件、commit 裡**
 2. Vercel → Settings → Environment Variables：`ORIGIN_SECRET`，環境勾 **Production** 和 **Preview** → Save
 3. Vercel → Deployments → 最上面那筆 Production → ⋯ → **Redeploy**，等到 **Ready**（環境變數改了要重新部署才生效）
-4. Render → Environment：`ORIGIN_SECRET`（同一個值）和 **`ORIGIN_SECRET_ENFORCE` = `false`**（只觀察：不對的請求照常放行、只記 log）→ Save，等部署完
-5. 開前端網址登入、重新整理一次。然後 Render → **Logs** 搜 `origin secret rejected`：
-   - **沒有**你剛才那幾個請求（路徑是 `/api/auth/...`、`/api/me`，時間對得上）：Vercel 帶對了，往下
-   - `reason=placeholder`：Vercel 送的是字面上的 `$ORIGIN_SECRET`，環境變數沒代進去：檢查第 2 步的名字、環境有沒有勾 Production、第 3 步有沒有做
-   - `reason=mismatch`：值不一樣：兩邊重新貼一次（前後空白後端會自動去掉）
-   - `reason=missing`：Vercel 沒帶這個標頭：`vercel.json` 的 `routes` 沒生效（先確認正式部署是 PR #148 之後的版本）
-   - 直接打 Render 的掃描器也會留下 `reason=missing`，看路徑和時間分辨
+4. Render → Environment：`ORIGIN_SECRET`（同一個值）和 **`ORIGIN_SECRET_ENFORCE` = `false`**（只觀察：不對的請求照常放行；照打 `false`，拼錯的話設定驗證不過、新版起不來）→ Save，等部署完
+5. 經過 Vercel 打一次，看回應標頭 `x-origin-secret-check`（只觀察模式才有）：`curl.exe -s -D - -o NUL https://jwt-auth-demo-zeta.vercel.app/api/me`（Mac 把 `NUL` 換成 `/dev/null`；也可以請 AI 打）
+   - `ok`：Vercel 帶對了，往下
+   - `placeholder`：Vercel 送的是字面上的 `$ORIGIN_SECRET`，環境變數沒代進去：檢查第 2 步的名字、環境有沒有勾 Production、第 3 步有沒有做
+   - `mismatch`：值不一樣，或 Vercel 的值是空的：兩邊重新貼一次。**Render 那邊的前後空白會自動去掉，Vercel 那邊不會**，貼的時候不要帶換行
+   - `missing`：Vercel 沒帶這個標頭：`vercel.json` 的 `routes` 沒生效（先確認正式部署是 PR #148 之後的版本）
+   - 沒有這個標頭：Render 還沒部署完，或 `ORIGIN_SECRET` 沒設上
+   - 不用翻 Render 的 Logs：log 同一類每分鐘只記一次，掃描器先打的話，自己的請求可能不會被記
 6. 確認沒問題後，Render 刪掉 `ORIGIN_SECRET_ENFORCE`（預設就是 true＝真的擋）→ Save，等部署完
 7. 驗證：
    - 直接打 Render：`curl.exe -s -o NUL -w "%{http_code}" https://jwt-auth-demo-backend.onrender.com/api/me` → `403`（Mac 把 `NUL` 換成 `/dev/null`）

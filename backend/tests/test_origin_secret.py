@@ -211,3 +211,42 @@ async def test_只觀察模式也會拿掉標頭(monkeypatch):
         r = await c.get("/api/echo", headers={HEADER_NAME: "wrong"})
     assert r.status_code == 200
     assert HEADER_NAME not in r.json()["headers"]
+
+
+@pytest.mark.parametrize(
+    ("headers", "check"),
+    [
+        ({HEADER_NAME: SECRET}, "ok"),
+        ({}, "missing"),
+        ({HEADER_NAME: "$ORIGIN_SECRET"}, "placeholder"),
+        ({HEADER_NAME: "wrong"}, "mismatch"),
+    ],
+)
+async def test_只觀察模式_回應標頭直接告訴你結果(client, configured, monkeypatch, headers, check):
+    # PR #150 審查：log 每分鐘一次，掃描器先打的話，自己那次經過 Vercel 的請求不會被記，
+    # 「log 裡沒有＝Vercel 帶對了」會判斷錯、切成真的擋又停站。只觀察模式把結果放進回應標頭，
+    # 從外面打一次正式網址就知道，不用翻 log、也不會被別人的請求干擾。真的擋的時候不加（不給外人看）
+    monkeypatch.setattr(settings, "origin_secret_enforce", False)
+    r = await client.get("/api/me", headers=headers)
+    assert r.status_code == 401
+    assert r.headers.get("x-origin-secret-check") == check
+
+
+async def test_真的擋的時候不加檢查結果標頭(client, configured):
+    r = await client.get("/api/me", headers={HEADER_NAME: SECRET})
+    assert "x-origin-secret-check" not in r.headers
+    r = await client.get("/api/me")
+    assert "x-origin-secret-check" not in r.headers
+
+
+async def test_log的路徑截短並轉義_不能偽造多行log(client, configured, caplog, monkeypatch):
+    # 路徑是攻擊者能控制的（%0a 解碼成換行），文字格式的 log 直接寫進去就能偽造一行假的紀錄
+    import origin_secret
+
+    monkeypatch.setattr(origin_secret, "_last_logged", {})
+    with caplog.at_level("WARNING", logger="app"):
+        await client.get("/api/x%0aFAKE" + "a" * 500)
+    record = next(rec for rec in caplog.records if "origin secret" in rec.getMessage())
+    path = record.__dict__["path"]  # extra 加的欄位掛在 record 上
+    assert "\n" not in path
+    assert len(path) <= 210
