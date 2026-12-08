@@ -24,7 +24,7 @@ import logging
 from datetime import UTC, datetime
 
 from sqlalchemy.ext.asyncio import AsyncEngine
-from sqlmodel import col, delete
+from sqlmodel import col, delete, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from database import engine
@@ -36,10 +36,20 @@ CLEANUP_INTERVAL_SECONDS = 6 * 3600
 
 
 async def delete_expired_refresh_tokens(session: AsyncSession) -> int:
-    """刪掉所有人已過期的 refresh token，回傳刪了幾張（會 commit）"""
-    result = await session.exec(
-        delete(RefreshToken).where(col(RefreshToken.expires_at) < datetime.now(UTC))
+    """刪掉所有人已過期的 refresh token，回傳刪了幾張（會 commit）
+
+    別的交易正鎖著的票先跳過（FOR UPDATE SKIP LOCKED），不等它：
+    登入、登出這些請求是「先鎖使用者、再照 user_id / family_id 索引的順序鎖票」（routes/auth.py 的 lock_user）；
+    這裡沒有鎖使用者，整張表掃、照資料在磁碟上的順序鎖票。兩邊鎖同一個人的幾張票，順序可能剛好相反，
+    各拿一張、互相等（deadlock），Postgres 會中止其中一個：那個登入或登出就是 500。
+    清理從來不等別人的鎖，就不可能和別人互相等。跳過的票不是被那個請求刪掉，就是下一輪再清
+    """
+    expired = (
+        select(RefreshToken.id)
+        .where(col(RefreshToken.expires_at) < datetime.now(UTC))
+        .with_for_update(skip_locked=True)
     )
+    result = await session.exec(delete(RefreshToken).where(col(RefreshToken.id).in_(expired)))
     await session.commit()
     return result.rowcount
 

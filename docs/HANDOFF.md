@@ -61,7 +61,7 @@
   - **C13**：`frontend/src/app/router.tsx` 沒有 `errorElement`，頁面一出錯就是一片空白
   - **D4**：`RUNBOOK.md` 加一條：Dependabot 的 PR 被自己重新安裝套件取代時，要在 PR 說明寫「合併後請關掉 #N」。Dependabot 不會自己關（#136 合併後 #111 就沒被關掉）
   - 同一個 PR 也要更新本節最後「最近一次確認」那句
-  - **做完的結果**（2026-12-08，PR #141，每個 commit 在舊程式上怎麼紅寫在 PR 說明）：B1 分兩個 commit（連不上顯示重試；refresh 130 秒、等鎖 160 秒逾時），C6 的 `initializeAuth`「連不上」那種放在 B1 的 commit；B3、C8、C9 的測試在新檔 `backend/tests/test_repo_config.py`；C8 的 SHA 取自本 repo 自己的 Actions log（沒去讀 action 的 repo），註解只寫到大版本（`# v7`）；C9 是拿掉 `target-version`，讓 ruff 自己讀 `requires-python`；C12 是新模組 `token_cleanup.py`（啟動時清一次、之後每 6 小時，設定 `REFRESH_TOKEN_CLEANUP`）；C13 實際上不是全白，是 React Router 內建的英文 `Unexpected Application Error!` 加整段 stack。C15 確認過、不用註明：`infra/k8s/base/deployment.yaml` 用 `command` 蓋掉 Dockerfile 的 CMD、只跑 uvicorn，遷移只在 `migrate-job.yaml` 的 Job 跑一次，兩個檔案的註解都寫了。B2 註明在第 9 節
+  - **做完的結果**（2026-12-08，PR #141，每個 commit 在舊程式上怎麼紅寫在 PR 說明）：B1 分兩個 commit（連不上顯示重試；refresh 130 秒、等鎖 160 秒逾時），C6 的 `initializeAuth`「連不上」那種放在 B1 的 commit；B3、C8、C9 的測試在新檔 `backend/tests/test_repo_config.py`；C8 的 SHA 取自本 repo 自己的 Actions log（沒去讀 action 的 repo），註解只寫到大版本（`# v7`）；C9 是拿掉 `target-version`，讓 ruff 自己讀 `requires-python`；C12 是新模組 `token_cleanup.py`（啟動時清一次、之後每 6 小時，設定 `REFRESH_TOKEN_CLEANUP`；獨立審查抓到它沒照「先鎖使用者」的順序，可能和登入、登出互相等，改成跳過別人鎖著的票，另一個 commit）；C13 實際上不是全白，是 React Router 內建的英文 `Unexpected Application Error!` 加整段 stack。C15 確認過、不用註明：`infra/k8s/base/deployment.yaml` 用 `command` 蓋掉 Dockerfile 的 CMD、只跑 uvicorn，遷移只在 `migrate-job.yaml` 的 Job 跑一次，兩個檔案的註解都寫了。B2 註明在第 9 節
   - **C5 的查證結果**（2026-12-08。這個容器連不到 vercel.com，來源是搜尋引擎摘錄的 Vercel 文件和 Vercel 在 GitHub 上的原始碼，**還沒在真的部署上試過**；等學習者決定做不做）：
     1. 怎麼加：`vercel.json` 的 `routes` 加 `transforms`（`"type": "request.headers"`、`"op": "set"`）。新的 `rewrites` 只能改路徑、加不了請求標頭。另一條路是 Routing Middleware（專案根目錄的 `middleware.ts`，不是 Next.js 也能用，`@vercel/functions` 的 `rewrite(url, { request: { headers } })`）
     2. 免費方案：transforms 所有方案都能用，不跑程式、不計費；Middleware 所有方案都能用，但算 Fluid compute 的額度（Hobby 每月 100 萬次呼叫、4 小時 Active CPU）
@@ -227,6 +227,6 @@
 - 【2026-12 已修】**前端沒有任何安全標頭**：`frontend/vercel.json` 加了 CSP（只准自己的網域、不准 inline script 和 `eval`）、`X-Frame-Options: DENY`、`nosniff` 等。zod 4 預設會用 `new Function` 探測，CSP 下會被擋（不影響功能但 Console 有紅字），`src/schemas/zodConfig.ts` 關掉它。**Vercel 實際送出的標頭只能部署後從外面看**（`RUNBOOK.md` 第 0 節第 3 步）；本機與 CI 用 `npm run preview` 套同一份標頭驗（`e2e/security-headers.spec.ts`）
 - 【2026-12 已修】**表單的無障礙**：欄位原本只有 placeholder、沒有 label，錯誤訊息沒接到欄位上，按鈕在填好之前是灰的（鍵盤跳不到、螢幕閱讀器不知道為什麼不能按）。現在每個欄位有 label（`ui.tsx` 的 `TextField`），錯誤用 `aria-describedby` 接上、`aria-invalid` 標紅、出現時會念（`role="alert"`），按下去才驗證並把游標移到第一個錯的欄位。e2e 改用 `getByLabel` 找欄位
 - 免費方案的條款會變；查證表在 `PLAN-INFRA.md` 第 8 節（2026-10-12 與 10-22 的結果）。
-- 各關卡文件裡的「測試有幾個」是當時的數字（關卡 4 寫 34、關卡 11 寫 39、關卡 13 寫 42、關卡 17 寫 51、關卡 19 寫 52、關卡 24 起 67、PR #115 起 70、2026-12 起 92、2026-12 批次 3 起 118、批次 4 起 149；前端關卡 16 寫 11、2026-12 起 16、批次 3 起 32、批次 4 起 52），以 `uv run pytest -q`、`npm test` 的輸出為準。
+- 各關卡文件裡的「測試有幾個」是當時的數字（關卡 4 寫 34、關卡 11 寫 39、關卡 13 寫 42、關卡 17 寫 51、關卡 19 寫 52、關卡 24 起 67、PR #115 起 70、2026-12 起 92、2026-12 批次 3 起 118、批次 4 起 150；前端關卡 16 寫 11、2026-12 起 16、批次 3 起 32、批次 4 起 52），以 `uv run pytest -q`、`npm test` 的輸出為準。
 - `LEARNING.md` 的「驗證方式」是寫給人自己照著做的清單，不是帶做腳本；帶做用 `COACHING.md`。兩邊若對不上，以現在的程式為準，修 `COACHING.md`，`LEARNING.md` 只加註記。
 - 這份文件的第 2 節會過期。每次合併 PR、換工具、進度變，都要更新它。
