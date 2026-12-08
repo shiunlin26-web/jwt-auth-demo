@@ -27,6 +27,7 @@ frontend/src/       React + Vite。api/（axios、TanStack Query 快取）、aut
 infra/              關卡 21～24 的基礎設施：compose.yaml（profiles：observability、messaging）、k8s/（kustomize）、prometheus/、grafana/、otel/。搬登入模板可以不搬
 backend/            另有 metrics.py（/metrics）、tracing.py（OpenTelemetry）、outbox.py + worker.py + consumer.py（transactional outbox、Kafka）、token_cleanup.py（定期清過期的 refresh token）
 render.yaml         Render 後端設定；frontend/vercel.json：Vercel 轉發 /api 到 Render
+.claude/            Claude Code 的 hook：settings.json（掛在哪些事件）、hooks/（Node 寫的腳本與測試）。說明在 docs/AI-WORKFLOW.md 第 4 節
 ```
 
 所有 API 都在 `/api` 底下。前端只打自己網域的 `/api`，本機由 Vite 代理、正式由 Vercel 代理，**不要**讓前端直接打後端網址（會跨站，cookie 失效）。
@@ -53,6 +54,9 @@ uv run alembic check           # models.py 和遷移檔是否一致
 # 前端（在 frontend/）
 npm ci && npm run dev
 npm run format && npm run lint && npm run typecheck && npm test && npm run build
+
+# Claude Code hook 的測試（在 repo 根目錄；CI 在 Linux、Windows、macOS 都跑）
+node --test ".claude/hooks/tests/*.test.mjs"
 ```
 
 ## 慣例
@@ -62,10 +66,12 @@ npm run format && npm run lint && npm run typecheck && npm test && npm run build
 - 程式裡的註解用中文，說「為什麼」不說「做什麼」；新加的東西標 `【關卡 N】`。
 - 改了 `models.py` **一定**要產生遷移檔；不手改既有的遷移檔；不用 `create_all`。
 - 改了 `pyproject.toml` 要跑 `uv sync` 並把 `uv.lock` 一起 commit；改了 `package.json` 要把 `package-lock.json` 一起 commit。
-- 推之前本機跑：`uv run ruff format .`、`uv run ruff check .`、`uv run pyright`、`uv run pytest -q`、`npm run format`、`npm run lint`、`npm run typecheck`、`npm test`、`npm run build`。
+- 推之前本機跑：`uv run ruff format .`、`uv run ruff check .`、`uv run pyright`、`uv run pytest -q`、`npm run format`、`npm run lint`、`npm run typecheck`、`npm test`、`npm run build`；改了 `.claude/` 再加 `node --test ".claude/hooks/tests/*.test.mjs"`。
 - `.env` 永遠不進 git；密鑰只放平台的環境變數。
 - **架構與程式碼以現代開發的專業水準為準**。這是教學模板，但教學註解是加在專業程式碼上，不是降低標準的理由：型別檢查、格式化、lint、測試、CI 全綠才合併；安全與效能細節照正式專案做。
 - **會碰到付費門檻的事，動手前先說**。部署平台的設定、第三方服務的方案，只要可能跳出付費頁，先告訴學習者「這步可能要錢，免費替代是＿＿」，由他決定。已知邊界列在 `docs/HANDOFF.md` 第 5 節第 11 條。
+
+- **有 Claude Code hook 把關的規則**（`.claude/settings.json`，說明與規則分類在 `docs/AI-WORKFLOW.md` 第 3、4 節）：回覆用繁體中文、不碰 `.env`、不改已經合併到 main 的遷移檔、git 不用 `--no-verify` 和空 commit、不 force push 或刪除 main。**hook 只管得到 Claude Code**，Cursor、Codex 等其他工具管不到，所以規則的正本還是這份文件；被 hook 擋下時，照理由裡寫的正確做法做，不要找別的路繞過去。
 
 ## AI 在練習專案裡的規則（也適用這裡）
 
