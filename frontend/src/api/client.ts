@@ -168,9 +168,13 @@ function formatDetail(detail: unknown): string {
 export function getErrorMessage(error: unknown): string {
   // axios 的錯誤：後端有回應的話，從回應內容的 detail 取訊息
   if (axios.isAxiosError<{ detail?: unknown }>(error)) {
-    // 【修正 2026-12】逾時：axios 的原文是英文的「timeout of 130000ms exceeded」，使用者看不懂
-    if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT")
-      return "伺服器太久沒有回應，請稍後再試一次";
+    // 【修正 2026-12】逾時：axios 的原文是英文的「timeout of 130000ms exceeded」，使用者看不懂。
+    // ECONNABORTED 不只代表逾時：瀏覽器中斷請求（重新整理、換頁）也是它，訊息是「Request aborted」，
+    // 所以要看訊息裡有沒有 timeout（ETIMEDOUT 只有開了 axios 的 clarifyTimeoutError 才會出現）
+    const timedOut =
+      error.code === "ETIMEDOUT" ||
+      (error.code === "ECONNABORTED" && /timeout/i.test(error.message));
+    if (timedOut) return "伺服器太久沒有回應，請稍後再試一次";
     const detail = error.response?.data?.detail;
     if (detail !== undefined) return formatDetail(detail);
     return error.message; // 沒有回應（例如網路斷線、後端沒開）

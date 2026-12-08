@@ -5,6 +5,7 @@
  * 按鈕就一直停在「登入中...」，使用者不知道該等還是重來。
  * 逾時和 refresh 一樣不能短：Render 冷啟動 30～60 秒、Vercel 等外部網址最多 120 秒（之後回 502）。
  */
+import { AxiosError } from "axios";
 import { http, HttpResponse, delay } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "../test/server";
@@ -55,4 +56,12 @@ describe("註冊、登入、登出不會無限等下去", () => {
       expect(getErrorMessage(result.error)).toBe("伺服器太久沒有回應，請稍後再試一次");
     });
   }
+});
+
+it("瀏覽器中斷請求（重新整理、換頁）也是 ECONNABORTED，但不是逾時：不能說伺服器太久沒回應", () => {
+  // axios 的 xhr adapter：逾時是「timeout of Nms exceeded」，瀏覽器中斷是「Request aborted」，代碼都是 ECONNABORTED
+  const aborted = new AxiosError("Request aborted", AxiosError.ECONNABORTED);
+  expect(getErrorMessage(aborted)).not.toBe("伺服器太久沒有回應，請稍後再試一次");
+  const timedOut = new AxiosError("timeout of 130000ms exceeded", AxiosError.ECONNABORTED);
+  expect(getErrorMessage(timedOut)).toBe("伺服器太久沒有回應，請稍後再試一次");
 });
