@@ -1,4 +1,4 @@
-"""【修正 2026-12】文件跟得上程式：列檔案清單的文件不能漏檔、故障演練的 patch 要套得上
+"""【修正 2026-12】文件跟得上程式：列檔案清單的文件不能漏檔、故障演練的 patch 要套得上、遷移編號要是最新的
 
 文件寫錯不會讓任何東西變紅。2026-12 加了 origin_secret.py、security_headers.py、token_cleanup.py、
 ErrorPage.tsx 等檔案，搬家清單（docs/CHAIN.md 附錄 A）沒跟著加：照清單搬，後端 import 不到、起不來；
@@ -130,3 +130,32 @@ def test_故障演練的patch套得上(tmp_path):
         if result.returncode != 0:
             broken[patch] = result.stderr.strip()
     assert not broken, f"套不上的 patch：{broken}"
+
+
+# ---------- 文件裡的遷移編號 ----------
+
+
+def test_文件裡的遷移編號跟得上():
+    # 帶做、導覽、維運文件會寫「下一個遷移用幾號」和「/api/health 的 migration 會是幾號」。
+    # 加了新的遷移，這些就過時了，照著打會和既有的編號撞號（2026-12：0009 被 token_version 用掉之後，
+    # COACHING、TOUR 還叫人用 --rev-id 0009 練習，alembic 只發警告、遷移鏈變成循環）。
+    # 紅了就把這幾份文件裡的編號改成新的。LEARNING.md 是歷史紀錄（只加註記）；
+    # CHAIN.md、PLAN-FULLSTACK.md 講的是新專案（從 0001 開始），都不檢查
+    versions = tracked(":(glob)backend/migrations/versions/*.py")
+    latest = max(Path(path).name[:4] for path in versions)
+    assert latest.isdigit()
+    next_id = f"{int(latest) + 1:04d}"
+    wrong = []
+    for doc in ("docs/TOUR.md", "docs/COACHING.md", "docs/RUNBOOK.md"):
+        text = (REPO / doc).read_text(encoding="utf-8")
+        wrong += [
+            f"{doc}：--rev-id {rev}（下一個是 {next_id}）"
+            for rev in re.findall(r"--rev-id (\d{4})", text)
+            if rev != next_id
+        ]
+        wrong += [
+            f'{doc}："migration":"{rev}"（最新的是 {latest}）'
+            for rev in re.findall(r'"migration":\s*"(\d{4})"', text)
+            if rev != latest
+        ]
+    assert not wrong, "文件裡的遷移編號過時了：\n" + "\n".join(wrong)
