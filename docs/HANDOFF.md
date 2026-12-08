@@ -71,6 +71,19 @@
     6. 還不確定、做之前要用一次 preview 部署確認的：`set` 會不會蓋掉訪客自己帶的同名標頭（文件說會，原始碼的註解寫「沒有才設」，自己帶一個假的秘密標頭打過去、看後端收到什麼）；`routes` 在的時候回應的安全標頭還在不在
     7. 附帶確認：Vercel 等外部網址最多 120 秒、之後回 502（`ROUTER_EXTERNAL_TARGET_ERROR`），B1 的逾時照這個設
   - 決定不做：B2（k8s 跑兩個副本時，每個帳號的失敗上限實際是兩倍，因為次數存在各副本的記憶體；Render 只跑一台。在第 9 節註明一句即可）、B4（重複使用偵測不加寬限期，加了等於讓被偷的舊票那幾秒也能用）、C14（email 重複註冊回 400 不改成 409）、C15（k8s 多副本同時跑遷移；`infra/k8s/base/migrate-job.yaml` 已經改用 Job，先確認再決定要不要註明）、D1（`deploy.yml` 維持選配）、D2（公開 repo 60 天沒活動排程會停，註解已寫怎麼重開）、D3（#136 的說明是歷史紀錄不改）、D5（actionlint 先不跑）
+- **批次 4 之後注意到、還沒做的**（2026-12-08 記，學習者還沒決定做不做；AI 做批次 4 時看到、但不在範圍內，只記不做）：
+  1. `docs/DEBUGGING.md` 第 56 行寫冷啟動時「Vercel 回 504」；Vercel 等外部網址的上限是 120 秒、逾時回 **502**（上面 C5 查證結果第 7 點）
+  2. `infra.yml` 的 `paths` 只有 `frontend/src/**`，沒有 `frontend/index.html`、`frontend/public/**`、`frontend/tsconfig*.json`：只改 `index.html` 的 PR（例如加一段 inline script，正式環境的 CSP 會擋）不會跑 e2e。ci.yml 沒有 CSP 檢查（批次 4 獨立審查也提到）
+  3. 只有 refresh 有逾時（B1）；`api/auth.ts` 的註冊、登入、登出（`publicApi.post`）沒有，伺服器卡住時按鈕會一直停在「登入中...」
+  4. 「連不上伺服器」畫面（`auth/ServerUnreachable.tsx`）不會自己重試，要使用者按
+  5. refresh 端點如果因為 bug 一直回 500，使用者會一直停在重試畫面、到不了登入頁：這是 B1「只有 401 才算沒登入」的取捨（批次 4 獨立審查也提到；目前 `routes/auth.py` 的 refresh 沒有會一直回 4xx／5xx 的路徑）
+  6. `refreshtoken.expires_at` 沒有索引：定期清理是整張表掃，表很大（幾百萬列）時再加（`token_cleanup.py` 的說明有寫）
+  7. `LEARNING.md` 關卡 3 寫的是「登入時順便清過期的票」，沒有加註「2026-12 起也會定期清所有人的」（只寫在第 9 節）
+  8. 最外層的錯誤頁（`AppLayout` 自己出錯時）沒有測試，`app/router.test.tsx` 只測了頁面那一層
+  9. C8 的版本註解只寫到大版本（`# v7`），沒寫到 `v7.x.y`
+  10. 沒有測試檢查 pyright 的 Python 版本、`.python-version`、Dockerfile 三者一致（批次 4 審查時確認都是 3.13）
+  11. `backend/tests/test_token_cleanup.py` 結束時 `task.cancel()` 沒有 await 那個 task：目前沒有警告、也不會不穩定
+  - 第 12 條「線上網站從雲端環境驗證不了」已經解決：雲端 session 選 `jwt-auth-demo` 環境就連得到（第 2 節最後）
 
 接手時先確認三件事：`git log --oneline -5` 的最新 commit 是哪一關、CI 是綠的（GitHub Actions 分頁）、線上 `/api/health` 的 `db` 是 `ok`、**`version` 是 main 最新的 commit、`migration` 是最新的遷移**（學習者的電腦要開瀏覽器看；雲端 session 選 **`jwt-auth-demo` 環境**就能自己用 `curl`、Playwright 確認，它只放行 `jwt-auth-demo-backend.onrender.com` 和 `jwt-auth-demo-zeta.vercel.app`，選 Default 環境連不到）。只看 `db` 不夠：2026-10-28～12-07 線上停在舊版，`db` 一直是 `ok`（第 9 節）。每天的 Live version workflow 也會比對，Actions 分頁看它是不是綠的。最近一次確認：2026-12-08，批次 4（PR #141）合併後。`/api/health` 直接打 Render、經過 Vercel 都是 `version` `e6a098e`（#141 的合併 commit）、`migration` `0009`、`db` `ok`（學習者看過，AI 在 `jwt-auth-demo` 環境也用 `curl` 確認）；Render Logs 沒有 `refresh token cleanup failed`（學習者看）；AI 用 Playwright 在正式網站註冊測試帳號 `claude-check-20261208@example.com`，跑註冊、登入、重新整理（首頁和帳號設定頁）、登出，都正常，Console 只有沒登入時 refresh 回 401 的 `Failed to load resource`（正常），沒有 `Refused to ...`。那個測試帳號的密碼是隨機產生、沒留下來，沒有人登得進去；要刪就在 Neon 刪掉 `user` 表那一列（登出時 refresh token 已經刪了）。Mozilla HTTP Observatory 這次沒重掃：#141 沒改 `vercel.json`，上一次 A+ 是 PR #139 合併後。
 
