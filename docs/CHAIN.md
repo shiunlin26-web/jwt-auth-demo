@@ -444,7 +444,7 @@
 
 ### 搬家後第一次要做的外部步驟
 
-1. Neon：和本 repo 一樣開**兩個**專案（`<題目>-prod` 給 Render，本機不碰；`<題目>` 給本機的 `DATABASE_URL`），連線字串改成 `postgresql+asyncpg://`、`ssl=require`；測試資料庫在本機那個專案裡另建（SQL Editor 跑 `CREATE DATABASE <題目>_test;`，填 `TEST_DATABASE_URL`）。為什麼分兩個：`HANDOFF.md` 第 7 節
+1. Neon：和本 repo 一樣開**兩個**專案（`<題目>-prod` 給 Render，本機不碰；`<題目>` 給本機的 `DATABASE_URL`），連線字串改成 `postgresql+asyncpg://`、`ssl=require`；測試資料庫在本機那個專案裡另建（SQL Editor 跑 `CREATE DATABASE <題目>_test;`，填 `TEST_DATABASE_URL`）。為什麼分兩個：本機會退遷移、清表、做 SQL 實驗，分開之後這些都碰不到正式資料，`.env` 裡也不會出現正式庫的密碼（`LEARNING.md` 關卡 10「開始前」第 1 步；兩個專案現在的名稱在 `HANDOFF.md` 第 7 節）
 2. GitHub：開 repo，推上去，確認 CI 綠
 3. Render：New → Blueprint → 選 repo → 填 `DATABASE_URL`、`JWT_SECRET` → 等 Deploy live → 開 `/api/health`
 4. Vercel：Import repo，Root Directory 設 `frontend`，**先**把 `vercel.json` 的 Render 網址改好再 Import（`DEBUGGING.md` 有為什麼）
