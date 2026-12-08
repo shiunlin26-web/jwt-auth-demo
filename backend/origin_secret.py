@@ -20,6 +20,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from config import settings
+from security_headers import API_SECURITY_HEADERS
 
 HEADER_NAME = "x-origin-secret"
 _HEADER = HEADER_NAME.encode("latin-1")
@@ -72,7 +73,8 @@ class OriginSecretMiddleware:
             response = JSONResponse(
                 {"detail": "Forbidden"},
                 status_code=403,
-                headers={"Cache-Control": "no-store"},
+                # 在最外層，不經過 main.py 的 log_requests，安全標頭自己加
+                headers={"Cache-Control": "no-store", **API_SECURITY_HEADERS},
             )
             await response(scope, receive, send)
             return

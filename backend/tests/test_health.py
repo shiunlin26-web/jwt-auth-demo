@@ -128,3 +128,33 @@ async def test_API回應都帶安全標頭(client, method, path):
     res = await getattr(client, method)(path)
     for name, value in API_SECURITY_HEADERS.items():
         assert res.headers.get(name) == value, (path, name)
+
+
+async def test_開發環境的docs頁不能被全擋(client):
+    # /docs（Swagger UI）是 HTML，要從 CDN 載 JS、跑 inline script；套上 API 用的 CSP default-src 'none' 會變空白頁。
+    # 安全標頭只加在 /api 底下（測試是 development，/docs 是開的；正式環境本來就沒有 /docs）
+    r = await client.get("/docs")
+    assert r.status_code == 200
+    assert "default-src 'none'" not in r.headers.get("content-security-policy", "")
+
+
+async def test_500的回應也帶安全標頭(monkeypatch):
+    # 500 由最外層的 ServerErrorMiddleware 處理（main.py 的 unhandled_error），不經過 log_requests 加標頭的那段
+    monkeypatch.setattr(settings, "enable_debug_endpoints", True)
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as c:
+        r = await c.get("/api/_boom")
+    assert r.status_code == 500
+    for name, value in API_SECURITY_HEADERS.items():
+        assert r.headers.get(name) == value, name
+
+
+async def test_403的回應也帶安全標頭(client, monkeypatch):
+    # origin_secret.py 在最外層，擋下時也不經過 log_requests
+    from pydantic import SecretStr
+
+    monkeypatch.setattr(settings, "origin_secret", SecretStr("a" * 64))
+    r = await client.get("/api/me")
+    assert r.status_code == 403
+    for name, value in API_SECURITY_HEADERS.items():
+        assert r.headers.get(name) == value, name
