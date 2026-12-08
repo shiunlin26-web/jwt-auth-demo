@@ -48,6 +48,7 @@
   - 區塊的做法（學習者要的）：每塊給參考程式、預先寫好的這塊的測試、一頁說明（解決什麼問題、關鍵的 20 行、常見的錯）、檢查清單。流程：讀參考 → **關掉參考自己寫**（卡住先給提示，不行再給那幾行）→ 跑提供的測試 → 和參考逐條對照 → push 後 AI 用審 PR 的方式審 → 隔天抽考 5 分鐘。記帳功能的參考程式用「同一個寫法、不同的東西」（參考寫筆記的增刪查改，他寫帳戶）。第一堂先摸底一小時：不看筆記答幾題，再從空檔案寫一個會查資料庫的端點。
   - 留到新專案當功能自己設計，不在本 repo 修：C1 帳號生命週期（忘記密碼、Email 驗證、停用帳號；註冊會透露某個 email 有沒有註冊過）；C2 密碼雜湊改 Argon2id、檢查外洩密碼、調參數後登入時重新雜湊；C3 前端型別從 OpenAPI 產生、固定的錯誤碼；C4 換票與撤銷抽成 `auth/service.py`、資料庫 session 設 `expire_on_commit=False`。
   - E 項目（舊的 `ledger`）：E1 有 5 個 Dependabot PR 開著，每週的 Audit 從 11-16 起一直紅；E2 `AGENTS.md` 的「結構」沒填等小事（要封存就不用管）；E3 新專案也叫 `ledger` 的話，舊的先改名（例如 `ledger-v1`）再封存（Archive），Dependabot 和 Actions 會停。AI 的建議是改名後封存。
+  - **E 項目已處理（2026-12-08）**：學習者決定**刪除**（不是封存）舊的 `ledger`：GitHub repo 和 Neon 專案 `ledger` 都刪了（沒有部署到 Render、Vercel）。新練習專案的名字沒有限制。同日 Vercel 的 PR 留言也在專案 Settings → Git 關掉了（每個 PR 都會寄信；預覽部署和檢查照常）；研究用的 `jwt-auth-demo-research` 環境學習者決定先留著
 - **批次 4（2026-12-08 做完，PR #141；2026-12-07 學習者同意範圍）**：一個問題一個 commit，全部放一個 PR，CI 全綠由 AI 合併（第 5 節第 15 條）。每個修正先寫會紅的測試、在舊程式上確認紅了才修；改到既有測試的要在 PR 說明寫清楚是規格改了。編號是 2026-12-07 給學習者的清單上的編號，跟他講時照用：
   - **B1**：（1）網頁剛打開時，refresh 遇到網路錯誤或 5xx（例如 Render 冷啟動），`auth/authService.ts` 的 `initializeAuth` 一律當成沒登入、顯示登入頁，其實 cookie 還有效。改成顯示「連不上伺服器」加重試按鈕，不顯示登入頁；只有 refresh 回 401 才是沒登入（`api/client.ts` 的 `postRefresh` 已經這樣分，網路錯誤和 5xx 會往外丟）。（2）`client.ts` 跨分頁換票的 `navigator.locks` 沒有逾時，一個分頁的 refresh 卡住，其他分頁會一直等。refresh 請求加 timeout，等鎖加 `signal: AbortSignal.timeout(...)`。逾時不能太短：伺服器可能已經換了票、瀏覽器卻沒收到新 cookie，下次拿舊票會被當成重複使用，整次登入作廢；所以要比冷啟動（30～60 秒，`DEBUGGING.md`）長。Vercel 轉發到外部網址的上限是 120 秒，逾時回 502（Vercel 文件，12-08 查）。只加逾時、不做（1）的話，冷啟動時被當成登出的情況會更多，所以兩件一起做
   - **B3**：`.github/workflows/infra.yml` 的 `paths` 沒有 `frontend/src/**`，只改前端程式的 PR 不會跑 e2e。加進去（公開 repo 不計分鐘）
@@ -180,7 +181,7 @@
 | 服務 | 用途 | 位置 / 名稱 | 登入方式 |
 | --- | --- | --- | --- |
 | GitHub | 程式碼、CI、branch protection | `shiunlin26-web/jwt-auth-demo`，預設分支 `main` | 學習者帳號 |
-| GitHub | **練習專案** | `shiunlin26-web/ledger`（公開，2026-11-05 開），VM 上在 `C:\Users\sandbox\Desktop\ledger`；它自己的 Neon 專案也叫 `ledger`（本機 `neondb`、測試 `ledger_test`） | 學習者帳號 |
+| GitHub | **練習專案** | 舊的 `shiunlin26-web/ledger` 與它的 Neon 專案 `ledger` 已在 2026-12-08 刪除；新的練習專案還沒開（名字由學習者決定） | 學習者帳號 |
 | Render | 後端（Docker） | 服務 `jwt-auth-demo-backend`，新加坡區，`render.yaml` 描述；網址 `https://jwt-auth-demo-backend.onrender.com` | GitHub 登入 |
 | Vercel | 前端 | 專案 Root Directory 是 `frontend`，`frontend/vercel.json` 做 rewrites | GitHub 登入 |
 | Neon | Postgres | **兩個專案**（關卡 10 決定正式與開發分開）：`jwt-auth-demo-prod` 的 `neondb` 給 Render（連線字串填在 Render 的 `DATABASE_URL`，本機不碰）；`jwt-auth-demo` 的 `neondb` 是本機 `DATABASE_URL`、`jwtdemo_test` 是本機 `TEST_DATABASE_URL`（pytest 會清空）。SQL Editor 要先選對專案和資料庫 | GitHub 登入 |
