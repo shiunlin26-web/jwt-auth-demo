@@ -146,7 +146,7 @@
 | --- | --- | --- | --- |
 | `README.md` | 這個專案展示了什麼、怎麼裝、怎麼跑、專案結構、API 一覽、Token 設計 | 第一次跑起來 | 改安裝步驟時 |
 | `CLAUDE.md` | 只有一行 `@AGENTS.md`，讓 Claude 讀同一份規矩 | 不用看 | 不改 |
-| `scripts/setup.ps1`、`setup.sh`、`doctor.ps1`、`doctor.sh` | 乾淨機器一鍵建置（裝工具、拉程式、裝套件、`.env`、遷移）；doctor 印出這台能做哪幾關 | 每次開機、開一關之前 | 工具鏈變時 |
+| `scripts/setup.ps1`、`setup.sh`、`doctor.ps1`、`doctor.sh`、`check.ps1`、`check.sh` | 乾淨機器一鍵建置（裝工具、拉程式、裝套件、`.env`、遷移）；doctor 印出這台能做哪幾關；check 是推之前的檢查一次跑完（和 CI 同一套） | 每次開機、開一關之前；check 是每次推之前 | 工具鏈變時；AGENTS.md「推之前跑」變時改 check（`test_repo_config.py` 會檢查兩邊一致） |
 | `AGENTS.md` | 這個 repo 的規矩（給 AI 和人） | 動程式之前 | 規矩變時 |
 | `docs/HANDOFF.md` | 本文件：怎麼帶人、走到哪 | 接手時 | 每次換人或進度變時更新第 2 節 |
 | `docs/COACHING.md` | **怎麼帶**：一次一步的方法、學習循環、走整個專案的排法、每一關的帶做腳本（指令 / 預期 / 講什麼） | 開任何一關之前 | 帶做時發現腳本不準、學習者回饋帶法時 |
