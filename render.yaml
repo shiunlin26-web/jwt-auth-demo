@@ -52,5 +52,8 @@ services:
         value: "1000"
       # 【關卡 11】SENTRY_DSN 不寫在這裡：有 Sentry 帳號之後，到 Render 的 Environment 分頁手動加。
       # 寫成 sync: false 會讓每次 Blueprint 同步都問你，沒有 Sentry 的人會卡住
+      # 【修正 2026-12（C5）】ORIGIN_SECRET 也不寫在這裡（理由同上）：到 Render 的 Environment 手動加，
+      # 值和 Vercel 的 ORIGIN_SECRET 一樣。**順序：Vercel 先設好、重新部署，Render 才設**，
+      # 反過來的話 Vercel 還沒帶秘密，所有 API 都會 403（RUNBOOK.md「換 ORIGIN_SECRET」）
       # Dockerfile 的 CMD 會讀 $PORT；Render 自己會注入，這裡不用設。
       # CORS_ORIGINS 不用設：前端經過 Vercel 代理，對瀏覽器來說是同一個網站，沒有跨網域請求。

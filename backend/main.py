@@ -20,6 +20,7 @@ from config import settings
 from database import engine, get_session
 from logging_config import setup_logging
 from metrics import setup_metrics
+from origin_secret import OriginSecretMiddleware
 from outbox import run_worker
 from rate_limit import get_client_ip, limiter
 from routes import auth, users
@@ -329,3 +330,7 @@ async def whoami(request: Request):
 
 
 app.include_router(api)
+
+# 【修正 2026-12（C5）】只收經過 Vercel 的請求（origin_secret.py）。一定要最後加：最後加的在最外層，
+# 秘密標頭比對完就拿掉，上面的 log、Sentry、CORS、路由都看不到它；被擋的請求也不會寫一行 log（被灌時 log 不會爆）
+app.add_middleware(OriginSecretMiddleware)
