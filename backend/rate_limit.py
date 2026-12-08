@@ -29,7 +29,7 @@ from config import settings
 def get_client_ip(request: Request) -> str:
     """從 X-Forwarded-For 取出真正的客戶端 IP
 
-    正式環境的請求經過兩層代理：瀏覽器 → Vercel（rewrite）→ Render（負載平衡）→ 我們的程式。
+    正式環境的請求經過兩層代理：瀏覽器 → Vercel（vercel.json 的 routes 轉發）→ Render（負載平衡）→ 我們的程式。
     每一層代理都會把「它看到的來源 IP」**接在** X-Forwarded-For 的最後面，所以會長這樣：
         X-Forwarded-For: <瀏覽器>, <Vercel 的出口 IP>
     直接用 request.client.host 拿到的是最後一層代理的 IP，所有使用者看起來都是同一個人，
@@ -69,14 +69,16 @@ limiter = Limiter(
 # ============================================================
 # 為什麼 IP 限制不夠：get_client_ip 只能相信「代理接上去的那幾段」。正式環境 hops=2 是假設請求一定經過
 # Vercel；有人跳過 Vercel 直接打 Render 的網址、自己填 X-Forwarded-For，Render 接上真 IP 之後
-# 右邊數第 2 段就是他填的值，每次換一個，以 IP 計算的限制永遠不會到。
+# 右邊數第 2 段就是他填的值，每次換一個，以 IP 計算的限制永遠不會到（C5 之後設了 ORIGIN_SECRET 的話，
+# 這種請求會先被 origin_secret.py 擋成 403；沒設的環境還是會這樣）。
 # 所以另外以「帳號」計算：同一個 email 在一段時間內失敗太多次，不管從哪個 IP 來都先擋。
 #
 # 取捨（OWASP Authentication Cheat Sheet 的 Account Lockout 一節）：攻擊者也可以故意打錯別人的密碼，
 # 讓本人暫時登入不了。所以是「暫時擋」（15 分鐘的移動視窗自己會解開），不是鎖帳號等管理員解鎖。
 #
-# 還擋不住的：同一組常見密碼輪流試很多個帳號（password spraying），每個帳號只錯一兩次。
-# 要擋這個得讓 Render 只接受經過 Vercel 的請求（Vercel 轉發時加一個秘密標頭，後端檢查），見 HANDOFF.md 第 9 節。
+# 這一層擋不住的：同一組常見密碼輪流試很多個帳號（password spraying），每個帳號只錯一兩次。
+# 這要靠 IP 限制，前提是 X-Forwarded-For 偽造不了：2026-12 的 C5 讓 Render 只接受經過 Vercel 的請求
+# （Vercel 轉發時加一個秘密標頭，後端檢查，origin_secret.py），IP 限制才重新算數。
 #
 # 計數存在記憶體，跟上面的 limiter 一樣：只有一台時夠用，多台要改用 Redis。
 _login_failure_storage = MemoryStorage()

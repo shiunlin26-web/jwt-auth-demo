@@ -187,7 +187,8 @@ async def test_同一類每分鐘只記一次_被灌也不會讓log爆掉(client
 
 async def test_只觀察模式_不對也放行_但log照記(client, configured, caplog, monkeypatch):
     # 上線新防護的常見做法（像 CSP 的 Report-Only）：ORIGIN_SECRET_ENFORCE=false 時只記不擋。
-    # 先開這個模式、確認經過 Vercel 的請求在 log 裡沒有被記，再切成真的擋，網站不會因為設定沒對好而停掉
+    # 先開這個模式、確認經過 Vercel 的請求回應標頭 x-origin-secret-check 是 ok，再切成真的擋，
+    # 網站不會因為設定沒對好而停掉（不靠 log：同一類每分鐘只記一次，見 RUNBOOK.md 4.1）
     import origin_secret
 
     monkeypatch.setattr(origin_secret, "_last_logged", {})

@@ -63,7 +63,8 @@ async def test_偽造X_Forwarded_For每次換IP_同一個帳號還是會被擋(c
     # 【修正 2026-12】正式環境 hops=2（Vercel + Render）。有人跳過 Vercel 直接打 Render 的網址，
     # 自己填 X-Forwarded-For，Render 再接上真 IP，變成 "<自己填的>, <真 IP>"：
     # 右邊數第 2 段就是攻擊者填的值，每次換一個，以 IP 計算的限制永遠不會到。
-    # 每個帳號另外算失敗次數，換 IP 也擋得住「猜同一個帳號的密碼」
+    # 每個帳號另外算失敗次數，換 IP 也擋得住「猜同一個帳號的密碼」。
+    # （C5 之後正式環境設了 ORIGIN_SECRET，這種請求會先被擋成 403；這裡測的是沒有那一層時，帳號的上限還在）
     monkeypatch.setattr(settings, "trusted_proxy_hops", 2)
     await register(client)
     responses = [

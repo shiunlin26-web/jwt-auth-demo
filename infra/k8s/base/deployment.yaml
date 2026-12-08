@@ -48,7 +48,7 @@ spec:
             - --port
             - "8000"
             - --no-access-log
-            - --no-proxy-headers # 【關卡 17】客戶端 IP 只由 rate_limit.py 決定；sidecar 從 127.0.0.1 連進來，uvicorn 預設會信它的 X-Forwarded-For
+            - --no-proxy-headers # 【關卡 17】客戶端 IP 只由 rate_limit.py 決定；之後裝了 Istio 這類 service mesh 的話，sidecar 會從 127.0.0.1 連進來，uvicorn 預設會信它的 X-Forwarded-For
           ports:
             - name: http
               containerPort: 8000
@@ -60,7 +60,8 @@ spec:
           env:
             - name: PORT
               value: "8000"
-            # 和 Render 的 RENDER_GIT_COMMIT 同一個用途：/api/health 的 version 顯示現在跑哪一版（CI 用 kustomize 不會換這個，先寫 image tag）
+            # 和 Render 的 RENDER_GIT_COMMIT 同一個用途：/api/health 的 version 顯示現在跑哪一版。
+            # kustomize 的 images 只換 image 的 tag、不會改這個值，所以先寫固定的 k8s；正式環境要跟著 image 的版本號一起換
             - name: APP_VERSION
               value: k8s
           livenessProbe:

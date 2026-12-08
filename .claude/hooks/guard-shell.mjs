@@ -1,7 +1,7 @@
 // 【工具】Bash、PowerShell 指令的守門員。docs/AI-WORKFLOW.md 第 3 節 R3、R4、R5。
 //
 // 擋三件事：
-// - R4 git 用 `--no-verify`（含 `git commit -n`）或 `--allow-empty` 繞過檢查（AGENTS.md「AI 的規則」第 2 條）
+// - R4 git 用 `--no-verify`（含 `git commit -n`）或 `--allow-empty` 繞過檢查（AGENTS.md「AI 在練習專案裡的規則」第 2 條）
 // - R5 force push 或刪除 main（HANDOFF.md 第 5 節第 6 條：main 一律走 PR）。推自己的分支（含 force）照常
 // - R3 指令裡出現 `.env`、`*.env` 檔案（AGENTS.md「不要碰」；`.env.example` 不算）
 //
