@@ -81,6 +81,19 @@ test("--no-verify 相關：放行的", () => {
   ]);
 });
 
+test("commit 訊息的內容不當成選項（條列用「- 」開頭、訊息裡有 n）", () => {
+  expectAllowed([
+    'git commit -m "修正：hook 在 Windows 的路徑" -m "- 修正 Windows 路徑"',
+    'git commit -m "工具：lint" -m "- 補上 lint 設定"',
+    'git commit -m "-n 是什麼"',
+    'git commit --message "-n 是什麼"',
+    'git commit -F -n.txt',
+    'git commit -C -n',
+  ]);
+  // 值黏在選項後面（-mfoo）時，下一個參數就是選項
+  expectBlocked(['git commit -m"x" -n', 'git commit -mx -n'], /--no-verify/);
+});
+
 test("空 commit：擋；訊息裡提到不算", () => {
   expectBlocked(['git commit --allow-empty -m "觸發 CI"'], /空 commit/);
   expectAllowed(['git commit -m "說明 --allow-empty 為什麼不行"']);

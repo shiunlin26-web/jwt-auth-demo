@@ -120,14 +120,32 @@ function programName(word) {
     .replace(/\.exe$/, "");
 }
 
-/** `git commit` 的短選項裡有沒有 -n。`-m`、`-F` 這類後面接值的選項，之後的字是值不是選項（`-mn` 的 n 是訊息）。 */
-function commitShortFlagsHaveN(arg) {
-  if (!/^-[^-]/.test(arg)) return false;
-  for (const ch of arg.slice(1)) {
-    if (ch === "n") return true;
-    if ("mFCctSu".includes(ch)) return false;
+// git commit 後面要接一個值的選項：值不是選項，`-m "- 修正 Windows 路徑"` 裡的 n 不是 -n
+const COMMIT_VALUE_SHORT = "mFCct";
+const COMMIT_VALUE_LONG = ["--message", "--file", "--reuse-message", "--reedit-message", "--template", "--author", "--date", "--fixup", "--squash", "--trailer", "--cleanup", "--pathspec-from-file"];
+
+/** 照順序掃 git commit 的參數，回傳有沒有 -n／--no-verify、--allow-empty。 */
+function scanCommit(args) {
+  const found = { noVerify: false, allowEmpty: false };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--") break;
+    if (a === "--no-verify") found.noVerify = true;
+    else if (a === "--allow-empty") found.allowEmpty = true;
+    else if (COMMIT_VALUE_LONG.includes(a)) i++; // --message 值（--message=值 不用跳）
+    else if (/^-[^-]/.test(a)) {
+      for (let j = 1; j < a.length; j++) {
+        const ch = a[j];
+        if (ch === "n") found.noVerify = true;
+        if (COMMIT_VALUE_SHORT.includes(ch)) {
+          if (j === a.length - 1) i++; // 值在下一個參數（-m 值）；黏著的（-mx）就是這個參數剩下的字
+          break;
+        }
+        if ("Su".includes(ch)) break; // -S、-u 的值只能黏著寫
+      }
+    }
   }
-  return false;
+  return found;
 }
 
 /** 分析 push 的參數：有沒有 force、要推哪些 refspec、是不是刪除。 */
@@ -193,11 +211,12 @@ function checkGit(args, cwd) {
   const rest = args.slice(i + 1);
   if (!sub) return null;
 
-  if (rest.some((a) => a === "--no-verify")) return REASONS.noVerify;
+  if (sub !== "commit" && rest.some((a) => a === "--no-verify")) return REASONS.noVerify;
 
   if (sub === "commit") {
-    if (rest.some(commitShortFlagsHaveN)) return REASONS.noVerify;
-    if (rest.includes("--allow-empty")) return REASONS.allowEmpty;
+    const c = scanCommit(rest);
+    if (c.noVerify) return REASONS.noVerify;
+    if (c.allowEmpty) return REASONS.allowEmpty;
   }
 
   if (sub === "push") {
