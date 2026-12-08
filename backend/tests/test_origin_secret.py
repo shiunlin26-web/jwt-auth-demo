@@ -85,6 +85,48 @@ async def test_秘密標頭檢查完就拿掉_log與Sentry碰不到(monkeypatch,
     assert seen["x-other"] == "kept"
 
 
+async def _boom(request: Request) -> JSONResponse:
+    raise RuntimeError("出錯")
+
+
+async def test_出錯時這一層的變數裡沒有秘密_Sentry收不到(monkeypatch, configured):
+    # Sentry 預設 include_local_variables=True：例外往外傳時，經過的每一層函式的區域變數都會跟著事件送出去。
+    # 標頭從請求拿掉還不夠，middleware 那一層手上的變數（原始標頭、請求帶的值、自己的秘密）也不能有秘密。
+    # 這裡照 Sentry 的方式走一遍：讓裡面的 app 丟例外，看 traceback 每一層的區域變數
+    inner = Starlette(routes=[Route("/api/boom", _boom)])
+    app = OriginSecretMiddleware(inner)
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/api/boom",
+        "raw_path": b"/api/boom",
+        "root_path": "",
+        "scheme": "http",
+        "query_string": b"",
+        "headers": [(HEADER_NAME.encode(), SECRET.encode())],
+        "server": ("test", 80),
+        "client": ("1.2.3.4", 1),
+    }
+
+    async def receive():
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(_message):
+        pass
+
+    with pytest.raises(RuntimeError) as exc:
+        await app(scope, receive, send)
+
+    tb = exc.value.__traceback__
+    while tb is not None:
+        frame = tb.tb_frame
+        if frame.f_code.co_filename.endswith("origin_secret.py"):
+            dumped = repr(frame.f_locals)
+            assert SECRET not in dumped, frame.f_code.co_name
+            assert repr(SECRET.encode()) not in dumped, frame.f_code.co_name
+        tb = tb.tb_next
+
+
 def test_秘密太短拒絕啟動(monkeypatch):
     # 自己想的短字串猜得到；Vercel 官方範例是 openssl rand -hex 32（64 個字）
     monkeypatch.setenv("ORIGIN_SECRET", "short")

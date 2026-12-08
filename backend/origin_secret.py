@@ -42,6 +42,25 @@ def _matches(provided: bytes, accepted: list[bytes]) -> bool:
     return ok
 
 
+def _allowed(scope: Scope) -> bool:
+    """比對秘密並把標頭拿掉，只回傳過或不過。
+
+    刻意寫成獨立的同步函式：Sentry 會把例外經過的每一層函式的區域變數送出去（include_local_variables）。
+    秘密只出現在這個函式的變數裡，函式一結束就沒了；後面的程式出錯時，例外經過的 __call__ 手上只有 True／False。
+    """
+    headers = scope["headers"]
+    provided = [value for name, value in headers if name == _HEADER]
+    # 直接改這份 scope，不要複製一份新的往下傳：最外層處理 500 的程式（main.py 的 unhandled_error）
+    # 拿的是同一份 scope，裡面的 state 有 log_requests 寫的 request_id；複製的話它就拿不到了
+    scope["headers"] = [(n, v) for n, v in headers if n != _HEADER]
+
+    accepted = _accepted_secrets()
+    if not accepted or scope["path"] in EXEMPT_PATHS:
+        return True
+    # 帶兩個同名標頭也不算（不知道代理會用哪一個）
+    return len(provided) == 1 and _matches(provided[0], accepted)
+
+
 class OriginSecretMiddleware:
     """純 ASGI middleware：要改請求的標頭（拿掉秘密），@app.middleware("http") 那種改不到"""
 
@@ -49,24 +68,12 @@ class OriginSecretMiddleware:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
+        if scope["type"] == "http" and not _allowed(scope):
+            response = JSONResponse(
+                {"detail": "Forbidden"},
+                status_code=403,
+                headers={"Cache-Control": "no-store"},
+            )
+            await response(scope, receive, send)
             return
-        headers = scope["headers"]
-        provided = [value for name, value in headers if name == _HEADER]
-        # 直接改這份 scope，不要複製一份新的往下傳：最外層處理 500 的程式（main.py 的 unhandled_error）
-        # 拿的是同一份 scope，裡面的 state 有 log_requests 寫的 request_id；複製的話它就拿不到了
-        scope["headers"] = [(n, v) for n, v in headers if n != _HEADER]
-
-        accepted = _accepted_secrets()
-        if accepted and scope["path"] not in EXEMPT_PATHS:
-            # 帶兩個同名標頭也不算（不知道代理會用哪一個）
-            if len(provided) != 1 or not _matches(provided[0], accepted):
-                response = JSONResponse(
-                    {"detail": "Forbidden"},
-                    status_code=403,
-                    headers={"Cache-Control": "no-store"},
-                )
-                await response(scope, receive, send)
-                return
         await self.app(scope, receive, send)
