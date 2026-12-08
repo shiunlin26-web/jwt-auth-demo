@@ -122,6 +122,10 @@ class Settings(BaseSettings):
     origin_secret: SecretStr | None = Field(default=None, min_length=32)
     # 換秘密時放舊的那組，兩組都收，換的過程網站不中斷（RUNBOOK.md「換 ORIGIN_SECRET」）。換完清掉
     origin_secret_previous: SecretStr | None = Field(default=None, min_length=32)
+    # false＝只觀察：不對的請求照常放行，只在 log 記原因（像 CSP 的 Report-Only）。
+    # 第一次啟用時先設 false，確認經過 Vercel 的請求沒有被記，再拿掉這個設定（預設 true＝真的擋）。
+    # 2026-12-08 第一次啟用直接擋，Vercel 沒帶對秘密，網站停了十幾分鐘（RUNBOOK.md 4.1）
+    origin_secret_enforce: bool = True
 
     @field_validator("origin_secret", "origin_secret_previous", mode="before")
     @classmethod
