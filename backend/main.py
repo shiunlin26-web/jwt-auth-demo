@@ -24,6 +24,7 @@ from origin_secret import OriginSecretMiddleware
 from outbox import run_worker
 from rate_limit import get_client_ip, limiter
 from routes import auth, users
+from security_headers import API_SECURITY_HEADERS
 from token_cleanup import run_refresh_token_cleanup
 from tracing import current_trace_id, setup_tracing
 
@@ -136,7 +137,8 @@ def unhandled_error(request: Request, exc: Exception) -> Response:
     這個 handler 只負責「回什麼」：Starlette 送出回應後仍會把例外往外丟，uvicorn 和 Sentry 照樣收得到，
     log middleware 也已經記過 traceback。內容只有固定一句，不洩漏例外細節。
     """
-    headers = {"Cache-Control": "no-store"}
+    # 【修正 2026-12】安全標頭也要自己加：這裡在最外層，不經過 log_requests 加標頭的那段
+    headers = {"Cache-Control": "no-store", **API_SECURITY_HEADERS}
     request_id = getattr(request.state, "request_id", None)
     if request_id:
         headers["X-Request-ID"] = request_id
@@ -202,6 +204,11 @@ async def log_requests(request: Request, call_next):
     # /api/me 被存起來就會把 A 的資料給 B（同一台共用電腦、同一個 proxy 後面）。
     # no-store 是「連存都不要存」，比 no-cache（存了但每次要問）更嚴。登入相關的 API 一律 no-store 是業界慣例
     response.headers.setdefault("Cache-Control", "no-store")
+    # 【修正 2026-12】API 回應自己帶安全標頭（security_headers.py）。只加在 /api 底下：
+    # 開發環境的 /docs 是 HTML，套上 default-src 'none' 會變空白頁
+    if request.url.path.startswith("/api/"):
+        for name, value in API_SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
     extra = {
         "request_id": request_id,
         "method": request.method,
