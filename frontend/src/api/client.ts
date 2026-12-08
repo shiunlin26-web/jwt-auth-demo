@@ -48,13 +48,26 @@ export const api = axios.create({ baseURL: API_URL, withCredentials: true });
 //    排在後面的分頁拿到鎖時，前一個分頁的 Set-Cookie 已經生效，送出去的是新票。
 // 2. 只有 401 才算「沒登入」：網路斷線、5xx（例如 Render 冷啟動）時票可能還是好的，
 //    原本一律回 null，攔截器就把人登出了。現在這兩種情況把錯誤往外丟，由呼叫端顯示錯誤。
+// 3. 【B1】不會無限等下去：refresh 請求和排隊等鎖都有逾時（下面兩個常數）。
 
 const REFRESH_LOCK = "auth-refresh";
 
-/** 送一次 refresh。回傳新的 access token；後端回 401（沒有票、過期、被撤銷）回 null；其他錯誤往外丟 */
+// 【修正 2026-12（B1）】兩個逾時。原本都沒有：refresh 的連線卡住，這個分頁永遠停在「載入中」；
+// 拿著鎖的分頁卡住，其他分頁排在後面的 refresh 也跟著永遠等。
+//
+// refresh 的逾時不能短：伺服器可能已經換了票（舊票作廢）、回應卻還在路上。這時放棄，瀏覽器沒收到新 cookie，
+// 下次拿舊票去換會被當成重複使用，整次登入作廢。所以要比「伺服器還可能回得來」的時間長：
+// Render 免費方案冷啟動 30～60 秒（DEBUGGING.md），Vercel 轉發到外部網址最多等 120 秒、之後回 502。
+// 設 130 秒：正式環境裡一定是 Vercel 先放棄（回 502，當成暫時性的錯誤），瀏覽器不會丟下一個還會回來的回應；
+// 這個逾時只在連線本身卡住時（例如網路斷在半路）才會用到。
+const REFRESH_TIMEOUT_MS = 130_000;
+// 等鎖要比 refresh 的逾時久：拿著鎖的分頁可能正在合法地等一個很慢的 refresh，太早放棄只是多一個錯誤畫面
+const LOCK_WAIT_TIMEOUT_MS = REFRESH_TIMEOUT_MS + 30_000;
+
+/** 送一次 refresh。回傳新的 access token；後端回 401（沒有票、過期、被撤銷）回 null；其他錯誤（含逾時）往外丟 */
 function postRefresh(): Promise<string | null> {
   return publicApi
-    .post<TokenResponse>("/auth/refresh")
+    .post<TokenResponse>("/auth/refresh", undefined, { timeout: REFRESH_TIMEOUT_MS })
     .then((res) => res.data.access_token)
     .catch((error: unknown) => {
       if (axios.isAxiosError(error) && error.response?.status === 401) return null;
@@ -67,8 +80,16 @@ let refreshPromise: Promise<string | null> | null = null;
 export function refreshAccessToken(): Promise<string | null> {
   if (!refreshPromise) {
     // 舊瀏覽器（Safari 15.4 以前）沒有 navigator.locks：退回只有同分頁的 single-flight
+    // signal：排隊超過時間就放棄（丟出 TimeoutError，和網路錯誤一樣是暫時性的錯誤，不會被當成登出）。
+    // 只管「排隊」：拿到鎖之後 signal 到期也不會中斷 postRefresh，那段由它自己的逾時管
     const request =
-      "locks" in navigator ? navigator.locks.request(REFRESH_LOCK, postRefresh) : postRefresh();
+      "locks" in navigator
+        ? navigator.locks.request(
+            REFRESH_LOCK,
+            { signal: AbortSignal.timeout(LOCK_WAIT_TIMEOUT_MS) },
+            postRefresh,
+          )
+        : postRefresh();
     refreshPromise = request.finally(() => {
       refreshPromise = null;
     });

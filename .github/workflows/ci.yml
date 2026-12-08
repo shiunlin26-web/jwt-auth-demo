@@ -21,6 +21,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# 【修正 2026-12】GITHUB_TOKEN 只給讀程式碼的權限。沒寫的話用 repo 設定的預設值（舊 repo 預設可以寫），
+# 任何一步被攻破（例如某個 action 被換成惡意版本），拿到的 token 就能推 commit。這裡每一步都只需要讀（checkout）。
+# 要多的權限，在那個 job 底下自己加（tests/test_repo_config.py 會檢查每個 workflow 都有寫）
+permissions:
+  contents: read
+
 jobs:
   # ==================================================================
   backend:
@@ -64,10 +70,12 @@ jobs:
 
     steps:
       # 把 repo 的程式碼抓進虛擬機（每次都是全新的機器，什麼都沒有）
-      - uses: actions/checkout@v7
+      # 【修正 2026-12】@ 後面是 commit SHA、註解是它對應的版本標籤。標籤可以被移到別的 commit，SHA 不行
+      # （理由見 backend/tests/test_repo_config.py）。Dependabot 升級時會把 SHA 和註解一起改
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # 裝 uv。enable-cache 會把下載過的套件存起來，下次 CI 快很多
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
         with:
           enable-cache: true
 
@@ -162,9 +170,9 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm

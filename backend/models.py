@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import JSON, Column, text
@@ -10,7 +10,7 @@ class User(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     email: str = Field(unique=True, index=True)
     hashed_password: str
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     # 【關卡 5】最後登入時間。用 Alembic 遷移新增的欄位（0002），不用刪表重建
     # 舊資料沒有這個值，所以要允許 None（資料庫裡是 NULL）
     last_login_at: datetime | None = None
@@ -30,7 +30,7 @@ class RefreshToken(SQLModel, table=True):
     # 不直接刪掉，是為了之後有人拿舊 token 來時，能認出「這是用過的」→ 偵測被盜用
     revoked: bool = Field(default=False)
     expires_at: datetime
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     # 【修正 2026-12】同一次登入換出來的票共用一個 family_id（登入、改密碼時開新的一組，refresh 沿用）。
     # 偵測到舊票被重用時只撤銷這一組，不是這個人的所有票，其他裝置不會被連帶登出。
     # Python 這邊不給預設值：發票的地方一定要想清楚「這是新的登入，還是同一次登入在換票」
@@ -53,7 +53,7 @@ class OutboxEvent(SQLModel, table=True):
     topic: str = Field(index=True)
     # JSON 欄位：payload 的欄位隨 topic 不同，不另外開表
     payload: dict[str, Any] = Field(sa_column=Column(JSON, nullable=False))
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     # worker 的查詢條件是 published_at IS NULL，要有索引，不然表大了每次輪詢都全表掃描（關卡 18）
     published_at: datetime | None = Field(default=None, index=True)
 
@@ -67,4 +67,4 @@ class ProcessedEvent(SQLModel, table=True):
 
     id: uuid.UUID = Field(primary_key=True)
     topic: str
-    processed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    processed_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

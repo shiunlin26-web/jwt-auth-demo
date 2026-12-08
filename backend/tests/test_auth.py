@@ -6,7 +6,7 @@
 
 import asyncio
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import test_engine
@@ -399,7 +399,7 @@ async def test_登入時會清掉過期的refresh_token(client):
                 token_hash="expired",
                 user_id=1,
                 revoked=True,
-                expires_at=datetime.now(timezone.utc) - timedelta(days=1),
+                expires_at=datetime.now(UTC) - timedelta(days=1),
                 family_id=uuid.uuid4(),  # 【修正 2026-12】必填欄位，這筆屬於哪次登入跟這個測試無關
             )
         )

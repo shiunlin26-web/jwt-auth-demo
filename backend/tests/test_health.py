@@ -1,5 +1,10 @@
 """【關卡 11】維護相關的測試：health、request id、除錯端點預設關閉"""
 
+import logging
+import re
+import uuid
+
+import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -51,6 +56,39 @@ async def test_每個回應都有request_id(client):
     # 呼叫端自己帶 id 的話要原樣回傳（方便串接前端或其他服務的 log）
     r = await client.get("/api/ping", headers={"X-Request-ID": "abc123"})
     assert r.headers["X-Request-ID"] == "abc123"
+
+
+@pytest.mark.parametrize(
+    "request_id", [str(uuid.uuid4()), uuid.uuid4().hex, "req-123_a.b:c", "a" * 64]
+)
+async def test_常見格式的request_id照樣沿用(client, request_id):
+    r = await client.get("/api/ping", headers={"X-Request-ID": request_id})
+    assert r.headers["X-Request-ID"] == request_id
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "a" * 65,  # 太長：每個請求的 log 都多一大串，量大時灌爆 log
+        "line\nbreak",  # 換行：文字格式的 log 會多出一行假的紀錄
+        "tab\there",
+        "has space",
+        'quote"d',
+        "<script>",
+        "",
+    ],
+)
+async def test_不合格的request_id不採用而是自己產生一個(client, caplog, bad):
+    # 【修正 2026-12】原本用戶端傳什麼就照單全收：直接寫進每一行 log、放回回應的標頭
+    caplog.set_level(logging.INFO)
+    r = await client.get("/api/ping", headers={"X-Request-ID": bad})
+
+    request_id = r.headers["X-Request-ID"]
+    assert re.fullmatch(r"[0-9a-f]{12}", request_id)  # 自己產生的格式
+    logged = [
+        rec.__dict__.get("request_id") for rec in caplog.records if rec.getMessage() == "request"
+    ]
+    assert logged == [request_id]  # log 裡記的也是自己產生的那個，不是用戶端給的
 
 
 async def test_除錯端點預設關閉(client):

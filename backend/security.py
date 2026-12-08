@@ -1,7 +1,7 @@
 import asyncio
 import hashlib
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
@@ -57,7 +57,7 @@ DUMMY_PASSWORD_HASH = _hash_password_sync(secrets.token_urlsafe(16))
 
 
 def create_access_token(user_id: int, token_version: int) -> str:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload = {
         "sub": str(user_id),
         "iat": now,  # 【關卡 13】簽發時間。除錯時看得出是什麼時候發的
@@ -92,7 +92,7 @@ def create_refresh_token() -> str:
 
 
 def refresh_token_expiry() -> datetime:
-    return datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days)
+    return datetime.now(UTC) + timedelta(days=settings.refresh_token_expire_days)
 
 
 def hash_token(token: str) -> str:

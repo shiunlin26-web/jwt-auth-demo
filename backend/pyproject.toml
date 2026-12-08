@@ -52,12 +52,17 @@ dev = [
     "httpx",
     "ruff",
     "pyright>=1.1.414",
+    # 【修正 2026-12】tests/test_repo_config.py 讀 CI workflow 用。uvicorn[standard] 也會帶進來，但自己 import 的就自己寫上，
+    # 不靠別人的相依（哪天 uvicorn 拿掉它，測試會莫名其妙壞掉）
+    "pyyaml>=6.0.3",
 ]
 
 # ---------- ruff：Python 的 linter + formatter（一個工具取代 flake8 + isort + black）----------
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+# 【修正 2026-12】不寫 target-version：ruff 自己讀上面 [project] 的 requires-python（>=3.13）。
+# 原本寫 py310，和專案實際的 3.13 對不上：UP 規則不會建議 3.11 以後的寫法，連 tomllib 都被當成第三方套件排序。
+# 只留一個地方寫版本，改 requires-python 時 ruff 自動跟上（tests/test_repo_config.py 有測）
 # 遷移檔是自動產生的，不檢查
 extend-exclude = ["migrations/versions"]
 

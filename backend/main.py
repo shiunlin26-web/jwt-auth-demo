@@ -1,6 +1,8 @@
 import asyncio
 import contextlib
 import logging
+import math
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -21,6 +23,7 @@ from metrics import setup_metrics
 from outbox import run_worker
 from rate_limit import get_client_ip, limiter
 from routes import auth, users
+from token_cleanup import run_refresh_token_cleanup
 from tracing import current_trace_id, setup_tracing
 
 # 【關卡 11】log 設定要在最前面做，之後所有 logger 都會用同一個格式
@@ -63,11 +66,18 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if settings.outbox_worker == "inline":
         worker_task = asyncio.create_task(run_worker(), name="outbox-worker")
         logger.info("outbox worker 在 web 程序裡當背景 task 跑")
+    # 【修正 2026-12】定期清掉所有人過期的 refresh token（原本只有那個人再登入時才清，說明見 token_cleanup.py）
+    cleanup_task: asyncio.Task[None] | None = None
+    if settings.refresh_token_cleanup:
+        cleanup_task = asyncio.create_task(
+            run_refresh_token_cleanup(), name="refresh-token-cleanup"
+        )
     yield
-    if worker_task is not None:
-        worker_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await worker_task
+    for task in (worker_task, cleanup_task):
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
     await engine.dispose()
 
 
@@ -90,12 +100,30 @@ def rate_limit_exceeded(request: Request, exc: Exception) -> Response:
     # slowapi 內建的 handler 回 {"error": ...}，前端的 getErrorMessage 讀的是 detail，所以自己寫一個。
     # exc.detail 長得像 "10 per 1 minute"
     assert isinstance(exc, RateLimitExceeded)
-    response = JSONResponse(
+    return JSONResponse(
         status_code=429,
         content={"detail": f"請求太頻繁，請稍後再試（上限 {exc.detail}）"},
+        headers=_rate_limit_headers(request),
     )
-    # 補上 Retry-After 等標頭（和內建 handler 做法相同）
-    return limiter._inject_headers(response, request.state.view_rate_limit)
+
+
+def _rate_limit_headers(request: Request) -> dict[str, str]:
+    """429 要帶的標頭：Retry-After（幾秒後再試）與 X-RateLimit-*（上限、剩幾次、何時重置）
+
+    【修正 2026-12】原本呼叫 slowapi 的 limiter._inject_headers 補這些標頭。那是私有函式（底線開頭），
+    升級時可以改名、改參數，不會寫進 changelog。改成用公開的東西自己算，內容和它一樣：
+      request.state.view_rate_limit  slowapi 擋下請求時放的「哪一條限制、算在誰頭上」（內建 handler 也讀這個）
+      limiter.limiter                slowapi 的公開屬性，底下是 limits 套件的 RateLimiter
+      get_window_stats               limits 的公開 API：這個視窗什麼時候重置、還剩幾次
+    """
+    limit_item, identifiers = request.state.view_rate_limit
+    reset_at, remaining = limiter.limiter.get_window_stats(limit_item, *identifiers)
+    return {
+        "Retry-After": str(max(1, math.ceil(reset_at - time.time()))),
+        "X-RateLimit-Limit": str(limit_item.amount),
+        "X-RateLimit-Remaining": str(remaining),
+        "X-RateLimit-Reset": str(math.ceil(reset_at)),
+    }
 
 
 def unhandled_error(request: Request, exc: Exception) -> Response:
@@ -131,14 +159,28 @@ app.add_middleware(
 # 【關卡 11】每個請求記一行 log，並且給它一個 request id
 #
 # middleware = 每個請求進來、回應出去都會經過的一層。這裡做三件事：
-# 1. 產生 request_id，放進回應的 X-Request-ID header。使用者回報「我剛剛出錯了」時，
+# 1. 產生 request_id（呼叫端有帶、格式也對就沿用），放進回應的 X-Request-ID header。使用者回報「我剛剛出錯了」時，
 #    請他把這個 id 給你，你就能在 log 裡找到那一筆，不用大海撈針
 # 2. 記錄方法、路徑、狀態碼、耗時。這就是「結構化 log」：每個欄位分開，可以搜尋、統計
 # 3. 沒被接住的例外（500）在這裡記下 traceback 再往外丟，確保 log 裡一定有東西，
 #    不會出現「500 但 log 什麼都沒有」（DEBUGGING.md 裡最難查的那種）
+# 【修正 2026-12】用戶端帶來的 X-Request-ID 要符合這個格式才沿用：英數字和 - _ . :，最多 64 個字元
+# （UUID、32 字的 hex、大部分服務的 request id 都在裡面）。原本照單全收，很長的字串、換行、引號都直接寫進
+# 每一行 log 和回應的標頭：一個請求就能在文字格式的 log 裡偽造一行紀錄，或讓每行 log 多幾 KB。
+# 不合格不回 400：request id 只是方便查 log，不該讓請求失敗；自己產生一個就好
+_REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+
+
+def _request_id_from(request: Request) -> str:
+    incoming = request.headers.get("X-Request-ID", "")
+    if _REQUEST_ID_PATTERN.fullmatch(incoming):
+        return incoming
+    return uuid.uuid4().hex[:12]
+
+
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
-    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+    request_id = _request_id_from(request)
     # 【關卡 20】放進 request.state：500 的 handler（unhandled_error）要用它補上 X-Request-ID
     request.state.request_id = request_id
     start = time.perf_counter()

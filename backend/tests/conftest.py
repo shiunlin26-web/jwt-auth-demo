@@ -23,6 +23,9 @@ from rate_limit import limiter
 # 【關卡 17】測試預設關掉頻率限制：所有測試都從同一個 IP 打登入，不關會被自己擋。
 # 要測限制本身的測試用 test_rate_limit.py 的 fixture 暫時打開
 limiter.enabled = False
+# 【修正 2026-12】lifespan 裡的定期清理也關掉：它用的是 DATABASE_URL 的連線，不是測試資料庫。
+# 要測它的測試（test_token_cleanup.py）自己打開、或直接呼叫 run_refresh_token_cleanup 並傳入測試資料庫
+settings.refresh_token_cleanup = False
 
 # ---------- 安全檢查：絕對不能拿正式資料庫來跑測試 ----------
 if not settings.test_database_url:

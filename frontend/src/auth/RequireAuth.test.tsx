@@ -1,7 +1,11 @@
-/** 【關卡 16】測守門員：三種登入狀態各導去哪 */
+/** 【關卡 16】測守門員：三種登入狀態各導去哪（【修正 2026-12】加上第四種：連不上伺服器） */
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
+import { server } from "../test/server";
+import { initializeAuth } from "./authService";
 import { useAuthStore } from "./authStore";
 import { RequireAuth } from "./RequireAuth";
 
@@ -38,5 +42,20 @@ describe("RequireAuth", () => {
     useAuthStore.setState({ initialized: true, accessToken: "token" });
     renderAt("/");
     expect(screen.getByText("祕密頁面")).toBeInTheDocument();
+  });
+
+  // 【修正 2026-12】原本連不上也當成未登入，導到 /login：cookie 還有效，卻叫人重新登入
+  it("連不上伺服器 → 顯示錯誤和重試，不導到 /login；重試成功就顯示頁面", async () => {
+    server.use(http.post("*/api/auth/refresh", () => HttpResponse.error(), { once: true }));
+    await initializeAuth();
+    const user = userEvent.setup();
+    renderAt("/settings");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("連不上伺服器");
+    expect(screen.queryByText("登入頁面")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "重試" }));
+
+    expect(await screen.findByText("設定頁面")).toBeInTheDocument();
   });
 });

@@ -114,7 +114,7 @@
 | 4 | `curl.exe -s -i -b jar.txt -X POST localhost:8000/api/auth/refresh` | `401`，`Invalid refresh token` | 票**不在**表裡（235 行）。兩句 401：`reused` = 還在但蓋章，`Invalid` = 查不到。輪替是標記（留證據），重用偵測是刪除（那次登入整組清掉） |
 | 5 | Neon SQL Editor **先確認選的是 `DATABASE_URL` 那個資料庫**（關卡 18 用的是 `TEST_DATABASE_URL`，Editor 會停在那裡；`Get-Content backend\.env \| Select-String DATABASE_URL` 看資料庫名）。跑 `SELECT count(*) FROM refreshtoken WHERE user_id = <他的 id>;` | `0`；瀏覽器也登入著的話會剩那邊的票 | 和步驟 4 對上。剩下的票是別次登入：`SELECT family_id, revoked FROM refreshtoken WHERE user_id = <id>;` 看得到 `family_id` 不一樣，重用偵測只刪被重用的那組。資料庫不對會查到「都沒有」 |
 | 6 | 重新登入（步驟 1），再查 `SELECT token_hash, revoked, created_at FROM refreshtoken WHERE user_id = <id>;`，然後在 `backend` 跑 `uv run python -c "from security import hash_token; print(hash_token('<cookie 存放處裡的 43 字>'))"` | 一筆 `revoked = f`，`token_hash` 64 字；自己算出來的跟資料庫**一模一樣** | 資料庫只有 SHA-256 亂碼，沒有原值。後端收到 cookie 就是這樣找到那筆：原值 → SHA-256 → `WHERE token_hash =`。`hashlib.sha256(token.encode()).hexdigest()`：文字變 byte → 雜湊 32 byte → 印成 64 個 16 進位字 |
-| 7 | **前端 single-flight**。不要等 token 過期（TanStack 的自動重抓會搶先換票）：瀏覽器登入，DevTools Network 清空，Console 第一次貼要先打 `allow pasting` Enter，再貼 `const s = await import("/src/auth/authStore.ts"); const m = await import("/src/api/auth.ts"); s.useAuthStore.getState().setAccessToken("bad"); await Promise.all([m.getMe(), m.getMe(), m.getMe()]);` | Network 照順序：`me 401, me 401, me 401, refresh 200, me 200, me 200, me 200` | `client.ts:65` 的 `refreshPromise`：第一個 401 發 refresh 並把「進行中的 Promise」存進變數；第二、三個看到不空就不發，一起等；`finally` 清空。用時間軸表（t0～t5）講 A/B/C 三個請求。再講第二層（2026-12 加的）：`refreshPromise` 每個分頁各一份，管不到別的分頁，所以 `client.ts:71` 送出前先拿 `navigator.locks` 的鎖（同一個網站所有分頁共用），後面的分頁拿到鎖時，前一個的新票已經存進 cookie。只把 66 行改成 `if (true)` 會變 3 個 refresh，但鎖讓它們排隊、三個都 200、不會登出；鎖也拿掉（drill 05）才會後兩個 `reused`、那次登入整組刪掉、`clearSession` 登出 |
+| 7 | **前端 single-flight**。不要等 token 過期（TanStack 的自動重抓會搶先換票）：瀏覽器登入，DevTools Network 清空，Console 第一次貼要先打 `allow pasting` Enter，再貼 `const s = await import("/src/auth/authStore.ts"); const m = await import("/src/api/auth.ts"); s.useAuthStore.getState().setAccessToken("bad"); await Promise.all([m.getMe(), m.getMe(), m.getMe()]);` | Network 照順序：`me 401, me 401, me 401, refresh 200, me 200, me 200, me 200` | `client.ts:78` 的 `refreshPromise`：第一個 401 發 refresh 並把「進行中的 Promise」存進變數；第二、三個看到不空就不發，一起等；`finally` 清空。用時間軸表（t0～t5）講 A/B/C 三個請求。再講第二層（2026-12 加的）：`refreshPromise` 每個分頁各一份，管不到別的分頁，所以 `client.ts:86` 送出前先拿 `navigator.locks` 的鎖（同一個網站所有分頁共用），後面的分頁拿到鎖時，前一個的新票已經存進 cookie。只把 66 行改成 `if (true)` 會變 3 個 refresh，但鎖讓它們排隊、三個都 200、不會登出；鎖也拿掉（drill 05）才會後兩個 `reused`、那次登入整組刪掉、`clearSession` 登出 |
 | 8 | **access token 怎麼生、怎麼驗**（在 `backend`）：`uv run python -c "from security import create_access_token, decode_access_token; t = create_access_token(9, 0); print(t); print(decode_access_token(t))"`，再跑 `... decode_access_token(t[:-1] + ('A' if t[-1] != 'A' else 'Q'))"` | 第一個印 `eyJ...` 和 `{'sub': '9', 'iat': ..., 'exp': ..., 'iss': 'jwt-auth-demo', 'aud': 'jwt-auth-demo-api', 'ver': 0}`；第二個最後一行 `InvalidSignatureError` | `jwt.encode`：標頭、payload 各 base64，兩段 + `JWT_SECRET` 算 HMAC-SHA256 當第三段。`jwt.decode`：用同一個祕密重算簽章比對、看 `exp`、`iss`、`aud`，`require` 六個欄位都要有。`decode` 本身不查資料庫，所以快。2026-12 起第二個參數是 `token_version`（`ver`）：`get_current_user`（`dependencies.py`）查出這個人時順便比對，登出所有裝置、改密碼後舊 token 立刻失效（關卡 3 第 4 步）。**竄改要換成 `A`／`Q`，不要換成 `x`**：簽章 32 bytes 編成 43 個字，最後一個字的後兩個 bit 一定是 0，`x` 不是，PyJWT 回的是 `DecodeError: Invalid crypto padding`（格式錯），看不到簽章錯（2026-12 實測） |
 | 9 | **bcrypt 鹽每次不同**：`uv run python -c "from security import _hash_password_sync as h; print(h('Passw0rd!x')); print(h('Passw0rd!x'))"` | 兩行都 `$2b$12$` 開頭 60 字，後面完全不同 | 同一個密碼兩次結果不同 = 鹽每次重擲 = 不能拿來查表 = 所以密碼是「email 找人再比對」，票是「雜湊當 key 查表」。`$2b$12$` 的 12 是成本 |
 
@@ -156,7 +156,7 @@
 
 | 步 | 指令或操作 | 預期 | 看到之後講什麼 |
 | --- | --- | --- | --- |
-| 1 | `backend\.env` 的 `JWT_SECRET=` 那行**行首**加 `#`，存檔，`Ctrl+C`，`uv run uvicorn main:app --reload --port 8000` | 起不來，最後三行 `ValidationError: 1 validation error for Settings` / `jwt_secret` / `Field required [type=missing, ...]` | fail fast：錯在 import 那一刻（traceback 裡 `main.py` 的 `from config import settings` → `config.py:162`），伺服器沒開始聽 8000。**`#` 加在 `=` 後面不算註解**，會變成密鑰的一部分照樣合法（學習者撞過）。順便教 traceback：從最後一行往上，只看「專案路徑且沒有 `.venv`」的那幾組，`.venv\Lib\site-packages\` 是裝在專案裡的套件、`AppData\...\python` 是 Python 本身、`<frozen importlib>` 是 import 機制，全部跳過；啟動錯誤的 traceback 特別長（疊了 uvicorn 子程序和 import 鏈），平常請求出錯大約 10 行。2026-12 起錯誤訊息不附 `input_value={...}`（`config.py:29` 的 `hide_input_in_errors`；以前會把其他設定一起印出來，密鑰就跟著進了 Render 的 Logs），還看得到 `input_value` 就是沒 pull 到新版 |
+| 1 | `backend\.env` 的 `JWT_SECRET=` 那行**行首**加 `#`，存檔，`Ctrl+C`，`uv run uvicorn main:app --reload --port 8000` | 起不來，最後三行 `ValidationError: 1 validation error for Settings` / `jwt_secret` / `Field required [type=missing, ...]` | fail fast：錯在 import 那一刻（traceback 裡 `main.py` 的 `from config import settings` → `config.py:169`），伺服器沒開始聽 8000。**`#` 加在 `=` 後面不算註解**，會變成密鑰的一部分照樣合法（學習者撞過）。順便教 traceback：從最後一行往上，只看「專案路徑且沒有 `.venv`」的那幾組，`.venv\Lib\site-packages\` 是裝在專案裡的套件、`AppData\...\python` 是 Python 本身、`<frozen importlib>` 是 import 機制，全部跳過；啟動錯誤的 traceback 特別長（疊了 uvicorn 子程序和 import 鏈），平常請求出錯大約 10 行。2026-12 起錯誤訊息不附 `input_value={...}`（`config.py:29` 的 `hide_input_in_errors`；以前會把其他設定一起印出來，密鑰就跟著進了 Render 的 Logs），還看得到 `input_value` 就是沒 pull 到新版 |
 | 2 | 拿掉 `#`，加 `DB_ECHO=true`，重啟，另一個視窗 curl 登入一次 | uvicorn 視窗：啟動時三句 `select pg_catalog.version()`、`current_schema()`、`show standard_conforming_strings`（SQLAlchemy 第一次連線問版本，跳過）；登入那下 `BEGIN` → `SELECT "user"... WHERE email = $1` → `UPDATE "user" SET last_login_at` → `DELETE FROM refreshtoken WHERE ... expires_at <` → `INSERT INTO refreshtoken (token_hash, ...)` → `COMMIT` | 一句 SQL 對一行 `login`：SELECT = 143 行找人；bcrypt 和簽章沒有 SQL（Python 裡做）；UPDATE = 163 行改屬性 ORM 自動變 UPDATE；DELETE = 166 行清過期；INSERT = 169 行存雜湊；COMMIT = 170 行才真的寫。INSERT 參數裡印出 64 字 token 雜湊 → 這就是 `DB_ECHO` 只能本機開的理由（另一個理由：正式環境每個請求幾行 SQL 會灌爆 log）。`$1::VARCHAR` 是參數化，SQL injection 擋在這。第一次登入 `duration_ms` 幾千是 Neon 冷啟動，再打一次會掉到 100 多 |
 | 3 | 加 `REFRESH_TOKEN_EXPIRE_DAYS=1`，重啟，`curl.exe -s -i` 登入 | `set-cookie` 的 `Max-Age=86400`（原本 604800） | 數字走的路：`.env` 字串 `"1"` → `config.py:54` 轉 int 蓋掉預設 7 → `routes/auth.py:42` 算 `max_age` → 同一個設定 `security.py:94` 算資料庫 `expires_at`。一個設定、一處定義、兩處用 |
 | 4 | 不重啟，在 `backend`：`uv run python -c "from config import settings; print(settings.refresh_token_expire_days, type(settings.refresh_token_expire_days)); print(settings.db_echo, type(settings.db_echo)); print(settings.cors_origin_list)"` | `1 <class 'int'>` / `True <class 'bool'>` / `['http://localhost:5173']` | `.env` 全是字串，欄位的型別標註決定轉成什麼；`cors_origin_list` 是 94 行的 property 把 `"a,b"` 切成 list。**這個指令是「改了設定沒生效」的萬用檢查**：印的是 `Settings` 真的讀到的值，沒重啟、改錯檔、名字打錯（26 行 `extra="ignore"` 會安靜忽略）、系統環境變數蓋掉（優先於 `.env`、最陰因為不在任何檔案裡）四種原因都抓得到 |
@@ -255,7 +255,7 @@
 
 ### 關卡 7：多頁面與守門員（React Router）— 快速走
 
-**搭配看的程式**：`frontend/src/auth/RequireAuth.tsx`（三個 `if`）、`app/router.tsx:29～45`（樹狀結構，守門員在外層）、`auth/GuestOnly.tsx`
+**搭配看的程式**：`frontend/src/auth/RequireAuth.tsx`（三個 `if`）、`app/router.tsx:35～55`（樹狀結構，守門員在外層）、`auth/GuestOnly.tsx`
 
 **前置**：前後端開著，瀏覽器 `localhost:5173`。全部在網址列做，預期值是「網址變成什麼」。讀 `PLAIN.md` 關卡 7。
 
@@ -268,7 +268,7 @@
 
 ### 關卡 8：Zustand + axios
 
-**搭配看的程式**：`frontend/src/auth/authStore.ts:24～47`（盒子：三個資料、四個方法）、`auth/authService.ts:29～65`（登入登出動作，每個都是「打 API、改盒子」兩行；`initializeAuth` 啟動時拿 cookie 換票）、`auth/useAuth.ts:15～25`（元件怎麼看盒子）、`api/client.ts:82～122`（兩個攔截器）
+**搭配看的程式**：`frontend/src/auth/authStore.ts:25～54`（盒子：三個資料、四個方法）、`auth/authService.ts:30～69`（登入登出動作，每個都是「打 API、改盒子」兩行；`initializeAuth` 啟動時拿 cookie 換票）、`auth/useAuth.ts:15～25`（元件怎麼看盒子）、`api/client.ts:103～143`（兩個攔截器）
 
 **前置**：前後端開著、登入狀態、Console 已 `allow pasting`。
 
@@ -277,12 +277,12 @@
 | 步 | 指令或操作 | 預期 | 看到之後講什麼 |
 | --- | --- | --- | --- |
 | 1 | Console：`const { useAuthStore } = await import("/src/auth/authStore.ts"); useAuthStore.getState();` | 七樣：`accessToken`、`initialized: true`、`notice`、四個 `ƒ` | 他會問 `create<AuthState>()((set) => ({...}))` 的 `set` 是什麼、為什麼能塞這麼多層。講法：三層看（`create<AuthState>()` 回傳工廠 → 工廠收你的「說明書」函式並把 `set` 塞給它 → 說明書回傳盒子的初始內容和方法）；`set` 是**唯一合法的改盒子工具**，做兩件事：蓋欄位（沒給的不動）、通知看盒子的元件重畫；`set({ accessToken })` 是同名縮寫；`()()` 是 Zustand 給 TS 的固定寫法照抄；Java 對照是 class 三欄位四方法、改欄位要經過 `set` |
-| 2 | Console：`useAuthStore.getState().setNotice("我從 Console 改的");` | 頁面上方提示立刻變 | 問「為什麼畫面會變」→ `set` 的第二件事。誰在看盒子：`useAuth.ts:18` 的 `useAuthStore(...)`；誰在改：`authService.ts` 每個動作「先打 API 再改盒子」。資料流一條線：畫面 → `authService` → API → 改盒子 → 元件重畫。`initializeAuth` 是「重新整理還在登入」的來源，`finally` 裡 `setInitialized()` 讓守門員離開載入中 |
-| 3 | Console：`const m = await import("/src/api/auth.ts"); useAuthStore.getState().setAccessToken("bad"); await m.getMe();` | Network `me 401 → refresh 200 → me 200`，Console **沒紅字**，印出使用者物件 | 他會問「為什麼 refresh 後重打 me，是登入本來就會打嗎」→ 不是，第二個 `me` 是攔截器 `return api(original)` 重送的（`client.ts:120`），呼叫端只拿到最後的 200，`client.test.ts:41` 的測試名就是「呼叫端完全沒感覺」。登入本身不打 `/me`，那是關卡 12 的 `useMe` |
+| 2 | Console：`useAuthStore.getState().setNotice("我從 Console 改的");` | 頁面上方提示立刻變 | 問「為什麼畫面會變」→ `set` 的第二件事。誰在看盒子：`useAuth.ts:18` 的 `useAuthStore(...)`；誰在改：`authService.ts` 每個動作「先打 API 再改盒子」。資料流一條線：畫面 → `authService` → API → 改盒子 → 元件重畫。`initializeAuth` 是「重新整理還在登入」的來源，換到票或確定沒登入（401）才 `setInitialized()` 讓守門員離開載入中；連不上（網路、5xx、逾時）改標 `initFailed`，守門員顯示「連不上伺服器」和重試（2026-12 B1，原本寫在 `finally`，連不上也當成沒登入） |
+| 3 | Console：`const m = await import("/src/api/auth.ts"); useAuthStore.getState().setAccessToken("bad"); await m.getMe();` | Network `me 401 → refresh 200 → me 200`，Console **沒紅字**，印出使用者物件 | 他會問「為什麼 refresh 後重打 me，是登入本來就會打嗎」→ 不是，第二個 `me` 是攔截器 `return api(original)` 重送的（`client.ts:141`），呼叫端只拿到最後的 200，`client.test.ts:41` 的測試名就是「呼叫端完全沒感覺」。登入本身不打 `/me`，那是關卡 12 的 `useMe` |
 
 **收尾一句話**：登入狀態放在一個全站共用的盒子，只能用 `set` 改、改了畫面自動重畫；兩個攔截器讓貼 token 和 401 換票重送對呼叫端透明。
 **收尾要講到**：資料流那條線（畫面 → authService → API → 改盒子 → 重畫；每個請求攔截器貼 token；401 換票重送；重新整理 `initializeAuth` 換票回盒子）/ 盒子裡有沒有 token 是前端認定登入的唯一依據。
-**題目**（三題，都是「刪一行會怎樣」）：(1) `authService.login` 刪掉 `setAccessToken` → 畫面仍未登入，`/api/me` **不會被打**（`useMe` 看盒子沒 token 不抓，守門員留在登入頁）；延伸：手動 `getMe()` 會 401 → refresh 200 → me 200 而且人就登入了，因為 cookie 已有 refresh token、攔截器會寫回盒子；(2) `initializeAuth` 拿什麼換票、刪掉 `setInitialized()` 卡哪 → cookie 的 refresh token；卡「載入中」，`selectStatus` 看 `initialized` false 就回 `loading`，`RequireAuth` 走不到後面；寫在 `finally` 是失敗也要標；(3) 為什麼換底層畫面不用改 → 畫面只碰 `useAuth()` 和 `authService.*` 兩個介面，關卡 6 定的，關卡 8 換的是介面底下。
+**題目**（三題，都是「刪一行會怎樣」）：(1) `authService.login` 刪掉 `setAccessToken` → 畫面仍未登入，`/api/me` **不會被打**（`useMe` 看盒子沒 token 不抓，守門員留在登入頁）；延伸：手動 `getMe()` 會 401 → refresh 200 → me 200 而且人就登入了，因為 cookie 已有 refresh token、攔截器會寫回盒子；(2) `initializeAuth` 拿什麼換票、刪掉 `setInitialized()` 卡哪 → cookie 的 refresh token；卡「載入中」，`selectStatus` 看 `initialized` false 就回 `loading`，`RequireAuth` 走不到後面；連不上時不標 `initialized`、改標 `initFailed`（守門員顯示重試，2026-12 B1；原本寫在 `finally`，連不上也當成沒登入）；(3) 為什麼換底層畫面不用改 → 畫面只碰 `useAuth()` 和 `authService.*` 兩個介面，關卡 6 定的，關卡 8 換的是介面底下。
 **動手玩**：`LEARNING.md` 關卡 16 的 1、2 用測試看同一件事。
 
 ### 關卡 9：Docker 與 CI — 快速走
@@ -406,21 +406,21 @@
 | 步 | 指令或操作 | 預期 | 看到之後講什麼 |
 | --- | --- | --- | --- |
 | 1 | 在 `frontend`：`npm test` | `Test Files 8 passed`、`Tests 32 passed`（2026-12 批次 3 起；批次 2 是 4、16，原本 3、11）；VM 上 `Duration` 可能三十幾秒，括號裡 `environment` 佔大半、`tests` 只有 1%，是 jsdom 啟動慢不是測試慢 | 五個 `client.test.ts` 的名字對回他親手看過的：帶 token（關卡 8 請求攔截器）、401 → refresh → 重送（**關卡 8 第 3 步**）、single-flight（**關卡 1 第 7 步**）、refresh 也失敗 → 清登入（關卡 3 第 3 題）、`_retry`（關卡 8 第 4 步）。他沒貼名字就直接列給他對 |
-| 2 | `src/api/client.ts:68` 的 `if (!refreshPromise) {` 改成 `if (true) {`，存檔，`npm test`；看完 `git checkout -- frontend/src/api/client.ts` 再 `npm test` | `1 failed`：`× single-flight：同時三個請求 401，只送一次 refresh`、`AssertionError: expected 3 to be 1`、`- Expected 1 / + Received 3`、`❯ src/api/client.test.ts:57:27` 指著 `expect(calls.refresh).toBe(1)`；改回來 `16 passed` | 讀法跟 pytest 一樣：Expected 是測試要的、Received 是實際的、箭頭是哪一行。`calls.refresh` 從 `acceptOnly` 來：MSW 的假 refresh 端點每被打一次就 +1，所以能數「前端送了幾次」，用真後端反而難數。跟他在 Network 數到的「3 個 401、1 個 refresh、3 個 200」同一件事，現在機器數、CI 每次數。2026-12 起還有跨分頁的鎖：鎖只讓 3 個排隊，不會變成 1 個，所以這個測試照樣紅；鎖本身在 `refresh.test.ts`（假的鎖）和 e2e 的「兩個分頁同時換票」（真瀏覽器）測 |
+| 2 | `src/api/client.ts:81` 的 `if (!refreshPromise) {` 改成 `if (true) {`，存檔，`npm test`；看完 `git checkout -- frontend/src/api/client.ts` 再 `npm test` | `1 failed`：`× single-flight：同時三個請求 401，只送一次 refresh`、`AssertionError: expected 3 to be 1`、`- Expected 1 / + Received 3`、`❯ src/api/client.test.ts:57:27` 指著 `expect(calls.refresh).toBe(1)`；改回來 `16 passed` | 讀法跟 pytest 一樣：Expected 是測試要的、Received 是實際的、箭頭是哪一行。`calls.refresh` 從 `acceptOnly` 來：MSW 的假 refresh 端點每被打一次就 +1，所以能數「前端送了幾次」，用真後端反而難數。跟他在 Network 數到的「3 個 401、1 個 refresh、3 個 200」同一件事，現在機器數、CI 每次數。2026-12 起還有跨分頁的鎖：鎖只讓 3 個排隊，不會變成 1 個，所以這個測試照樣紅；鎖本身在 `refresh.test.ts`（假的鎖）和 e2e 的「兩個分頁同時換票」（真瀏覽器）測 |
 
 **收尾（不出題）**：Vitest 是前端的 pytest、MSW 是前端的測試資料庫，程式一行不改只是網路另一端換成假的；Network 看過的五件事各有一個測試在守；紅字一樣看 Expected / Received 和箭頭那行。等他說下一關。
 **動手玩**：`LEARNING.md` 關卡 16 的 2（拿掉 `_retry` 看 timeout）、5（自己寫 `RegisterForm.test.tsx`）。
 
 ### 關卡 17：登入頻率限制（slowapi）
 
-**搭配看的程式**：`backend/routes/auth.py:144`、`:199`（register、login 上的 `@limiter.limit`）、`:208～214`（login 一開頭的每個帳號限制，步驟 8）、`backend/rate_limit.py`（`get_client_ip`，含 uvicorn 那段 ⚠️；下半是每個帳號的失敗次數）、`backend/main.py:89～98`（自己寫的 429 回應，`detail` 形狀和其他錯誤一致）、`main.py` 的 `/api/_ip`、`backend/Dockerfile:69` 與 `infra/k8s/base/deployment.yaml` 的 `--no-proxy-headers`、`render.yaml` 的 `TRUSTED_PROXY_HOPS=2`
+**搭配看的程式**：`backend/routes/auth.py:144`、`:199`（register、login 上的 `@limiter.limit`）、`:208～214`（login 一開頭的每個帳號限制，步驟 8）、`backend/rate_limit.py`（`get_client_ip`，含 uvicorn 那段 ⚠️；下半是每個帳號的失敗次數）、`backend/main.py:99～126`（自己寫的 429 回應與標頭，`detail` 形狀和其他錯誤一致）、`main.py` 的 `/api/_ip`、`backend/Dockerfile:69` 與 `infra/k8s/base/deployment.yaml` 的 `--no-proxy-headers`、`render.yaml` 的 `TRUSTED_PROXY_HOPS=2`
 
 **前置**：後端跑起來。讀 `PLAIN.md` 關卡 17。**先講名詞**：頻率限制（rate limit，超過回 429）、slowapi（端點上一行 `@limiter.limit("10/minute")`，計數存記憶體）、key（誰算同一個人，這裡用 IP）、代理（中間轉手的人，每轉一手在 `X-Forwarded-For` 尾巴接上「我看到的來源」）。每次改 `.env` 都要 `Ctrl+C` 重啟；一分鐘窗口內打過登入的話先等一分鐘。**開始前 `.env` 先加 `LOGIN_FAILURE_LIMIT=1000/minute`**：2026-12 起同一個 email 15 分鐘錯 10 次也會 429，步驟 1～7 只看 IP 這層，不調鬆的話步驟 3、7 會先被帳號那層擋、全部 `429`（實測過）。步驟 8 再拿掉。
 
 | 步 | 指令或操作 | 預期 | 看到之後講什麼 |
 | --- | --- | --- | --- |
 | 1 | `1..11 \| ForEach-Object { curl.exe -s -o NUL -w "%{http_code}`n" localhost:8000/api/auth/login -H "Content-Type: application/json" -d '{\"email\":\"a@b.com\",\"password\":\"wrongpass\"}' }` | 10 個 `401`、第 11 個 `429` | `@limiter.limit` 在函式外，第 11 次不進 `login`、不跑 bcrypt（題目 1） |
-| 2 | 馬上同一行加 `-i` 打一次 | `429`、`x-ratelimit-limit: 10`、`x-ratelimit-remaining: 0`、`x-ratelimit-reset: <Unix 秒>`、`retry-after: 22`、`{"detail":"請求太頻繁，請稍後再試（上限 10 per 1 minute）"}` | `retry-after` 是 429 的標準標頭；`detail` 是 `main.py:89` 自己寫的，slowapi 預設回 `{"error":...}` 前端讀不到。然後講「這個人是誰」：線上請求經過 Vercel → Render 前門，程式看到的連線來源是 Render 內部、所有人一樣，所以要讀 `X-Forwarded-For`；最左邊客人能填，從右數 hops 段 |
+| 2 | 馬上同一行加 `-i` 打一次 | `429`、`x-ratelimit-limit: 10`、`x-ratelimit-remaining: 0`、`x-ratelimit-reset: <Unix 秒>`、`retry-after: 22`、`{"detail":"請求太頻繁，請稍後再試（上限 10 per 1 minute）"}` | `retry-after` 是 429 的標準標頭；`detail` 是 `main.py:99` 自己寫的，slowapi 預設回 `{"error":...}` 前端讀不到。然後講「這個人是誰」：線上請求經過 Vercel → Render 前門，程式看到的連線來源是 Render 內部、所有人一樣，所以要讀 `X-Forwarded-For`；最左邊客人能填，從右數 hops 段 |
 | 3 | 等窗口過，迴圈帶 `-H "X-Forwarded-For: 1.2.3.4"` 打 11 次，再單獨帶 `5.6.7.8` 打一次；先讓他猜 | **實際是 `429`、`401`**（不是文件原本預期的 `429`、`429`） | 預期錯了要直說，然後找根本原因，不要繞 |
 | 4 | `.env` 加 `ENABLE_DEBUG_ENDPOINTS=true`，重啟，`curl.exe -s localhost:8000/api/_ip -H "X-Forwarded-For: 1.2.3.4"` | `{"x_forwarded_for":"1.2.3.4","client_host":"1.2.3.4","trusted_proxy_hops":0,"rate_limit_key":"1.2.3.4"}` | **uvicorn 自己也讀這個標頭**：預設相信連線來源是 `127.0.0.1,::1` 的 `X-Forwarded-For`（`FORWARDED_ALLOW_IPS`），在程式拿到請求前把 `client_host` 改掉。本機 curl 從 127.0.0.1 連，被信了。線上 Render 連進容器的來源不是 127.0.0.1，不受影響 |
 | 5 | `Ctrl+C`，`uv run uvicorn main:app --reload --port 8000 --no-proxy-headers`，再打步驟 4 | `x_forwarded_for` 還是 `1.2.3.4`，`client_host`、`rate_limit_key` 變回 `127.0.0.1` | 兩層都讀會打架，只留一層：IP 只由 `rate_limit.py` 決定。這次之後 Dockerfile 與 k8s 都明寫了這個參數 |
@@ -476,7 +476,7 @@
 
 ### 關卡 19：HTTP 與瀏覽器規則
 
-**搭配看的程式**：`backend/routes/auth.py:34～44`（`set_refresh_cookie`）、`backend/dependencies.py:10`（`HTTPBearer`，沒帶標頭回 `"Not authenticated"`）、`:24～30`（token 錯或過期都回同一句 `"Invalid or expired token"`）、`:42～46`（`ver` 對不上也回同一句，2026-12 加的）、`backend/security.py:62～69`（`sub`、`iat`、`exp`；2026-12 加了 `iss`、`aud`、`ver`）、`:79`（`jwt.decode` 限定演算法，也驗 `iss`、`aud`）、`backend/main.py:122～128`（`CORSMiddleware`）、`:157`（`X-Request-ID`）、`:161`（`no-store`）、`backend/config.py:57`（`cors_origins`）、`:61`（`cookie_secure`）、`render.yaml:34`（`COOKIE_SECURE`）、`:56`（線上不用設 CORS 的理由）、`frontend/vercel.json`、`frontend/vite.config.ts:49`（`proxy`）
+**搭配看的程式**：`backend/routes/auth.py:34～44`（`set_refresh_cookie`）、`backend/dependencies.py:10`（`HTTPBearer`，沒帶標頭回 `"Not authenticated"`）、`:24～30`（token 錯或過期都回同一句 `"Invalid or expired token"`）、`:42～46`（`ver` 對不上也回同一句，2026-12 加的）、`backend/security.py:62～69`（`sub`、`iat`、`exp`；2026-12 加了 `iss`、`aud`、`ver`）、`:79`（`jwt.decode` 限定演算法，也驗 `iss`、`aud`）、`backend/main.py:150～156`（`CORSMiddleware`）、`:199`（`X-Request-ID`）、`:203`（`no-store`）、`backend/config.py:57`（`cors_origins`）、`:61`（`cookie_secure`）、`render.yaml:34`（`COOKIE_SECURE`）、`:56`（線上不用設 CORS 的理由）、`frontend/vercel.json`、`frontend/vite.config.ts:49`（`proxy`）
 
 **前置**：後端跑起來（不用 `--no-proxy-headers`）、帳號 `t@test.com` 存在。讀 `PLAIN.md` 關卡 19。**先講名詞**：請求 / 回應的四個部分（請求行或狀態行、標頭、空行、內容，用寄信比喻），`-v` 的 `>`、`<`、`*`。CORS 的名詞（來源、同源政策、CORS、預檢）留到第 8 步再講。
 
@@ -509,7 +509,7 @@
 
 ### 關卡 20：讀 log 與除錯（故障演練）
 
-**搭配看的程式**：`backend/main.py:131～175`（request log middleware；`:155` 沒接住的例外記成 `request failed`）、`:260～269`（`/api/_boom`）、`backend/logging_config.py`（文字 / JSON 兩種格式）、`render.yaml:37`（線上 `LOG_JSON=true`）、`docs/DEBUGGING.md`、`docs/drills/README.md`、`LEARNING.md` 關卡 20 觀念 1（流程）、觀念 3（哪個工具抓哪種錯）
+**搭配看的程式**：`backend/main.py:159～217`（request log middleware；`:197` 沒接住的例外記成 `request failed`）、`:302～311`（`/api/_boom`）、`backend/logging_config.py`（文字 / JSON 兩種格式）、`render.yaml:37`（線上 `LOG_JSON=true`）、`docs/DEBUGGING.md`、`docs/drills/README.md`、`LEARNING.md` 關卡 20 觀念 1（流程）、觀念 3（哪個工具抓哪種錯）
 
 **前置**：讀 `PLAIN.md` 關卡 20。**先講名詞**：patch（`git apply` 套上，**不要先打開看**）、基準線（弄壞前先確認本來是好的）；再列除錯流程六步。基準線三步，一次一步：`git pull` + `git status` 乾淨 → 在 `backend` `uv run pytest -q`（約 4 分半，`67 passed`）→ 在 `frontend` `npm test`（`11 passed`）。
 
@@ -520,7 +520,7 @@
 | 1 | `routes/auth.py` | 重新整理掉登入；log `refresh 401`、**7 ms**（沒碰資料庫 → 查表前就回）；Response `No refresh token`、Request Headers 沒有 `Cookie:`；**Application → Cookies 列表看不到 `refresh_token`**；登入回應 `set-cookie ... Path=/auth` | 他猜「沒送」→ log 證明有送、被拒 → 沒帶 cookie → `Path` 不符 | **pytest 紅 5 個**（不是文件寫的 1 個）：換票、重複使用（`200 == 401`，小偷的 cookie 不受 Path 限制）、登出（`1 == 0`）、登出只影響自己、改密碼 |
 | 2 | `security.py` | 畫面一切正常；log 反覆 `me 401 → refresh 200 → me 200`，401 都 2～10 ms。他說「手動按了不準」要求乾淨重測：登入後等滿 1 分鐘按一次「重新取得我的資料」→ 一樣三行 | 解開 token：`$t = (curl.exe ...login... \| ConvertFrom-Json).access_token; $j = ...FromBase64String($t.Split(".")[1]) \| ConvertFrom-Json; $j; $j.exp - $j.iat` → **`30`**；他推出「單位被改成秒」 | **沒有工具**，pytest `67 passed` 全綠 |
 | 3 | `models.py` | **本機登入就 500**（本機 `neondb` 是遷移建的，文件寫「程式正常」不成立）；traceback 最後一行 `column user.nickname does not exist`，`[SQL: ...]` 多了 `"user".nickname` | 最後一行就是答案；他答出「要產生遷移檔」「測試用 `create_all` 所以抓不到」 | **`alembic check`**：`New upgrade operations detected: [('add_column', None, 'user', Column('nickname', ...))]`；pytest 全綠 |
-| 4 | `security.py` | 畫面顯示 **`Invalid or expired token`**，**沒有被登出**（文件寫「登入已過期」不成立：那句只在換票失敗時出現，`client.ts:114`；這題換票成功，重送 `/me` 再 401 被 `_retry` 擋下，錯誤丟給畫面）；log `login 200 → me 401 → refresh 200 → me 401`，`retry: 1` 再一輪 | 分段：簽 ✅ 驗 ❌，剛簽好的也被拒、2 ms → 驗簽章那步 | **pytest 紅 8 個**（2026-12 起 11 個：多了 `test_tokens.py` 兩個，其中「換了演算法」那組反過來了，伺服器只收 HS512、回 200），全部需要驗 access token；`KeyError: 'last_login_at'` 是同一原因的另一種長相；`test_rules.py` 的 `InvalidAlgorithmError: The specified alg value is not allowed` 最直接。他打開檔案看到了 `HS512`：不算錯，但指出錯誤訊息本身就指到那裡 |
+| 4 | `security.py` | 畫面顯示 **`Invalid or expired token`**，**沒有被登出**（文件寫「登入已過期」不成立：那句只在換票失敗時出現，`client.ts:135`；這題換票成功，重送 `/me` 再 401 被 `_retry` 擋下，錯誤丟給畫面）；log `login 200 → me 401 → refresh 200 → me 401`，`retry: 1` 再一輪 | 分段：簽 ✅ 驗 ❌，剛簽好的也被拒、2 ms → 驗簽章那步 | **pytest 紅 8 個**（2026-12 起 11 個：多了 `test_tokens.py` 兩個，其中「換了演算法」那組反過來了，伺服器只收 HS512、回 200），全部需要驗 access token；`KeyError: 'last_login_at'` 是同一原因的另一種長相；`test_rules.py` 的 `InvalidAlgorithmError: The specified alg value is not allowed` 最直接。他打開檔案看到了 `HS512`：不算錯，但指出錯誤訊息本身就指到那裡 |
 | 5 | `frontend/src/api/client.ts` | **不用等過期**：登入 → Network 清空 → Console 貼關卡 1 第 7 步那行（`setAccessToken("bad")` + 三個 `getMe()`）。被登出；3 個 `refresh`：`200`（680 ms）、`401 Refresh token reused`（991 ms）、`401 Invalid refresh token`（1031 ms） | 兩個 401 慢是在等 `FOR UPDATE` 的鎖（關卡 18）；第二個刪了那次登入的全部票，第三個查不到所以是 `Invalid`（2026-12 實測一樣）。「只有一個分頁卻 reused」→ 前端自己送了三次。2026-12 起這個 patch 改兩處：single-flight 永遠 true，加上 `"locks" in navigator` 打錯成 `"lock"`（跨分頁的鎖失效）；只改第一處的話三個 refresh 會排隊、都 200，看不到症狀 | **npm test**：`expected 3 to be 1`，`client.test.ts:57`（2026-12 起另外紅 `refresh.test.ts` 兩個：`expected null not to be null`、`expected [] to deeply equal [ 'auth-refresh' ]`；e2e 的「兩個分頁同時換票」也紅）；`npm run lint` 也紅（`no-constant-condition`，原本的 patch 就會）；pytest 抓不到。他說「要跑 CI 才知道」→ CI 跑的就是本機同一個指令 |
 
 **碰到的坑**：
@@ -576,7 +576,7 @@
 
 ### 關卡 22：指標（Prometheus + Grafana）與追蹤（OpenTelemetry）
 
-**搭配看的程式**：`backend/metrics.py`、`backend/tracing.py`（兩個檔案開頭的註解就是講義）；`backend/main.py` 第 161～164 行（log 帶 trace_id）、181～184 行（掛上兩者）；`infra/prometheus/prometheus.yml`；`infra/grafana/provisioning/` 兩個檔、`infra/grafana/dashboards/backend.json`（只看每個 panel 的 `title` 和 `expr`）；`infra/otel/collector.yaml`；`infra/compose.yaml` 的 observability profile 三個服務；`.github/workflows/infra.yml` 的 `observability` job
+**搭配看的程式**：`backend/metrics.py`、`backend/tracing.py`（兩個檔案開頭的註解就是講義）；`backend/main.py` 第 211～214 行（log 帶 trace_id）、231～234 行（掛上兩者）；`infra/prometheus/prometheus.yml`；`infra/grafana/provisioning/` 兩個檔、`infra/grafana/dashboards/backend.json`（只看每個 panel 的 `title` 和 `expr`）；`infra/otel/collector.yaml`；`infra/compose.yaml` 的 observability profile 三個服務；`.github/workflows/infra.yml` 的 `observability` job
 
 **前置**：同關卡 21（Docker、`doctor.sh` 說關卡 22 可以）；關卡 21 的 compose 跑過一次（image 已經 build）。指令都在 repo 根目錄下。
 

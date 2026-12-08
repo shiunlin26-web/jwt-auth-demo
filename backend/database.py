@@ -29,6 +29,6 @@ if settings.db_echo:
 
 # 【關卡 13】回傳型別寫清楚：這是一個「會 yield AsyncSession 的 async generator」。
 # FastAPI 的 Depends 看得懂 yield（結束時自動關 session），型別檢查器也需要這個標註才不會報錯
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
+async def get_session() -> AsyncGenerator[AsyncSession]:
     async with AsyncSession(engine) as session:
         yield session

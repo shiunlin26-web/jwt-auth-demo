@@ -71,7 +71,7 @@ email 一律轉小寫再存、再比對（`schemas.py` 的 `normalize_email`，2
 
 ## 6. 標頭
 
-- `X-Request-ID`：每個回應都有。請求帶了就用你的，沒帶後端產一個（12 碼）。log 的每一行都有它，使用者回報「剛剛出錯」時請他附上 ID，`RUNBOOK.md` 第 1 節。
+- `X-Request-ID`：每個回應都有。請求帶了、而且格式合格（英數字和 `- _ . :`，最多 64 字）就用你的，沒帶或不合格後端產一個（12 碼 hex）。log 的每一行都有它，使用者回報「剛剛出錯」時請他附上 ID，`RUNBOOK.md` 第 1 節。
 - `Cache-Control: no-store`：所有 `/api` 回應預設都有（登入相關的 API 不能被任何地方快取）。之後公開的、可快取的列表再個別覆寫。
 - 前端網頁的安全標頭（CSP、`X-Frame-Options` 等）在 `frontend/vercel.json`，不在後端：HTML 是 Vercel 給的，後端只回 JSON。新功能要載入別的網域的東西（圖片、字型、第三方 API）時記得改 CSP，`DEBUGGING.md` 有症狀。
 - 頻率限制：`@limiter.limit("10/minute")` 寫在端點上；代理後面要設 `TRUSTED_PROXY_HOPS` 才會算到真正的客戶端 IP（`rate_limit.py`、`/api/_ip`）。新功能裡「會寄信、會花錢、會猜」的端點都要加。

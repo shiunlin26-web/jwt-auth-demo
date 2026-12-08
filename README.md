@@ -42,6 +42,7 @@ jwt-auth-demo/
 │   ├── tracing.py         # 【關卡 22】OpenTelemetry 追蹤（設了 OTEL_EXPORTER_OTLP_ENDPOINT 才開）
 │   ├── outbox.py          # 【關卡 24】transactional outbox：enqueue、worker、冪等的 consumer
 │   ├── worker.py, consumer.py  # 【關卡 24】同一個 image 的另外兩種入口（compose 的 messaging profile）
+│   ├── token_cleanup.py   # 【修正 2026-12】定期清掉所有人過期的 refresh token（lifespan 裡的背景 task）
 │   ├── alembic.ini        # Alembic（資料庫遷移）設定
 │   ├── migrations/        # 資料庫遷移檔，記錄資料表結構的每一次變更
 │   ├── tests/, pytest.ini # pytest 自動化測試
@@ -71,12 +72,12 @@ jwt-auth-demo/
     ├── app/
     │   ├── router.tsx     # 路由表：哪個網址顯示哪個頁面、哪些頁面要登入
     │   └── AppLayout.tsx  # 所有頁面共用的導覽列
-    ├── pages/             # 每個網址一個頁面：登入、註冊、首頁、帳號設定、404
+    ├── pages/             # 每個網址一個頁面：登入、註冊、首頁、帳號設定、404、頁面出錯時的錯誤頁
     ├── api/
     │   ├── client.ts      # axios 設定：自動帶 token、401 自動 refresh（single-flight、跨分頁排隊）
     │   ├── auth.ts        # 每個登入相關 API 一個函式：login()、getMe()……
     │   └── queryClient.ts # TanStack Query 的快取（後端資料的副本放這裡；登出時清空）
-    ├── auth/              # 登入狀態（Zustand store、useAuth）、使用者資料（useMe）與守門員（RequireAuth、GuestOnly）
+    ├── auth/              # 登入狀態（Zustand store、useAuth）、使用者資料（useMe）與守門員（RequireAuth、GuestOnly、連不上伺服器時的重試畫面）
     ├── components/        # 頁面裡的零件：登入表單、註冊表單、修改密碼……（React Hook Form）；ui.tsx 是共用的 Tailwind 元件
     ├── schemas/           # 表單規則（Zod），和後端 schemas.py 一致
     └── test/              # Vitest 的 setup 與 MSW 假後端；測試檔放在被測檔案旁邊（*.test.ts、*.test.tsx）

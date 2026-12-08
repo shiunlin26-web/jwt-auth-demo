@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from sqlalchemy import delete
@@ -92,7 +92,7 @@ async def delete_expired_refresh_tokens(session: AsyncSession, user_id: int) -> 
     await session.exec(
         delete(RefreshToken).where(
             col(RefreshToken.user_id) == user_id,
-            col(RefreshToken.expires_at) < datetime.now(timezone.utc),
+            col(RefreshToken.expires_at) < datetime.now(UTC),
         )
     )
 
@@ -245,7 +245,7 @@ async def login(
     access_token = create_access_token(user_id, token_version)
 
     # 【關卡 5】記錄最後登入時間（下面 commit 時一起寫入）
-    user.last_login_at = datetime.now(timezone.utc)
+    user.last_login_at = datetime.now(UTC)
 
     # 【關卡 3】順便清掉這個使用者過期的 refresh token，避免資料表一直變大
     await delete_expired_refresh_tokens(session, user_id)
@@ -303,7 +303,7 @@ async def refresh(
         )
 
     # 檢查過期
-    if rt.expires_at < datetime.now(timezone.utc):
+    if rt.expires_at < datetime.now(UTC):
         await session.delete(rt)
         await session.commit()
         raise HTTPException(
