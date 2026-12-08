@@ -105,9 +105,9 @@ uv run alembic upgrade head   # 再升回去
 
 2026-12 起（C5）：Vercel 轉發 `/api` 時帶 `x-origin-secret` 標頭（`frontend/vercel.json` 的 `routes`），後端設了 `ORIGIN_SECRET` 就只收帶對的請求（`backend/origin_secret.py`），別人不能跳過 Vercel 直接打 Render。`/api/ping`、`/api/health` 不檢查（Render 的健康檢查、每天的 Live version 直接打 Render）。
 
-**順序很重要：一定是 Vercel 先、Render 後。** 反過來的話，Vercel 還沒帶秘密，所有 API 都會 403（網站登不進去）。出事時的退路：Render → Environment 刪掉 `ORIGIN_SECRET` → Save，馬上恢復。
+**順序很重要：一定是 Vercel 先、Render 後。** 反過來的話，Vercel 還沒帶秘密，所有 API 都會 403（網站登不進去）。出事時的退路：Render → Environment 刪掉 `ORIGIN_SECRET` → Save，Render 重新部署完（免費方案要幾分鐘）就恢復，這段時間還是 403。
 
-**第一次啟用**：
+**第一次啟用**（前提：PR #148 已合併；Vercel 的正式部署和 Render 都已經是合併後的版本，`/api/health` 的 `version` 對得上 main）：
 1. 產生秘密（在 `backend/`）：`uv run python -c "import secrets; print(secrets.token_hex(32))"`（64 個字；Mac 也可以用 `openssl rand -hex 32`）。**不要貼到對話、文件、commit 裡**
 2. Vercel → 專案 → Settings → Environment Variables → 新增 `ORIGIN_SECRET`，環境勾 **Production** 和 **Preview**（預覽部署也是轉到正式的 Render）→ Save
 3. Vercel → Deployments → 最新的正式部署 → Redeploy（環境變數改了要重新部署才生效）
@@ -118,11 +118,14 @@ uv run alembic upgrade head   # 再升回去
    - 經過 Vercel：`https://jwt-auth-demo-zeta.vercel.app/api/me` → `401`（不是 403：過了這一關，只是沒登入）
    - 經過 Vercel 但自己帶假的秘密：同上加 `-H "x-origin-secret: fake"` → 還是 `401`（Vercel 的 `set` 會蓋掉訪客帶的值；是 403 的話代表沒蓋掉，先照退路恢復，再查）
    - 開前端網址登入、重新整理、登出，都正常；`/api/health` 照常
+   - API 的回應也有安全標頭：`curl.exe -sI https://jwt-auth-demo-zeta.vercel.app/api/ping` 看得到 `X-Content-Type-Options: nosniff`（`routes` 和 `headers` 一起用時的先後順序文件沒寫，這行確認）
 
 **換秘密**（懷疑外洩、定期）：網站不中斷的順序是
 1. Render：`ORIGIN_SECRET_PREVIOUS` 設成舊的、`ORIGIN_SECRET` 設成新的 → Save（這時新舊都收）
 2. Vercel：`ORIGIN_SECRET` 改成新的 → Redeploy
 3. 確認網站正常後，Render 刪掉 `ORIGIN_SECRET_PREVIOUS`
+
+換過之後，舊的 Vercel 部署（Preview、或用 Instant Rollback 退回的舊版）可能還送舊的值，會拿到 403。**在 Vercel 退版之前，先確認 Render 還收那組值**（必要時把舊的放回 `ORIGIN_SECRET_PREVIOUS`）
 
 被偷的後果：別人又能直接打 Render，回到沒有這一層的狀態，**拿不到使用者的資料**；換掉就好。
 
