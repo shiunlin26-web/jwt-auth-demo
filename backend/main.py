@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -131,14 +132,28 @@ app.add_middleware(
 # 【關卡 11】每個請求記一行 log，並且給它一個 request id
 #
 # middleware = 每個請求進來、回應出去都會經過的一層。這裡做三件事：
-# 1. 產生 request_id，放進回應的 X-Request-ID header。使用者回報「我剛剛出錯了」時，
+# 1. 產生 request_id（呼叫端有帶、格式也對就沿用），放進回應的 X-Request-ID header。使用者回報「我剛剛出錯了」時，
 #    請他把這個 id 給你，你就能在 log 裡找到那一筆，不用大海撈針
 # 2. 記錄方法、路徑、狀態碼、耗時。這就是「結構化 log」：每個欄位分開，可以搜尋、統計
 # 3. 沒被接住的例外（500）在這裡記下 traceback 再往外丟，確保 log 裡一定有東西，
 #    不會出現「500 但 log 什麼都沒有」（DEBUGGING.md 裡最難查的那種）
+# 【修正 2026-12】用戶端帶來的 X-Request-ID 要符合這個格式才沿用：英數字和 - _ . :，最多 64 個字元
+# （UUID、32 字的 hex、大部分服務的 request id 都在裡面）。原本照單全收，很長的字串、換行、引號都直接寫進
+# 每一行 log 和回應的標頭：一個請求就能在文字格式的 log 裡偽造一行紀錄，或讓每行 log 多幾 KB。
+# 不合格不回 400：request id 只是方便查 log，不該讓請求失敗；自己產生一個就好
+_REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,64}")
+
+
+def _request_id_from(request: Request) -> str:
+    incoming = request.headers.get("X-Request-ID", "")
+    if _REQUEST_ID_PATTERN.fullmatch(incoming):
+        return incoming
+    return uuid.uuid4().hex[:12]
+
+
 @app.middleware("http")
 async def log_requests(request: Request, call_next):
-    request_id = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+    request_id = _request_id_from(request)
     # 【關卡 20】放進 request.state：500 的 handler（unhandled_error）要用它補上 X-Request-ID
     request.state.request_id = request_id
     start = time.perf_counter()
