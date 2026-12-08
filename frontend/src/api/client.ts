@@ -61,6 +61,9 @@ const REFRESH_LOCK = "auth-refresh";
 // 設 130 秒：正式環境裡一定是 Vercel 先放棄（回 502，當成暫時性的錯誤），瀏覽器不會丟下一個還會回來的回應；
 // 這個逾時只在連線本身卡住時（例如網路斷在半路）才會用到。
 const REFRESH_TIMEOUT_MS = 130_000;
+// 【修正 2026-12】註冊、登入、登出（api/auth.ts）也用同一個逾時，理由一樣：正式環境裡 Vercel 120 秒會先回 502，
+// 這個逾時只在連線本身卡住時用到；原本沒有，按鈕會一直停在「登入中...」
+export const AUTH_REQUEST_TIMEOUT_MS = REFRESH_TIMEOUT_MS;
 // 等鎖要比 refresh 的逾時久：拿著鎖的分頁可能正在合法地等一個很慢的 refresh，太早放棄只是多一個錯誤畫面
 const LOCK_WAIT_TIMEOUT_MS = REFRESH_TIMEOUT_MS + 30_000;
 
@@ -165,6 +168,9 @@ function formatDetail(detail: unknown): string {
 export function getErrorMessage(error: unknown): string {
   // axios 的錯誤：後端有回應的話，從回應內容的 detail 取訊息
   if (axios.isAxiosError<{ detail?: unknown }>(error)) {
+    // 【修正 2026-12】逾時：axios 的原文是英文的「timeout of 130000ms exceeded」，使用者看不懂
+    if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT")
+      return "伺服器太久沒有回應，請稍後再試一次";
     const detail = error.response?.data?.detail;
     if (detail !== undefined) return formatDetail(detail);
     return error.message; // 沒有回應（例如網路斷線、後端沒開）
