@@ -1,17 +1,19 @@
 diff --git a/frontend/src/api/client.ts b/frontend/src/api/client.ts
-index 617ea9c..ef5e313 100644
+index 07da73f..2d71b0b 100644
 --- a/frontend/src/api/client.ts
 +++ b/frontend/src/api/client.ts
-@@ -63,10 +63,10 @@ function postRefresh(): Promise<string | null> {
+@@ -81,12 +81,12 @@ function postRefresh(): Promise<string | null> {
  let refreshPromise: Promise<string | null> | null = null;
  
  export function refreshAccessToken(): Promise<string | null> {
 -  if (!refreshPromise) {
 +  if (refreshPromise === null || true) {
      // 舊瀏覽器（Safari 15.4 以前）沒有 navigator.locks：退回只有同分頁的 single-flight
+     // signal：排隊超過時間就放棄（丟出 TimeoutError，和網路錯誤一樣是暫時性的錯誤，不會被當成登出）。
+     // 只管「排隊」：拿到鎖之後 signal 到期也不會中斷 postRefresh，那段由它自己的逾時管
      const request =
--      "locks" in navigator ? navigator.locks.request(REFRESH_LOCK, postRefresh) : postRefresh();
-+      "lock" in navigator ? navigator.locks.request(REFRESH_LOCK, postRefresh) : postRefresh();
-     refreshPromise = request.finally(() => {
-       refreshPromise = null;
-     });
+-      "locks" in navigator
++      "lock" in navigator
+         ? navigator.locks.request(
+             REFRESH_LOCK,
+             { signal: AbortSignal.timeout(LOCK_WAIT_TIMEOUT_MS) },
