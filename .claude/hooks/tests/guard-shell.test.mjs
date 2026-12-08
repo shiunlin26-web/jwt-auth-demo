@@ -132,6 +132,22 @@ test("force push main、刪除 main：擋", () => {
   );
 });
 
+test("包在別的寫法裡的 force push main 也擋（--mirror、bash -lc、eval、cmd /c、引號裡的 <<）", () => {
+  expectBlocked(
+    [
+      "git push --mirror origin",
+      'bash -lc "git push -f origin main"',
+      'eval "git push -f origin main"',
+      "eval git push -f origin main",
+      "cmd /c git push -f origin main",
+      'cmd.exe /C "git push -f origin main"',
+      'git commit -m "use << operator"\ngit push -f origin main',
+    ],
+    /main 一律走 PR/,
+  );
+  expectAllowed(['bash -lc "git push -f origin feature"', 'eval "echo hi"', "cmd /c dir"]);
+});
+
 test("沒寫分支的 git push --force：在 main 上擋、在別的分支放行", () => {
   expectBlocked(["git push --force", "git push -f origin", "git push -f origin HEAD"], /main/, bash, onMain);
   expectAllowed(["git push --force", "git push -f origin", "git push -f origin HEAD"], bash, onFeature);

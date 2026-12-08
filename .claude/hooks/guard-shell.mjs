@@ -28,19 +28,46 @@ export const REASONS = {
     "要知道有哪些設定，看 backend/.env.example；要在文件裡找「.env」這幾個字，用 Grep 工具、不要帶 glob（不帶 glob 時它不會讀被 .gitignore 的檔案）。",
 };
 
-/** 拿掉 heredoc（bash 的 <<EOF）和 here-string（PowerShell 的 @' '@）的內容：那是文字資料，通常是 commit 訊息。 */
+/**
+ * 拿掉 heredoc（bash 的 <<EOF）和 here-string（PowerShell 的 @' '@）的內容：那是文字資料，通常是 commit 訊息。
+ * 只認引號外面的 `<<`（`-m "use << operator"` 不是 heredoc）；找不到結尾的分隔行就不刪，寧可多看。
+ */
 export function stripHeredocs(cmd) {
-  let out = String(cmd).replace(/@(['"])\r?\n[\s\S]*?\r?\n\1@/g, "@HERE@");
-  const re = /<<-?[ \t]*(['"]?)([\w.-]+)\1/g;
-  let m;
-  while ((m = re.exec(out)) !== null) {
-    const lineEnd = out.indexOf("\n", re.lastIndex);
-    if (lineEnd === -1) break;
-    const lines = out.slice(lineEnd + 1).split("\n");
-    const end = lines.findIndex((l) => l.trim() === m[2]);
-    const bodyLen = end === -1 ? out.length - lineEnd - 1 : lines.slice(0, end + 1).join("\n").length;
-    out = out.slice(0, lineEnd + 1) + out.slice(lineEnd + 1 + bodyLen);
-    re.lastIndex = lineEnd + 1;
+  const src = String(cmd).replace(/@(['"])\r?\n[\s\S]*?\r?\n\1@/g, "@HERE@");
+  let out = "";
+  let quote = null;
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (quote) {
+      out += c;
+      if (c === quote) quote = null;
+      else if (c === "\\" && quote === '"' && i + 1 < src.length) out += src[++i];
+      i++;
+      continue;
+    }
+    if (c === "'" || c === '"') {
+      quote = c;
+    } else if (c === "\\" && i + 1 < src.length) {
+      out += c + src[i + 1];
+      i += 2;
+      continue;
+    } else if (src.startsWith("<<", i) && src[i + 2] !== "<") {
+      const m = /^<<-?[ \t]*(['"]?)([\w.-]+)\1/.exec(src.slice(i));
+      const lineEnd = m ? src.indexOf("\n", i) : -1;
+      if (m && lineEnd !== -1) {
+        const lines = src.slice(lineEnd + 1).split("\n");
+        const end = lines.findIndex((l) => l.trim() === m[2]);
+        if (end !== -1) {
+          // 保留 << 這一行（後面可能還有指令），跳過內容和結尾的分隔行
+          out += src.slice(i, lineEnd + 1);
+          i = lineEnd + 1 + lines.slice(0, end + 1).join("\n").length;
+          continue;
+        }
+      }
+    }
+    out += c;
+    i++;
   }
   return out;
 }
@@ -163,7 +190,12 @@ function parsePush(args) {
     if (a.startsWith("--")) {
       if (a === "--force" || a.startsWith("--force-with-lease")) force = true;
       else if (a === "--delete") del = true;
-      else if (a === "--all" || a === "--mirror" || a === "--branches") all = true;
+      else if (a === "--all" || a === "--branches") all = true;
+      else if (a === "--mirror") {
+        // --mirror 讓遠端變成和本機一模一樣：等於 force，而且會刪掉遠端多出來的分支
+        all = true;
+        force = true;
+      }
       else if (["--repo", "--push-option", "--receive-pack", "--exec"].includes(a)) i++;
       continue;
     }
@@ -271,11 +303,22 @@ export function checkCommand(command, cwd, { depth = 0, powershell = false } = {
     if (name === "git") {
       const r = checkGit(args, cwd);
       if (r) return r;
+    } else if (name === "eval") {
+      // eval 把後面的參數接起來當成指令跑
+      const r = checkCommand(args.join(" "), cwd, { depth: depth + 1, powershell });
+      if (r) return r;
+    } else if (name === "cmd") {
+      // Windows 的 cmd /c 或 /k：後面整串是指令
+      const i = args.findIndex((a) => /^\/[ck]$/i.test(a));
+      if (i !== -1) {
+        const r = checkCommand(args.slice(i + 1).join(" "), cwd, { depth: depth + 1 });
+        if (r) return r;
+      }
     } else if (SHELLS.has(name)) {
-      // `bash -c "git push -f origin main"`：引號裡的指令也要看
+      // `bash -c "git push -f origin main"`、`bash -lc "…"`：引號裡的指令也要看
       const inner = name === "pwsh" || name === "powershell";
       for (let i = 0; i < args.length - 1; i++) {
-        if (/^-(c|command)$/i.test(args[i])) {
+        if (/^-(?:[a-z]*c|command)$/i.test(args[i])) {
           const r = checkCommand(args[i + 1], cwd, { depth: depth + 1, powershell: inner });
           if (r) return r;
         }
