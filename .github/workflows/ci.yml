@@ -6,9 +6,10 @@
 #
 # 怎麼看結果：GitHub repo → Actions 分頁 → 點進去看每一步的 log。紅色就是失敗，點開看哪一步、為什麼。
 #
-# 這裡有兩個 job（互相獨立、同時跑）：
+# 這裡有三個 job（互相獨立、同時跑）：
 #   backend：起一個 Postgres container → 裝套件 → ruff（lint + format）→ pyright → 遷移檢查 → pytest → build Docker image → 真的跑起來打 /ping
 #   frontend：裝套件 → eslint → prettier → vitest → tsc + vite build
+#   hooks：Claude Code hook（.claude/hooks/）的測試，Linux、Windows、macOS 各跑一次
 # 任何一步失敗，整個 job 就紅，PR 上會顯示 ❌。
 
 name: CI
@@ -196,3 +197,25 @@ jobs:
       # tsc -b 先做型別檢查，再 vite build 打包。型別錯誤在這裡就會被擋下來
       - name: Build（tsc + vite）
         run: npm run build
+
+  # ==================================================================
+  # 【工具】Claude Code hook 的測試（.claude/hooks/，說明在 docs/AI-WORKFLOW.md 第 4 節）。
+  # hook 會影響之後每一個 Claude 對話，擋錯了會卡住工作，所以每次都測。
+  # 三個作業系統都跑：學習者白天用 Windows、晚上用 Mac，雲端 session 是 Linux，路徑和 shell 的差別只有真的跑過才知道。
+  # 公開 repo 的標準 runner 不計分鐘（HANDOFF.md 第 5 節第 13 條）；沒有要裝的套件，一個 job 不到一分鐘。
+  hooks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+
+      # 引號裡的 * 交給 node 自己展開（Windows 的 PowerShell 不會展開），三個作業系統同一行
+      - name: 測試（node --test）
+        run: node --test ".claude/hooks/tests/*.test.mjs"
