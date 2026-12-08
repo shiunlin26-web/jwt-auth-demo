@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+import math
 import re
 import time
 import uuid
@@ -91,12 +92,30 @@ def rate_limit_exceeded(request: Request, exc: Exception) -> Response:
     # slowapi 內建的 handler 回 {"error": ...}，前端的 getErrorMessage 讀的是 detail，所以自己寫一個。
     # exc.detail 長得像 "10 per 1 minute"
     assert isinstance(exc, RateLimitExceeded)
-    response = JSONResponse(
+    return JSONResponse(
         status_code=429,
         content={"detail": f"請求太頻繁，請稍後再試（上限 {exc.detail}）"},
+        headers=_rate_limit_headers(request),
     )
-    # 補上 Retry-After 等標頭（和內建 handler 做法相同）
-    return limiter._inject_headers(response, request.state.view_rate_limit)
+
+
+def _rate_limit_headers(request: Request) -> dict[str, str]:
+    """429 要帶的標頭：Retry-After（幾秒後再試）與 X-RateLimit-*（上限、剩幾次、何時重置）
+
+    【修正 2026-12】原本呼叫 slowapi 的 limiter._inject_headers 補這些標頭。那是私有函式（底線開頭），
+    升級時可以改名、改參數，不會寫進 changelog。改成用公開的東西自己算，內容和它一樣：
+      request.state.view_rate_limit  slowapi 擋下請求時放的「哪一條限制、算在誰頭上」（內建 handler 也讀這個）
+      limiter.limiter                slowapi 的公開屬性，底下是 limits 套件的 RateLimiter
+      get_window_stats               limits 的公開 API：這個視窗什麼時候重置、還剩幾次
+    """
+    limit_item, identifiers = request.state.view_rate_limit
+    reset_at, remaining = limiter.limiter.get_window_stats(limit_item, *identifiers)
+    return {
+        "Retry-After": str(max(1, math.ceil(reset_at - time.time()))),
+        "X-RateLimit-Limit": str(limit_item.amount),
+        "X-RateLimit-Remaining": str(remaining),
+        "X-RateLimit-Reset": str(math.ceil(reset_at)),
+    }
 
 
 def unhandled_error(request: Request, exc: Exception) -> Response:

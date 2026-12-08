@@ -4,6 +4,7 @@ import asyncio
 
 import pytest
 from helpers import EMAIL, PASSWORD, login, register
+from slowapi import Limiter
 from starlette.requests import Request
 
 from config import settings
@@ -35,6 +36,27 @@ async def test_登入超過上限回429並帶Retry_After(client, rate_limited):
     assert res.status_code == 429
     assert "請求太頻繁" in res.json()["detail"]
     assert "retry-after" in res.headers
+
+
+async def test_429的標頭不靠slowapi的私有函式(client, rate_limited, monkeypatch):
+    # 【修正 2026-12】main.py 原本呼叫 limiter._inject_headers（slowapi 的私有函式，底線開頭）補 Retry-After。
+    # 私有函式升級時可以改名、改參數，不會寫進 changelog，Dependabot 的 PR 也不一定有測到。
+    # 這裡把它拿掉，模擬「升級後不見了」：429 照樣要帶正確的標頭
+    await register(
+        client
+    )  # 註冊成功的回應是 slowapi 自己補標頭（它內部用自己的函式，不關我們的事），先做完
+    monkeypatch.delattr(Limiter, "_inject_headers")
+    for _ in range(10):
+        assert (await login(client, password="wrong-password")).status_code == 401
+
+    res = await login(client)
+
+    assert res.status_code == 429
+    assert "請求太頻繁" in res.json()["detail"]
+    assert 0 < int(res.headers["retry-after"]) <= 60  # 上限是每分鐘 10 次
+    assert res.headers["x-ratelimit-limit"] == "10"
+    assert res.headers["x-ratelimit-remaining"] == "0"
+    assert int(res.headers["x-ratelimit-reset"]) > 0
 
 
 async def test_偽造X_Forwarded_For每次換IP_同一個帳號還是會被擋(client, rate_limited, monkeypatch):
