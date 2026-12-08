@@ -83,6 +83,7 @@
   9. C8 的版本註解只寫到大版本（`# v7`），沒寫到 `v7.x.y`
   10. 沒有測試檢查 pyright 的 Python 版本、`.python-version`、Dockerfile 三者一致（批次 4 審查時確認都是 3.13）
   11. `backend/tests/test_token_cleanup.py` 結束時 `task.cancel()` 沒有 await 那個 task：目前沒有警告、也不會不穩定
+  - 12-08 PR #146 獨立審查另外注意到（還沒決定）：`auth/authService.ts` 的 `logout()` 先打後端、成功才 `clearSession`；後端沒回應（逾時、斷線）時畫面還是登入狀態，使用者以為登出了其實沒有。改法通常是不管後端成不成功都清掉本機狀態
   - 第 12 條「線上網站從雲端環境驗證不了」已經解決：雲端 session 選 `jwt-auth-demo` 環境就連得到（第 2 節最後）
 - **和 AI 一起開發的工作方式**（2026-12-08，PR #144，合併 commit `01e6841`）：研究（Matt Pocock skills、社群和官方的 Claude Code 工作流程）、規則分類表、Claude Code hook 的說明都在 `docs/AI-WORKFLOW.md`。hook 已經加在 `.claude/`（繁體中文、`.env`、已合併的遷移檔、`--no-verify`／空 commit、force push main），只管得到 Claude Code。同日學習者照 AI 的建議決定：
   1. Matt Pocock 的 skills **先不裝**；練習專案開始寫功能時，在練習專案裝 `tdd`（複製資料夾、加 `disable-model-invocation: true`，`AI-WORKFLOW.md` 1.2），其他用過再說
