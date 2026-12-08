@@ -162,6 +162,7 @@ docker compose -f infra/compose.yaml down -v
 ## 7. 清理
 
 - 過期的 refresh token：登入時會順便清（關卡 3）。流量大了再改成排程。
+- **Dependabot 的 PR 被自己的 PR 取代時**（例如自己重新安裝套件、一次升了同一批），在自己 PR 的說明寫「合併後請關掉 #N」，合併後到 #N 留一句「已由 #M 取代」再按 Close pull request。Dependabot 不會自己關（#136 合併後 #111 就一直開著）；`Closes #N` 這種關鍵字只能關 issue，對 PR 沒有作用。也可以在 #N 留言 `@dependabot close`：效果一樣，而且它不會再開同一個更新。
 - Render 免費方案每月 750 小時共用；Sentry 免費每月 5000 個錯誤。`/api/_boom` 演練完記得把 `ENABLE_DEBUG_ENDPOINTS` 關回 `false`。
 
 ## 8. 新人（或未來的你）接手
