@@ -2251,7 +2251,7 @@ jobs:      要做哪幾件事（backend、frontend 兩個 job，同時跑）
    - `Docker build`：看每一層怎麼被執行。找 `CACHED` 字樣，那就是 layer 快取
    - `Smoke test`：看到 `{"message":"pong"}` 和 `✅ /ping OK`
    - `Docker logs`：看到 alembic 的 `Running upgrade -> 0001 ...` 和 uvicorn 的 `Uvicorn running on http://0.0.0.0:8000`。這就是容器啟動時發生的事。
-     > **2026-12 註記**：這裡**可能**看不到 `Running upgrade`：前面的 `遷移檢查（alembic upgrade + check）` 已經對同一個 `DATABASE_URL` 升到最新，容器啟動時沒有版本要升。要確認，展開 `遷移檢查` 那步找 `Running upgrade`。`Smoke test` 那行現在印的是 `✅ /api/ping OK`。
+     > **2026-12 註記**：這裡看不到 `Running upgrade`：前面的 `遷移檢查（alembic upgrade + check）` 已經對同一個 `DATABASE_URL`（`Docker run` 那步傳進容器的也是它）升到最新，容器啟動時沒有版本要升。要確認，展開 `遷移檢查` 那步找 `Running upgrade`。`Smoke test` 那行現在印的是 `✅ /api/ping OK`。
 
 ### 動手玩
 

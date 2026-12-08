@@ -151,7 +151,7 @@
 **審查**
 
 - `/code-review` 用一個沒看過對話的子代理看 diff；或定義一個只能讀的審查者（`.claude/agents/reviewer.md`、`tools: Read, Grep, Glob`）；或開第二個對話當審查者。要它「只報影響正確性的問題、不管風格」，因為「被要求找問題的審查者一定會找到東西」（S1）。
-- 本專案「請另一個 AI 只看程式獨立審查」（`HANDOFF.md:47`）就是這個做法。
+- 本專案「請另一個 AI 只看程式獨立審查」（`HANDOFF.md` 第 2 節「2026-12 重新開始」的修法）就是這個做法。
 
 ### 2.2 建議採用的（和本專案的對應）
 
@@ -162,7 +162,7 @@
 | 回覆完用 Stop hook 檢查 | S1、S2 | 沒有 | **已做**（英文多於中文就要求重寫） |
 | `CLAUDE.md` 只寫 `@AGENTS.md` | S3 | 已經這樣 | 維持 |
 | AGENTS.md 短、指向其他文件 | S1、S6 | 88 行，指向 HANDOFF 第 6 節文件地圖 | 維持 |
-| 先寫會紅的測試、要 AI 拿出指令和輸出當證據 | S1、S9 | 已經是規則（`HANDOFF.md:47`） | 維持 |
+| 先寫會紅的測試、要 AI 拿出指令和輸出當證據 | S1、S9 | 已經是規則（`HANDOFF.md` 第 2 節「2026-12 重新開始」） | 維持 |
 | 沒看過對話的獨立審查、只報正確性問題 | S1 | 已經這樣做 | 交辦審查時加一句「不管風格」 |
 | 不相關的工作之間開新對話；長工作寫進文件再接 | S1、S5、S7 | `HANDOFF.md` 第 8 節的開場提示 | 維持；一關一個對話 |
 | 糾正兩次不對就重開 | S1 | 沒寫 | 學習者可以自己用，不用改文件 |
@@ -194,7 +194,7 @@
 
 | # | 規則 | 出處 | 誰把關 | 為什麼這樣分 |
 | --- | --- | --- | --- | --- |
-| R1 | 和學習者對話一律用繁體中文（程式碼、指令、錯誤訊息、檔名照原文） | `AGENTS.md`「慣例」（繁體中文那條）、`HANDOFF.md` 第 1 節「語言」 | **hook ✅**（`zh-reminder.mjs`、`zh-stop-check.mjs`）+ AI | 對話被壓縮之後 AI 換成英文回、被學習者抓到過（`AGENTS.md:60` 的括號）。壓縮後 AI 只剩摘要，規則可能不在眼前，所以要在每次送出訊息、壓縮或接續之後再注入一次；回覆完能用「扣掉程式碼、網址、路徑後，中文字和英文字的比例」判斷，夾英文術語不會誤擋 |
+| R1 | 和學習者對話一律用繁體中文（程式碼、指令、錯誤訊息、檔名照原文） | `AGENTS.md`「慣例」（繁體中文那條）、`HANDOFF.md` 第 1 節「語言」 | **hook ✅**（`zh-reminder.mjs`、`zh-stop-check.mjs`）+ AI | 對話被壓縮之後 AI 換成英文回、被學習者抓到過（`AGENTS.md`「慣例」繁體中文那條的括號）。壓縮後 AI 只剩摘要，規則可能不在眼前，所以要在每次送出訊息、壓縮或接續之後再注入一次；回覆完能用「扣掉程式碼、網址、路徑後，中文字和英文字的比例」判斷，夾英文術語不會誤擋 |
 | R2 | 不改 `backend/migrations/versions/` 裡已存在的檔案（新增遷移可以） | `AGENTS.md`「慣例」（`models.py` 那條）、「不要碰」 | **hook ✅**（`guard-files.mjs`） | 已經跑過的遷移被改了，正式資料庫不會重跑，各環境的資料表從此不一樣；CI 的 `alembic check` 只比對「最後的結構」，抓不到「改了舊檔」。看檔名就能判斷：那個資料夾、檔案已經存在、動作是寫入 |
 | R3 | 不碰 `.env`、任何含密鑰的東西；`.env` 永遠不進 git | `AGENTS.md`「慣例」（`.env` 那條）、「不要碰」 | `.gitignore`（平台）+ **hook ✅**（`guard-files.mjs`、`guard-shell.mjs`） | `.gitignore` 擋得住 `git add .`，擋不住 `git add -f`；而且 AI **讀**了 `.env`，密鑰就送進對話、到了外部服務，收不回來。檔名是 `.env` 或 `*.env`（`.env.example` 不算）就能判斷 |
 | R4 | git 不用 `--no-verify`、不做空 commit 繞過檢查 | `AGENTS.md`「AI 在練習專案裡的規則」第 2 條 | **hook ✅**（`guard-shell.mjs`） | 看指令就能判斷（`--no-verify`、`git commit -n`、`--allow-empty`），正常工作用不到，幾乎不會誤擋。本 repo 現在沒有 git hook，`--no-verify` 目前繞不過什麼；但規則是寫給「搬去別的專案」的模板用的，練習專案加了 pre-commit 就有用 |
@@ -204,9 +204,9 @@
 
 | # | 規則 | 出處 | 誰把關 | 為什麼這樣分 |
 | --- | --- | --- | --- | --- |
-| R6 | 改了 `models.py` 一定要產生遷移 | `AGENTS.md`「慣例」（`models.py` 那條） | CI：`alembic check`（`.github/workflows/ci.yml:101`） | CI 比對 models 和遷移，對不上就紅，不用 hook |
-| R7 | 改 `pyproject.toml` 要 commit `uv.lock`；改 `package.json` 要 commit `package-lock.json` | `AGENTS.md`「慣例」（`pyproject.toml` 那條） | CI：`uv sync --locked`（`ci.yml:85`）、`npm ci`（`ci.yml:183`） | 鎖檔對不上時這兩個指令會失敗 |
-| R8 | 推之前跑 ruff format／check、pyright、pytest、prettier、eslint、typecheck、vitest、build、hook 的測試（`node --test`） | `AGENTS.md`「慣例」（推之前本機跑那條） | CI 跑同一套（`ci.yml:87`～`107`、`185`～`198`） | 本機先跑是省一輪 CI 的時間；漏跑 CI 會紅，不會壞掉 main |
+| R6 | 改了 `models.py` 一定要產生遷移 | `AGENTS.md`「慣例」（`models.py` 那條） | CI：`alembic check`（`.github/workflows/ci.yml` backend job 的「遷移檢查」） | CI 比對 models 和遷移，對不上就紅，不用 hook |
+| R7 | 改 `pyproject.toml` 要 commit `uv.lock`；改 `package.json` 要 commit `package-lock.json` | `AGENTS.md`「慣例」（`pyproject.toml` 那條） | CI：`uv sync --locked`（`ci.yml` backend job 的「安裝套件」）、`npm ci`（frontend job 的「安裝套件」） | 鎖檔對不上時這兩個指令會失敗 |
+| R8 | 推之前跑 ruff format／check、pyright、pytest、prettier、eslint、typecheck、vitest、build、hook 的測試（`node --test`） | `AGENTS.md`「慣例」（推之前本機跑那條） | CI 跑同一套（`ci.yml` 的 backend、frontend、hooks 三個 job） | 本機先跑是省一輪 CI 的時間；漏跑 CI 會紅，不會壞掉 main |
 | R9 | 型別、格式、lint、測試、CI 全綠才合併 | `AGENTS.md`「慣例」（專業水準那條）、`HANDOFF.md` 第 5 節第 10 條 | CI + branch protection | 合併鍵在 CI 紅的時候按不下去 |
 | R10 | 每個 workflow 寫 `permissions:`；action 用 commit SHA 釘 | `.github/workflows/ci.yml` 開頭 `permissions:` 的註解 | CI：`backend/tests/test_repo_config.py` | 已經是測試 |
 | R11 | `infra.yml` 的 `paths` 要含前端程式 | `docs/PLAN-INFRA.md` 第 2 節 | CI：`test_repo_config.py` 的 `test_infra_只改前端程式的PR也要跑e2e` | 已經是測試；「基礎設施 job 不放 `ci.yml`」本身是 AI 判斷 |
@@ -223,7 +223,7 @@
 | R17 | 一關（一個問題）一個 commit | `AGENTS.md`「慣例」（一關一個 commit 那條） | 「一個問題」是語意 |
 | R18 | commit 訊息中文、開頭標類別（`關卡 N：`、`docs：`、`修正：`） | `AGENTS.md`「慣例」（一關一個 commit 那條） | 能機械判斷，但：訊息的寫法很多（`-m`、heredoc、`-F` 檔案），解析容易誤擋；學習者自己用 VS Code 按鈕 commit，hook 管不到；寫錯了 PR 上看得到、改得回來。不值得冒誤擋的風險 |
 | R19 | 程式註解中文、說「為什麼」、新東西標 `【關卡 N】` | `AGENTS.md`「慣例」（註解那條） | 「說為什麼」是語意 |
-| R20 | 不用 `create_all` | `AGENTS.md`「慣例」（`models.py` 那條） | `main.py` 的註解和測試環境合法地提到它（`backend/main.py:49`、`282`），用字串擋會誤擋 |
+| R20 | 不用 `create_all` | `AGENTS.md`「慣例」（`models.py` 那條） | `main.py` 的註解和測試環境合法地提到它（`backend/main.py` 關卡 5 拿掉 `create_all` 的那段說明、`/api/health` 查遷移版本那段），用字串擋會誤擋 |
 | R21 | 不改寫 `docs/LEARNING.md` 已完成關卡（可以加註記） | `AGENTS.md`「不要碰」、`HANDOFF.md` 第 6 節（`LEARNING.md` 那列） | 「加註記」允許、「改寫」不允許，看 diff 才分得出來 |
 | R22 | 會碰到付費門檻的事，動手前先說 | `AGENTS.md`「慣例」（付費門檻那條）、`HANDOFF.md` 第 5 節第 11 條 | 語意 |
 | R23 | 前端只打自己網域的 `/api`，不設 `VITE_API_URL` | `AGENTS.md`「結構」最後一段、`HANDOFF.md` 第 7 節（`VITE_API_URL` 那條） | 程式審查的事 |

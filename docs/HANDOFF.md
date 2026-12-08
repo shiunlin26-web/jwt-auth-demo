@@ -88,7 +88,7 @@
   - 另外，「線上網站從雲端環境驗證不了」已經解決：雲端 session 選 `jwt-auth-demo` 環境就連得到（第 2 節最後）
 - **和 AI 一起開發的工作方式**（2026-12-08，PR #144，合併 commit `01e6841`）：研究（Matt Pocock skills、社群和官方的 Claude Code 工作流程）、規則分類表、Claude Code hook 的說明都在 `docs/AI-WORKFLOW.md`。hook 已經加在 `.claude/`（繁體中文、`.env`、已合併的遷移檔、`--no-verify`／空 commit、force push main），只管得到 Claude Code。同日學習者照 AI 的建議決定：
   1. Matt Pocock 的 skills **先不裝**；練習專案開始寫功能時，在練習專案裝 `tdd`（複製資料夾、加 `disable-model-invocation: true`，`AI-WORKFLOW.md` 1.2），其他用過再說
-  2. 練習專案搬模板時，**`.claude/` 一起搬**（改遷移資料夾的路徑）
+  2. 練習專案搬模板時，**`.claude/` 一起搬**（遷移資料夾的路徑不一樣才要改 `guard-files.mjs` 的 `MIGRATIONS_DIR`）
   3. 壓縮前自動寫交接檔的 hook（`PreCompact`／`PostCompact`）**先不做**：1M token 的模型很少壓縮，壓縮後已經有中文提醒；常碰到再做
   4. Grep 的權限 deny 規則（防 `glob: "*"` 讀到 `.env`）**先不做**：沒驗證過有沒有效
   5. 做了（PR #145）：`scripts/check.ps1`／`check.sh`（推之前的檢查一次跑完）、`DEBUGGING.md` 的四個除錯做法；不做：中文版 `/我看不懂` skill（帶做規則本來就有）、擋用指令改遷移檔（寫法太多、會誤擋）
@@ -135,7 +135,7 @@
 1. 每天 4 小時。
 2. 只用免費方案：Render、Vercel、Neon、Sentry、GitHub Actions。不買網域。
 3. 技術棧固定：FastAPI + SQLModel + Alembic + pytest + uv + ruff + pyright + slowapi；React 19 + Vite + React Router + Zustand + axios + TanStack Query + React Hook Form + Zod + Tailwind + Vitest + MSW + Prettier。**練習專案用同一套**（2026-10-27 再次確認）；Node 後端、Next.js 列為選配，練習專案做完再說（`PLAN-FULLSTACK.md` 第 0 節）。
-4. 正式環境**前後端同站**：Vercel rewrites 把 `/api/*` 轉到 Render，cookie 保持 `SameSite=Lax`。不用 `SameSite=None` 硬撐（理由見 `QA.md`）。
+4. 正式環境**前後端同站**：Vercel 把 `/api/*` 轉到 Render（`vercel.json` 的 `routes`；`rewrites` 只負責其他路徑回 `index.html`），cookie 保持 `SameSite=Lax`。不用 `SameSite=None` 硬撐（理由見 `QA.md`）。
 5. 遷移在容器啟動時跑（`alembic upgrade head && uvicorn ...`），不用付費的 Pre-Deploy。
 6. CI 綠了才部署；main 有 branch protection，一律走 PR。「CI 綠了才部署」是用 Render Dashboard 的 Auto-Deploy: After CI Checks Pass（`ci.yml` 裡沒有 Deploy Hook，所以不是那條備案）。接手時到 Render → Settings → Build & Deploy 看一眼確認。**在 Dashboard 按 Rollback 或指定 commit 部署，Render 會自動把它關掉**，要自己改回來（`RUNBOOK.md` 第 2 節第 5 步）。
 7. 刻意不碰：Terraform、前端 Dockerfile、自訂網域、線上的 Kubernetes 叢集與託管 Kafka。（slowapi 原本也在這裡，後來做成關卡 17；**Kubernetes 與 docker compose 原本也在這裡，2026-10-22 學習者決定改為做在 `infra/`、只在 CI 和 Mac 上跑、線上不碰**，見 `docs/PLAN-INFRA.md` 第 0 節。）GitHub Codespaces 評估過，學習者偏好本機腳本，不用；有 Mac 之後也不需要。
@@ -191,7 +191,7 @@
 **環境變數名稱**（值在各平台，永遠不在 git；本機放 `backend/.env`，範本是 `backend/.env.example`）：
 
 - 必填：`DATABASE_URL`（`postgresql+asyncpg://`、Neon 用 `ssl=require`；`setup.ps1` 會把 Neon 原始格式自動轉好）、`JWT_SECRET`（至少 32 字元，`setup.ps1` 自動產生）
-- `ENVIRONMENT`（2026-12 起）：本機、CI、compose、kind 是 `development`；正式環境 `production`（`render.yaml`）。**沒設就當成 `production`**，正式環境的檢查會擋下本機（`DEBUGGING.md`「安裝與啟動」）。`backend/.env.example` 和 `setup.ps1`／`setup.sh` 新建的 `.env` 都有這行；學習者 USB 上的 `jwt.env`（`-EnvFile`）沒有也沒關係，腳本複製後會補。**Mac 上已經存在的 `backend/.env` 腳本不會動，第一次拉到 2026-12 這版要自己加一行 `ENVIRONMENT=development`**
+- `ENVIRONMENT`（2026-12 起）：本機、CI、compose、kind 是 `development`；正式環境 `production`（`render.yaml`）。**沒設就當成 `production`**，正式環境的檢查會擋下本機（`DEBUGGING.md`「安裝與啟動」）。`backend/.env.example` 和 `setup.ps1`／`setup.sh` 新建的 `.env` 都有這行；學習者 USB 上的 `jwt.env`（`-EnvFile`）沒有也沒關係，腳本複製後會補。已經存在的 `backend/.env`（例如 Mac 上那份）沒有這行的話，重跑 `setup.sh`／`setup.ps1` 也會補上（其他設定不動）；不跑腳本就自己加一行 `ENVIRONMENT=development`
 - 正式環境另設：`COOKIE_SECURE=true`、`LOG_JSON=true`、`TRUSTED_PROXY_HOPS=2`（這三個和 `ENVIRONMENT`、`OUTBOX_WORKER`、`OUTBOX_POLL_SECONDS`、`MAX_USERS` 都在 `render.yaml`）、`SENTRY_DSN`（Render 手動加）。2026-12 起正式環境 `COOKIE_SECURE=false` 或沒設 `TRUSTED_PROXY_HOPS` 會拒絕啟動（舊版繼續服務）
 - C5（2026-12）：`ORIGIN_SECRET` 在 **Vercel 和 Render 兩邊**設同一個值（不寫在 `render.yaml`，Render 手動加）；`ORIGIN_SECRET_PREVIOUS`（換秘密時放舊的）、`ORIGIN_SECRET_ENFORCE=false`（只觀察）只在啟用或換秘密的過程用，做完拿掉。順序與做法見 `RUNBOOK.md` 4.1
 - 選填：`JWT_ISSUER`、`JWT_AUDIENCE`（access token 的 `iss`、`aud`，預設是本 repo 的名字；練習專案搬過去時改成自己的）；`MAX_USERS`（帳號上限，到了註冊回 503）；`REFRESH_TOKEN_CLEANUP`（定期清過期的 refresh token，預設開，測試裡關掉）

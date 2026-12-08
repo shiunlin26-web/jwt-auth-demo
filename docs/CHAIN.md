@@ -439,12 +439,12 @@
 | `scripts/check.ps1`、`scripts/check.sh` | 不用改：推之前的檢查一次跑完（`AGENTS.md` 的「推之前跑」）。練習專案的 `AGENTS.md` 有列它們的話一起搬；`tests/test_repo_config.py` 會檢查兩邊一致 |
 | `.vscode/settings.json` | 不用改。讓 VS Code 每個新終端機都找得到 `setup.ps1` 裝的 uv、Node、git（`setup.ps1` 印的「完成」提示會提到它；`.gitignore` 的 `!.vscode/settings.json` 就是為它留的）。2026-11-09 搬 ledger 時發現原本漏列 |
 | `infra/`、`.github/workflows/infra.yml` | 環 8～11 才要，可以先不搬。搬的話：compose 的 `name`、k8s 的 namespace、image 名、Grafana 儀表板 JSON 的 `uid` 與 `title` 改成新專案的 |
-| `frontend/e2e/`（`e2e/auth.spec.ts`、`e2e/helpers.ts`、`security-headers.spec.ts`）、`frontend/playwright.config.ts` | 環 8 才要；測試裡的文案（按鈕、標題、欄位的 label）換成新專案的，共用的在 `e2e/helpers.ts`。`security-headers.spec.ts` 跑在 `npm run preview`（`playwright.config.ts` 的第二個 webServer），不用改 |
+| `frontend/e2e/`（`e2e/auth.spec.ts`、`e2e/helpers.ts`、`e2e/security-headers.spec.ts`）、`frontend/playwright.config.ts` | 環 8 才要；測試裡的文案（按鈕、標題、欄位的 label）換成新專案的，共用的在 `e2e/helpers.ts`。`security-headers.spec.ts` 跑在 `npm run preview`（`playwright.config.ts` 的第二個 webServer），不用改 |
 | `backend/worker.py`、`consumer.py` | 環 11 才要（compose 裡獨立的 worker 與 consumer 程序）；不用改。`metrics.py`、`tracing.py`、`outbox.py` 不在這裡，它們是必搬的，見後端表 |
 
 ### 搬家後第一次要做的外部步驟
 
-1. Neon：和本 repo 一樣開**兩個**專案（`<題目>-prod` 給 Render，本機不碰；`<題目>` 給本機的 `DATABASE_URL`），連線字串改成 `postgresql+asyncpg://`、`ssl=require`；測試資料庫在本機那個專案裡另建（SQL Editor 跑 `CREATE DATABASE <題目>_test;`，填 `TEST_DATABASE_URL`）。為什麼分兩個：本機會退遷移、清表、做 SQL 實驗，分開之後這些都碰不到正式資料，`.env` 裡也不會出現正式庫的密碼（`LEARNING.md` 關卡 10「開始前」第 1 步；兩個專案現在的名稱在 `HANDOFF.md` 第 7 節）
+1. Neon：和本 repo 一樣開**兩個**專案（`<題目>-prod` 給 Render，本機不碰；`<題目>` 給本機的 `DATABASE_URL`），連線字串改成 `postgresql+asyncpg://`、`ssl=require`；測試資料庫在本機那個專案裡另建（SQL Editor 跑 `CREATE DATABASE <題目>_test;`，填 `TEST_DATABASE_URL`）。為什麼分兩個：本機會退遷移、清表、做 SQL 實驗，分開之後這些都碰不到正式資料；正式庫的連線字串只給 Render，不放本機 `.env`（這一點寫在 `LEARNING.md` 關卡 10「開始前」第 1 步）。兩個專案現在的名稱在 `HANDOFF.md` 第 7 節
 2. GitHub：開 repo，推上去，確認 CI 綠
 3. Render：New → Blueprint → 選 repo → 填 `DATABASE_URL`、`JWT_SECRET` → 等 Deploy live → 開 `/api/health`
 4. Vercel：Import repo，Root Directory 設 `frontend`，**先**把 `vercel.json` 的 Render 網址改好再 Import（`DEBUGGING.md` 有為什麼）

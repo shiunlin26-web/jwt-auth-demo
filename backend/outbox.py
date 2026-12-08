@@ -98,8 +98,9 @@ class LogPublisher:
 class KafkaPublisher:
     """送到 Kafka（或 Redpanda）。key 用事件 id：同一筆事件重送時一定進同一個 partition
 
-    Kafka 只保證「同一個 partition 裡」的順序。每筆事件的 id 都不同，會分散到不同 partition，
-    所以事件之間沒有順序保證（這裡的 consumer 不需要）。要讓同一個使用者的事件照順序，key 要改用 user id
+    Kafka 只保證「同一個 partition 裡」的順序。每筆事件的 id 都不同，topic 有多個 partition 時會分散到不同 partition，
+    所以事件之間沒有順序保證（這裡的 consumer 不需要；compose 建 topic 時沒指定 partition 數，用的是 Redpanda 的預設）。
+    要讓同一個使用者的事件照順序，key 要改用 user id
     """
 
     def __init__(self, bootstrap_servers: str) -> None:

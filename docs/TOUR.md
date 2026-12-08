@@ -259,7 +259,7 @@ user                              refreshtoken
 → 【關卡 24】設了 MAX_USERS、帳號數已經到上限 → 503（在雜湊密碼之前擋，不浪費 bcrypt 的時間）
 → 密碼雜湊後存進 user 表（先 flush 拿 id）
 → 【關卡 24】同一個交易再寫一筆 outbox 事件「有人註冊了」，commit 後叫醒 worker（第 17 站）
-   （兩個人同時用同一個 email 註冊：第一步都查不到，晚到的 commit 撞到 email 的唯一限制 → 一樣回 400）
+   （兩個人同時用同一個 email 註冊：第一步都查不到，晚到的那個 `flush`（INSERT）撞到 email 的唯一限制、丟 `IntegrityError` → 一樣回 400）
 → 回傳 UserRead（201）
 ```
 
