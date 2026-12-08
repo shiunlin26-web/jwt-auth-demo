@@ -114,8 +114,9 @@ SELECT now() AS started,
        (SELECT revoked FROM refreshtoken WHERE token_hash = md5('lab-777') FOR UPDATE) AS revoked,
        clock_timestamp() AS finished;
 
--- 這就是 routes/auth.py 裡 refresh 的 .with_for_update()：第二個請求會等第一個做完，而且看到「已作廢」而被擋。
--- 沒有它，兩個請求同時讀到 revoked = false，兩個都換發成功，重複使用偵測失效。
+-- 這就是 routes/auth.py 裡 refresh 的 .with_for_update() 在做的事：第二個請求會等第一個做完，而且看到「已作廢」而被擋。
+-- 程式裡其實還有更早的一道：lock_token_owner 先用 FOR UPDATE 鎖住這張票的主人（user 那一列，lock_user），
+-- 同一個人的換票、登出、改密碼都排隊。兩道鎖都沒有的話，兩個請求同時讀到 revoked = false，兩個都換發成功，重複使用偵測失效。
 -- 玩完把它改回來：
 UPDATE refreshtoken SET revoked = false WHERE token_hash = md5('lab-777');
 
