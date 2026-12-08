@@ -10,22 +10,22 @@ JWT 登入的教學範本：FastAPI 後端 + React 前端 + Neon Postgres，已�
 
 - **要帶學習者（不只是改程式）→ 先讀 `docs/HANDOFF.md`**：學習者是誰、走到哪、一關的固定格式、已經定了的事。**每份文件是什麼、什麼時候看，在它的第 6 節「文件地圖」，那是唯一的一份**，這裡不另列
 - **帶做的方法與每關腳本：`docs/COACHING.md`**。預設用「一次一個指令、他貼輸出、從輸出講」的方式帶，不要丟整關給他讀
-- 壞掉時查 `docs/DEBUGGING.md`；寫新端點前看 `docs/API.md`；要加基礎設施的 job 先讀 `docs/PLAN-INFRA.md` 第 2 節。**不要讀 `docs/LEARNING.md` 全文**（4500 行），需要時只讀指定的關卡
+- 壞掉時查 `docs/DEBUGGING.md`；寫新端點前看 `docs/API.md`；要加基礎設施的 job 先讀 `docs/PLAN-INFRA.md` 第 2 節。**不要讀 `docs/LEARNING.md` 全文**（四千多行），需要時只讀指定的關卡
 
 ## 結構
 
 ```
 backend/            FastAPI。入口 main.py，設定 config.py，資料表 models.py，遷移 migrations/
-  routes/           auth.py（註冊、登入、refresh、登出、改密碼）、users.py（/me）
+  routes/           auth.py（註冊、登入、refresh、登出、登出所有裝置、改密碼）、users.py（/me）
   tests/            pytest，需要 TEST_DATABASE_URL
-frontend/src/       React + Vite。api/（axios、TanStack Query 快取）、auth/（Zustand store、useMe、守門員）、pages/、components/（含 ui.tsx）、schemas/（Zod）
+frontend/src/       React + Vite。app/（路由、共用版面）、api/（axios、TanStack Query 快取）、auth/（Zustand store、useMe、守門員）、pages/、components/（含 ui.tsx）、schemas/（Zod）
   test/             Vitest 的 setup 與 MSW 假後端；測試檔放在被測檔案旁邊（*.test.ts、*.test.tsx）
-.github/workflows/  ci.yml：後端 ruff（lint + format）、pyright、alembic check、pytest、Docker build/run/smoke；前端 eslint、prettier、vitest、tsc + build
-                    infra.yml（只在 PR 跑）：compose、e2e（Playwright）、observability（Prometheus / Grafana / OTel）、k8s（kind）、messaging（Redpanda）
+.github/workflows/  ci.yml：後端 ruff（lint + format）、pyright、alembic check、pytest、Docker build/run/smoke；前端 eslint、prettier、vitest、tsc + build；hooks（.claude/ 的測試，三個作業系統）
+                    infra.yml（只在 PR 跑，也能手動跑）：compose、e2e（Playwright）、observability（Prometheus / Grafana / OTel）、k8s（kind）、messaging（Redpanda）
                     codeql.yml（SAST，PR 與每週）、audit.yml（每週 pip-audit / npm audit，不擋 PR）、deploy.yml（選配的部署追蹤，沒設 secret 就跳過）
                     live-version.yml（每天比對線上 /api/health 的 version 和 main，對不上就紅）
 infra/              關卡 21～24 的基礎設施：compose.yaml（profiles：observability、messaging）、k8s/（kustomize）、prometheus/、grafana/、otel/。搬登入模板可以不搬
-backend/            另有 metrics.py（/metrics）、tracing.py（OpenTelemetry）、outbox.py + worker.py + consumer.py（transactional outbox、Kafka）、token_cleanup.py（定期清過期的 refresh token）
+backend/            另有 metrics.py（/metrics）、tracing.py（OpenTelemetry）、outbox.py + worker.py + consumer.py（transactional outbox、Kafka）、token_cleanup.py（定期清過期的 refresh token）、origin_secret.py（C5：只收經過 Vercel 的請求）、security_headers.py（API 回應的安全標頭）
 render.yaml         Render 後端設定；frontend/vercel.json：Vercel 轉發 /api 到 Render
 .claude/            Claude Code 的 hook：settings.json（掛在哪些事件）、hooks/（Node 寫的腳本與測試）。說明在 docs/AI-WORKFLOW.md 第 4 節
 ```

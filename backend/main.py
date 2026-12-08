@@ -249,7 +249,7 @@ setup_tracing(app)
 # 重新整理就會掉登入；改成 SameSite=None 又會被 iPhone Safari 擋掉。
 #
 # 解法是讓瀏覽器以為前後端是同一個網站：前端只打「自己網域的 /api/...」，
-# 由 Vercel 把 /api/* 轉發（rewrite）到 Render。這就是「反向代理」。
+# 由 Vercel 把 /api/* 轉發到 Render（關卡 10 用 vercel.json 的 rewrites，C5 起改用 routes）。這就是「反向代理」。
 # 本機開發也一樣：Vite 的 server.proxy 把 /api/* 轉到 localhost:8000（frontend/vite.config.ts）。
 # 後端把所有路徑都加上 /api 前綴，代理時就不用改寫路徑，本機和正式環境長得一模一樣。
 api = APIRouter(prefix="/api")
@@ -339,5 +339,6 @@ async def whoami(request: Request):
 app.include_router(api)
 
 # 【修正 2026-12（C5）】只收經過 Vercel 的請求（origin_secret.py）。一定要最後加：最後加的在最外層，
-# 秘密標頭比對完就拿掉，上面的 log、Sentry、CORS、路由都看不到它；被擋的請求也不會寫一行 log（被灌時 log 不會爆）
+# 秘密標頭比對完就拿掉，上面的 log、Sentry、CORS、路由都看不到它；被擋的請求不會經過 log_requests，
+# 只由 origin_secret.py 記原因，同一類每分鐘最多一次（被灌時 log 不會爆）
 app.add_middleware(OriginSecretMiddleware)

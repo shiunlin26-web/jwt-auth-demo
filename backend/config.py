@@ -120,10 +120,11 @@ class Settings(BaseSettings):
     # 每個 IP 上限（origin_secret.py）。沒設＝不檢查（本機、CI、compose）。
     # 至少 32 字：用 openssl rand -hex 32 產生（64 字），不要自己想。SecretStr：印出來是 **********，不會進 log
     origin_secret: SecretStr | None = Field(default=None, min_length=32)
-    # 換秘密時放舊的那組，兩組都收，換的過程網站不中斷（RUNBOOK.md「換 ORIGIN_SECRET」）。換完清掉
+    # 換秘密時放舊的那組，兩組都收，換的過程網站不中斷（RUNBOOK.md 4.1「換秘密」）。換完清掉
     origin_secret_previous: SecretStr | None = Field(default=None, min_length=32)
-    # false＝只觀察：不對的請求照常放行，只在 log 記原因（像 CSP 的 Report-Only）。
-    # 第一次啟用時先設 false，確認經過 Vercel 的請求沒有被記，再拿掉這個設定（預設 true＝真的擋）。
+    # false＝只觀察：不對的請求照常放行，回應加上 x-origin-secret-check 標頭說明結果（像 CSP 的 Report-Only）。
+    # 第一次啟用時先設 false，經過 Vercel 打一次、確認這個標頭是 ok，再拿掉這個設定（預設 true＝真的擋）。
+    # 不要靠 log 確認：同一類每分鐘只記一次，掃描器先打的話，自己的請求可能不會被記（RUNBOOK.md 4.1 第 5 步）
     # 2026-12-08 第一次啟用直接擋，Vercel 沒帶對秘密，網站停了十幾分鐘（RUNBOOK.md 4.1）
     origin_secret_enforce: bool = True
 

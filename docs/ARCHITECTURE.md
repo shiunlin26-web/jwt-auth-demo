@@ -16,9 +16,11 @@
 瀏覽器（React，Vercel；網頁帶 CSP 等安全標頭，vercel.json）
    │  只打自己網域的 /api/*（同站，cookie 才帶得上）
    ▼
-Vercel rewrites  ──/api/*──▶  Render（Docker 容器，backend/Dockerfile）
+Vercel routes  ──/api/*──▶  Render（Docker 容器，backend/Dockerfile）
+（轉發時加上秘密標頭 x-origin-secret，C5）
                                  │  FastAPI
-                                 │   ├ middleware：request id、Cache-Control: no-store、指標與追蹤（兩個開關，線上沒開，見 1.4）
+                                 │   ├ 最外層：秘密標頭不對就 403（origin_secret.py；/api/ping、/api/health 例外）
+                                 │   ├ middleware：request id、Cache-Control: no-store、API 的安全標頭（security_headers.py）、指標與追蹤（兩個開關，線上沒開，見 1.4）
                                  │   ├ /api/auth/login：bcrypt 驗密碼 → access token（JWT，回 body）
                                  │   │                  + refresh token（隨機字串、DB 存雜湊、HttpOnly cookie、Path=/api/auth）
                                  │   ├ /api/auth/refresh：輪替 + 重複使用偵測
@@ -27,13 +29,13 @@ Vercel rewrites  ──/api/*──▶  Render（Docker 容器，backend/Dockerf
                                Neon Postgres（user、refreshtoken、outboxevent、processedevent；Alembic 管 schema）
 ```
 
-本機：Vite 的 `server.proxy` 做 Vercel rewrites 的事；`docker compose`（`infra/compose.yaml`）用同一個 image 起後端 + Postgres；Kubernetes（`infra/k8s/`）用同一個 image 起 2 個副本。
+本機：Vite 的 `server.proxy` 做 Vercel `routes` 轉發 `/api` 的事（本機沒有秘密標頭，也不用）；`docker compose`（`infra/compose.yaml`）用同一個 image 起後端 + Postgres；Kubernetes（`infra/k8s/`）用同一個 image 起 2 個副本。
 
 ### 1.2 部署路徑：程式怎麼上線
 
 ```
 git push 分支 ──▶ GitHub Actions
-                   ci.yml    ruff、pyright、alembic check、pytest、Docker build + smoke、eslint、prettier、vitest、tsc + build
+                   ci.yml    ruff、pyright、alembic check、pytest、Docker build + smoke、eslint、prettier、vitest、tsc + build、hooks（.claude/ 的測試，三個作業系統）
                    infra.yml compose、e2e（Playwright）、observability、k8s（kind）、messaging（Redpanda）   ← 只在 PR 跑
                       │ 全綠才能合併（branch protection）
                       ▼
@@ -52,7 +54,7 @@ git push 分支 ──▶ GitHub Actions
 POST /api/auth/register
    │  同一個交易：INSERT user + INSERT outboxevent（topic=user.registered）
    ▼
-outbox worker（每 5 秒撿 published_at IS NULL，FOR UPDATE SKIP LOCKED）
+outbox worker（每 5 秒撿 published_at IS NULL，FOR UPDATE SKIP LOCKED；Render 上設 600 秒，靠註冊後叫醒）
    ├─ 有 KAFKA_BOOTSTRAP_SERVERS：送 Kafka（Redpanda），key = 事件 id      ← compose 的 messaging profile、CI
    └─ 沒有：印到 log                                                      ← Render（OUTBOX_WORKER=inline，背景 task）
    ▼
@@ -64,7 +66,7 @@ consumer：INSERT processedevent（主鍵 = 事件 id）→ 撞到就是重複�
 ### 1.4 觀測路徑：壞了怎麼知道、慢在哪
 
 ```
-每個請求 ──▶ 一行 JSON log（request_id、method、path、status、duration_ms、trace_id）──▶ Render Logs（搜 request_id）
+每個請求 ──▶ 一行 JSON log（request_id、method、path、status、duration_ms、user_id、trace_id）──▶ Render Logs（搜 request_id）
          ──▶ 沒接住的例外 ──▶ log 有 traceback + Sentry 有 issue
          ──▶ http_requests_total / http_request_duration_seconds ──▶ /metrics ──▶ Prometheus 抓 ──▶ Grafana 儀表板（進 git）
          ──▶ span（HTTP + 每句 SQL，帶 X-Request-ID）──▶ OTLP ──▶ collector（本機印 log）/ Grafana Cloud（選配）
@@ -73,14 +75,14 @@ consumer：INSERT processedevent（主鍵 = 事件 id）→ 撞到就是重複�
 
 三種訊號怎麼分工：log 找「這一個請求」、指標看「趨勢與比例」、追蹤看「這一個請求花在哪」；request_id 和 trace_id 讓三者互相找得到。
 
-線上（Render）現在開著的：JSON log、Sentry、`/api/ping`、`/api/health`、inline 的 outbox worker（事件印到 log）。沒開的：`/metrics`（`METRICS_ENABLED` 沒設；它也不在 `/api` 底下，Vercel 不會轉發）、追蹤（`OTEL_EXPORTER_OTLP_ENDPOINT` 沒設）、Kafka 與 consumer（事件只到 log）。這三樣只在 compose 與 CI 跑；要在線上開都只改環境變數，程式不動。
+線上（Render）現在開著的：JSON log、Sentry、`/api/ping`、`/api/health`、inline 的 outbox worker（事件印到 log）、定期清過期 refresh token 的背景 task、C5 的秘密標頭檢查（2026-12-08 啟用）。沒開的：`/metrics`（`METRICS_ENABLED` 沒設；它也不在 `/api` 底下，Vercel 不會轉發）、追蹤（`OTEL_EXPORTER_OTLP_ENDPOINT` 沒設）、Kafka 與 consumer（事件只到 log）。這三樣只在 compose 與 CI 跑；要在線上開都只改環境變數，程式不動。
 
 ## 2. 每一塊：在哪跑、怎麼證明、怎麼擴充、要多少錢、換棧對照
 
 | 區塊 | 這裡用什麼 | 在哪跑 | 怎麼證明它會動 | 怎麼擴充 | 費用 | 換技術棧對照 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 前端 | React 19、Vite、Router、Zustand、TanStack Query、RHF + Zod、Tailwind | Vercel | `ci.yml` frontend job；`infra.yml` e2e job（Playwright 走註冊→登入→重整→登出） | 加頁面與 query、加 E2E 條數 | 免費 | Next.js / Vue / Svelte：守門員、伺服器狀態、代理的概念一樣 |
-| 後端 | FastAPI、SQLModel、Alembic、slowapi | Render（Docker） | `ci.yml` backend job（ruff、pyright、pytest 67 個（以輸出為準）、alembic check、Docker smoke） | 新 route 另開檔案掛進 `/api`；改 `models.py` 一定產遷移 | 免費（冷啟動） | Express / NestJS / Spring / Go：middleware、DI、遷移工具對應 |
+| 後端 | FastAPI、SQLModel、Alembic、slowapi | Render（Docker） | `ci.yml` backend job（ruff、pyright、pytest（數量以輸出為準，2026-12-08 是 190 個）、alembic check、Docker smoke） | 新 route 另開檔案掛進 `/api`；改 `models.py` 一定產遷移 | 免費（冷啟動） | Express / NestJS / Spring / Go：middleware、DI、遷移工具對應 |
 | 資料庫 | Neon Postgres | Neon | `/api/health` 的 `db`、`migration`；關卡 18 的索引與鎖實驗 | 加表都掛 `user_id`；刪欄位分兩次部署；加必填欄位要有資料庫預設值 | 免費 | RDS / Cloud SQL / Supabase；遷移：Prisma、Flyway |
 | 登入 | access JWT 記憶體 + refresh cookie 輪替 | 後端 | pytest 的 refresh 輪替、重用偵測、改密碼後全部失效 | OAuth 登入另加 provider，token 設計不變 | 免費 | 任何語言：bcrypt / argon2 + JWT 函式庫 |
 | CI | GitHub Actions：`ci.yml`、`infra.yml`、`codeql.yml`（SAST）、`audit.yml`（每週套件漏洞掃描）、`deploy.yml`（選配）、`live-version.yml`（每天比對線上版本） | GitHub | Actions 分頁全綠；壞的 PR 合不進去；Security → Code scanning 沒有 open alert；Audit 每週綠 | 新基礎設施就加一個 job | 公開 repo 免費（CodeQL 私有要付費） | GitLab CI、CircleCI：job → steps → service 一樣 |

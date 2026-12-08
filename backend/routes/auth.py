@@ -394,7 +394,7 @@ async def change_password(
     """【關卡 3】改密碼：成功後其他裝置全部登出，目前這台保持登入"""
     # 1. 確認目前密碼正確
     #    用 400 而不是 401：401 代表「沒登入 / token 失效」，
-    #    前端 apiFetch 看到 401 會以為 token 過期而去 refresh，這裡不是那種情況
+    #    前端的回應攔截器（api/client.ts）看到 401 會以為 token 過期而去 refresh，這裡不是那種情況
     if not await verify_password(data.current_password, current_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

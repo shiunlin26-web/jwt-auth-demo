@@ -6,7 +6,7 @@
  * - AuthContext + AuthProvider 裡的 useState
  *
  * Zustand 的 store 有兩種用法：
- * - 在元件裡：useAuthStore((s) => s.user)  → 資料一變，元件自動重新渲染（取代手寫的訂閱）
+ * - 在元件裡：useAuthStore((s) => s.accessToken) → 資料一變，元件自動重新渲染（取代手寫的訂閱）
  * - 在元件外：useAuthStore.getState()       → 直接讀寫，axios 攔截器就是這樣拿 token 的
  *
  * 這裡只放「資料」和「改資料的小函式」，登入、登出等流程放在 authService.ts。

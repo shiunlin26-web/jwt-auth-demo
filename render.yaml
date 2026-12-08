@@ -36,7 +36,7 @@ services:
       # 【關卡 11】log 輸出成 JSON，Render 的 Logs 分頁可以搜尋欄位
       - key: LOG_JSON
         value: "true"
-      # 【關卡 17】請求經過 Vercel（rewrite）和 Render（負載平衡）兩層代理才到程式，
+      # 【關卡 17】請求經過 Vercel（vercel.json 的 routes 轉發）和 Render（負載平衡）兩層代理才到程式，
       # 頻率限制要從 X-Forwarded-For 右邊數第 2 段取真正的客戶端 IP（rate_limit.py 有說明）
       - key: TRUSTED_PROXY_HOPS
         value: "2"
@@ -54,6 +54,6 @@ services:
       # 寫成 sync: false 會讓每次 Blueprint 同步都問你，沒有 Sentry 的人會卡住
       # 【修正 2026-12（C5）】ORIGIN_SECRET 也不寫在這裡（理由同上）：到 Render 的 Environment 手動加，
       # 值和 Vercel 的 ORIGIN_SECRET 一樣。**順序：Vercel 先設好、重新部署，Render 才設**，
-      # 反過來的話 Vercel 還沒帶秘密，所有 API 都會 403（RUNBOOK.md「換 ORIGIN_SECRET」）
+      # 反過來的話 Vercel 還沒帶秘密，所有 API 都會 403（RUNBOOK.md 4.1）
       # Dockerfile 的 CMD 會讀 $PORT；Render 自己會注入，這裡不用設。
       # CORS_ORIGINS 不用設：前端經過 Vercel 代理，對瀏覽器來說是同一個網站，沒有跨網域請求。
