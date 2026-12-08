@@ -1,6 +1,6 @@
 # PLAN-FULLSTACK.md：轉全端的最小路線、差距清單、和 AI 合作的循環
 
-> 狀態：v2.2（2026-11-05）。接在 `PLAN.md`（關卡 0～20）、`PLAN-INFRA.md`（關卡 21～25）之後的第三份計畫。
+> 狀態：v2.2（2026-11-05）。**2026-12-07 練習專案重開**：改用學法 C（骨架搬、核心自己寫）、切成區塊一塊一塊帶，舊的 `ledger` 已在 12-08 刪除；現在的進度與做法看 `HANDOFF.md` 第 2 節「2026-12 重新開始」。下面第 1 節第 2 步「搬模板」、第 5 節的 `ledger` 進度是那之前的計畫與紀錄。接在 `PLAN.md`（關卡 0～20）、`PLAN-INFRA.md`（關卡 21～25）之後的第三份計畫。
 > v1 把 26 項差距全部列出來，學習者看了覺得太多太雜。v2 的改法：**第 1 節先講只有哪幾步是必須先走的（含時間估計）**，第 2 節的清單只是目錄，每一列標「先走／可晚／選配」；「必須但可以晚走」的東西不另開關卡，直接當練習專案的功能做。
 > 讀法：第 1 節五分鐘；第 2 節是目錄，查用；第 3 節是帶每一項的規矩；第 4 節是和 AI 合作的固定循環（學習者的最終目標）；第 5 節是進度；第 6 節是題目與功能 1～3 的使用者故事草稿。
 > 這份文件不取代 `HANDOFF.md`：學習者是誰、帶法、已經定的事都在那裡。這裡只管「接下來做什麼、為什麼、照什麼順序、要多久」。
@@ -57,7 +57,7 @@
 | B3 | OAuth 社群登入（Google 或 GitHub） | ★★ | ❌ | **可晚**：功能 6 | 免費 | OAuth 四個角色、redirect、state |
 | B4 | 檔案上傳與物件儲存 | ★★ | ❌ | **可晚**：功能 7 | ⚠️ R2 免費 10 GB 但開帳號可能要卡；本機 MinIO | multipart、presigned URL |
 | B5 | Redis：限流、快取 | ★★ | ❌ 限流在記憶體 | **可晚**：功能 8 | ⚠️ 線上 Upstash 免費方案（不用卡）；本機 compose（週末） | TTL、為什麼多副本要共用 |
-| B6 | 安全標頭（CSP、HSTS 等）；SAST | ★★ | 🔶 CodeQL、audit 已有 | **可晚**：夾在任一功能，半小時 | 免費 | HTTP 標頭、同源 |
+| B6 | 安全標頭（CSP、HSTS 等）；SAST | ★★ | ✅ CodeQL、audit；前端頁面的標頭在 `vercel.json`、API 的在 `security_headers.py`（2026-12） | **可晚**：夾在任一功能，半小時 | 免費 | HTTP 標頭、同源 |
 | B7 | 備份與還原演練 | ★★ | ✅ 2026-10-28 做過一次（`RUNBOOK.md` 第 6 節） | 之後每次危險操作前把 6.1 的 1～2 步當備份；6.2 的 `pg_dump` 週末 Mac 做 | 免費 | 快照 vs PITR、Neon branch |
 | B8 | 背景工作與排程 | ★ | 🔶 outbox worker | 之後、看需要 | 免費 | 關卡 24 |
 | B9 | WebSocket／即時更新 | ★ | ❌ | 選配：只有聊天、即時通知那種功能才需要。**單向推播先考慮 SSE**（Server-Sent Events，一條普通的 HTTP 回應一直送，比 WebSocket 簡單，AI 產品的串流回覆也用它） | 免費 | 長連線、SSE vs WebSocket |
@@ -82,8 +82,8 @@
 | D1 | 冪等鍵：同一個轉帳請求重送兩次，只產生一筆 | ★★ | 🔶 關卡 24 只做 consumer 端的冪等 | **先走**：功能 3 多一條驗收（前端送 `Idempotency-Key` 標頭，後端存過的 key 直接回原結果） | 免費 | 冪等、重試、`Idempotency-Key` |
 | D2 | 有資料的遷移：加非空欄位分三步（先可空 → 回填 → 改非空），線上有資料也不會壞 | ★★ | ❌ 關卡 5 的遷移都是空表 | **先走**：功能 3 加 `transfer_id` 或功能 4 加角色欄位時，刻意先塞資料再遷移 | 免費 | expand / contract、回填（backfill）、`server_default` |
 | D3 | 時區：資料庫存 UTC，畫面顯示本地；「本月」的邊界用使用者的時區算 | ★★ | ❌ | **先走**：功能 2 的「本月」多一條驗收（月初 00:30 記的一筆要落在正確的月份） | 免費 | UTC、`timestamptz`、瀏覽器的時區 |
-| D4 | 從 OpenAPI 產前端型別 | ★★ | 🔶 `API.md` 第 80 行有指令，原本「可加」 | **先走**：功能 1 做完就做（一行指令），之後後端改欄位前端 `tsc` 會紅 | 免費 | OpenAPI、`openapi-typescript` |
-| D5 | 基本無障礙：表單有 label、鍵盤能操作、`eslint-plugin-jsx-a11y` | ★★ | ❌ | **先走**：功能 1 的前端，半小時；之後每頁照做 | 免費 | label 對 input、focus 順序、語意化標籤 |
+| D4 | 從 OpenAPI 產前端型別 | ★★ | 🔶 `API.md` 第 7 節有指令，原本「可加」 | **先走**：功能 1 做完就做（一行指令），之後後端改欄位前端 `tsc` 會紅 | 免費 | OpenAPI、`openapi-typescript` |
+| D5 | 基本無障礙：表單有 label、鍵盤能操作、`eslint-plugin-jsx-a11y` | ★★ | 🔶 表單的 label、錯誤訊息接到欄位、按鈕不灰掉（2026-12 批次 3）；沒有 `eslint-plugin-jsx-a11y` | **先走**：功能 1 的前端，半小時；之後每頁照做 | 免費 | label 對 input、focus 順序、語意化標籤 |
 | D6 | 修 bug 先補一個會紅的測試，再修 | ★★ | 🔶 關卡 20 第 2 題的教訓 | **先走**：寫進練習專案的 `AGENTS.md` 規則（`CHAIN.md` 附錄 B 範本第 5 條之後加第 6 條） | 免費 | 關卡 20 |
 | D7 | 每個 PR 一個預覽環境：前端 Vercel 自動有，後端資料庫用 Neon branch | ★ | 🔶 Vercel preview 已有 | 可晚：環 5 之後、看需要；小團隊用預覽環境取代 staging | 免費（Neon 免費方案 10 個分支） | Neon branch、preview deployment、staging |
 | D8 | Passkeys（WebAuthn）登入 | ★ | ❌ | 選配：功能 6 OAuth 之後；登入模板要跟上 2024 年後的趨勢 | 免費 | 公開金鑰、authenticator、passkey vs 密碼 |
@@ -125,13 +125,15 @@
 | --- | --- | --- | --- |
 | 1 重帶剩下的關卡 | **已做**（2026-11-05） | | 關卡 0～20 帶完；21～24 留到第 5 步 |
 | 1' 備份還原演練 | **已做**（2026-10-28） | | 照 `RUNBOOK.md` 第 6 節做完九步：還原成功、Render 沒動；清演練帳號要先「登出所有裝置」（第 9 步已補） |
-| 2 練習專案 v1 環 1～6 | **進行中**（2026-11-05 開始） | | repo `shiunlin26-web/ledger`（公開）。環 1 和環 2 合併成「一塊一塊搬模板」，八塊的表和走到哪在下面 5.1 |
+| 2 練習專案 v1 環 1～6 | **重開**（2026-11-05 開始；2026-12-07 決定重開，舊 repo 12-08 刪除） | | 新的進度看 `HANDOFF.md` 第 2 節「2026-12 重新開始」。下面是舊 repo `shiunlin26-web/ledger`（已刪除）的紀錄：環 1 和環 2 合併成「一塊一塊搬模板」，八塊的表和走到哪在下面 5.1 |
 | 3 練習專案 v1 功能 1～3 | 待做 | | 功能 2 起 AI 當 reviewer |
 | 4 練習專案 v2 功能 4～8 | 待做 | | 角色 → 忘記密碼 → OAuth → 上傳 → Redis；⚠️ 的先講 |
 | 5 關卡 21～24 VM 路線 | 待做 | | 半天 |
 | 之後：雲、22-C、Mac 動手 | 待做 | | 看需要 |
 
 ### 5.1 搬模板的八塊（環 1 + 環 2，2026-11-05 學習者決定的帶法）
+
+> 這一節是已刪除的 `ledger` 的紀錄，留作歷史（踩過的坑仍然有用）。2026-12 起的新練習專案照 `HANDOFF.md` 第 2 節的學法 C 和區塊做，不照這張表。
 
 學習者的要求：**新專案是獨立的，模板一塊一塊搬，每塊搬完跑一個指令證明它會動、講那塊是什麼，再搬下一塊**；不是 AI 一次倒六十個檔案。每塊一個 commit，**commit 訊息由帶的人給完整指令，學習者自己 commit 和 push**（他 2026-11-05 明說「你幫我想訊息，不要給我想」，這條蓋過第 4 節「他寫 commit 訊息」）。複製用 PowerShell 的 `Copy-Item`，來源是 VM 上的 `C:\Users\sandbox\Desktop\jwt-auth-demo`，`ledger` 在 `C:\Users\sandbox\Desktop\ledger`。**jwt-auth-demo 只在搬家這幾天需要在 VM 上**，第 7 塊搬完之後每次開機只 clone `ledger`。`scripts/` 2026-11-06 從第 7 塊提前到第 5 塊之後（5'）：`setup.ps1` 第 1 步讀 `frontend/.nvmrc`、第 5 步 `npm ci`，前端搬完才跑得動。在 5' 之前，新 VM 由帶的人給一段手動指令（沒有 uv 才裝、git 身分、`uv sync`、建 `.env`：只問 `DATABASE_URL`，`TEST_DATABASE_URL` 由它把資料庫名換成 `ledger_test`；印 `.env` 時遮密碼，最後 `uv run alembic current` 要是 `0001 (head)`）。**提醒他不要貼 `Read-Host` 那一行**，那行會顯示原始網址含密碼。搬的內容照 `CHAIN.md` 附錄 A，一個檔案都不改（要改的只有附錄 A 標出來的那幾處）。帶做時每塊先說檔案是什麼、搬過來改什麼，複製完先講再往下，學習者要求「看完再往下」。
 
@@ -146,7 +148,7 @@
 | 5' | `scripts/`（`setup.ps1` 第 8～9 行 clone 網址與資料夾名改 `ledger`）、`.gitattributes`（讓 `*.ps1`、`*.sh` 存成 LF）、`.vscode/settings.json`（VS Code 新終端機的 PATH，2026-11-09 補：附錄 A 原本漏列）。2026-11-06 從第 7 塊提前。改 `setup.ps1` 要保留 UTF-8 BOM（`WriteAllText` 第三個參數 `New-Object System.Text.UTF8Encoding $true`），不然 PowerShell 5.1 讀中文會亂碼 | 新 VM：clone `ledger` → `powershell -ExecutionPolicy Bypass -File ...\ledger\scripts\setup.ps1 -SkipTests` 跑到印出「完成」 | ✅ commit b186261。第一次跑在 PATH 太舊的視窗（系統 PATH 有 `Program Files\Git\cmd`、視窗沒有），`setup.ps1` 找不到 git 就下載 MinGit 到 `.local\git`，接著 `git pull` 回 1；git 自己的錯誤訊息沒留下，之後兩份 git 都重現不出（`git pull` 在 fetch 失敗時回 1，推測是那次下載沒成功）。把終端機程式整個關掉重開後跑到「完成」。**跑 `setup.ps1` 前先確認 `(Get-Command git).Source` 有東西** |
 | 6 | `src/test/`、三個 `*.test.ts(x)` | `npm test` → `11 passed`（MSW 假後端、不連網路，VM 約 10 秒，`environment 60%` 是在建 jsdom） | ✅ commit 2dcb2eb。**commit 訊息被弄髒**：git 收到的訊息後面多了 `"; git push } else { "STOP: ...` 這段指令原文（push 本身有跑）。ledger 前面 281fde6、afc6986、cfffacd 也有多出 `"` 的情形，7ba2ab3、0d9fae9、b186261 正常，原因沒查到；之後給 commit 指令改成先 `$m = '訊息'`（單引號、自己一行）再 `git commit -m $m`，讓訊息只當一個變數傳進去 |
 | 7 | `.github/workflows/ci.yml`、`dependabot.yml`、`codeql.yml`、`audit.yml`、`.editorconfig`、`backend/Dockerfile`、`.dockerignore`、`render.yaml`（`name` 改 `ledger-backend`）、`docs/DEBUGGING.md`、`docs/RUNBOOK.md`、`README.md`（自己寫，含「每次開機」兩行） | push 後 Actions 的 CI 綠 | ✅ 分兩半：**7a** 設定檔 commit 6754383（另把 `ci.yml` 的 `jwtdemo_test`、`jwt-backend` 改成 `ledger_test`、`ledger-backend`，學習者要 ledger 像獨立專案），CI #14 起 backend、frontend 綠；**7b** `DEBUGGING.md`、`RUNBOOK.md` 由帶的人精簡成 ledger 版（拿掉關卡欄、jwt-auth-demo 網址、基礎設施、教學演練表，加上 ledger 踩到的坑），學習者看過貼上，commit e6decac。README 提前在 11-10 做（6085901、32d391c），同樣由帶的人起草、精簡、以獨立專案角度寫。`deploy.yml`、`infra.yml` 沒搬。dependabot.yml 一推上去 Dependabot 就開了 6 個 PR（#1～#6，#6 TypeScript 7 的 frontend 紅），**刻意先不合**，排在驗收之後另外處理 |
-| 驗收 | 環 1 的四條 + 環 2 的五條（`CHAIN.md`）一起驗。注意：模板的 `/api/ping` 不查資料庫，查的是 `/api/health`，環 1 第 1 條看 `health`；環 1 第 4 條「連線字串改錯啟動就失敗」在模板只對**缺** `DATABASE_URL` 成立（pydantic 驗必填），密碼錯要到 `/api/health` 才看得到 `db: error` | 當場驗：環 1-1（`5173/api/health` 的 `db: ok`）、環 1-2（`host: localhost:5173`、`same-origin`）、環 1-3（`git check-ignore`）、環 2-4（`70 passed`、`alembic check`、CI 綠）| ✅ 2026-11-10。環 1-4、環 2-1、2-2、2-3、2-5 學習者選擇跳過：程式與模板逐字相同、jwt-auth-demo 關卡 1、2、7、8、19 練過、各有自動測試（`test_auth.py`、`RequireAuth.test.tsx`、`client.test.ts`）；環 1-4 帶的人用 ledger 的程式模擬過（`database_url  Field required`）。**下一步：環 3** |
+| 驗收 | 環 1 的四條 + 環 2 的五條（`CHAIN.md`）一起驗。注意：模板的 `/api/ping` 不查資料庫，查的是 `/api/health`，環 1 第 1 條看 `health`；環 1 第 4 條「連線字串改錯啟動就失敗」在模板只對**缺** `DATABASE_URL` 成立（pydantic 驗必填），密碼錯要到 `/api/health` 才看得到 `db: error` | 當場驗：環 1-1（`5173/api/health` 的 `db: ok`）、環 1-2（`host: localhost:5173`、`same-origin`）、環 1-3（`git check-ignore`）、環 2-4（`70 passed`、`alembic check`、CI 綠）| ✅ 2026-11-10。環 1-4、環 2-1、2-2、2-3、2-5 學習者選擇跳過：程式與模板逐字相同、jwt-auth-demo 關卡 1、2、7、8、19 練過、各有自動測試（`test_auth.py`、`RequireAuth.test.tsx`、`client.test.ts`）；環 1-4 帶的人用 ledger 的程式模擬過（`database_url  Field required`）。（`ledger` 停在這裡，2026-12-08 刪除） |
 
 **5' 之前，新 VM 的手動建置**（2026-11-09 定稿；**5' 已完成，之後新 VM 改用 ledger 的 `scripts\setup.ps1`，這段留作紀錄**；學習者要「直接給指令」，不用一步一步帶）。前提：桌面已經 clone 好 `ledger` 和 `jwt-auth-demo`。整段一次貼進 PowerShell；程式碼全英文，因為 PowerShell 指令列的中文會變 `?`。會問 git 身分（沒設才問）和一次 Neon 網址（原始格式即可）：
 

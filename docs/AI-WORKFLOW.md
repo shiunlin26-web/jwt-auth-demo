@@ -30,7 +30,7 @@
 | `grill-me`、`grilling` | 你叫／AI 自己 | 一直問你問題，直到計畫的每個分支都有答案 | 可能（練習專案規劃時） | 一輪問一整批問題、每題附建議答案，和「一次一個」的帶法相反 |
 | `wizard` | AI 自己 | 產生一支互動式 bash 腳本，帶人一步步設定平台、密鑰 | 不適合 | 只有 bash（你白天是 PowerShell）；會寫 `.env`；沒有「付費先說」 |
 | `teach` | 你叫 | 多次對話的教學工作區（`MISSION.md`、HTML 課程、學習紀錄） | 不裝，借想法 | 會在 `docs/LEARNING.md`、`COACHING.md` 旁邊另起一套；HTML 課程等於丟整關給他讀 |
-| `wait-what` | 你叫 | 「剛剛那段我看不懂」時叫它，用簡化英文和 `GLOSSARY.md` 重講 | 不裝，借想法 | 英文、`GLOSSARY.md`；可以做一個中文版的 `/我看不懂` |
+| `wait-what` | 你叫 | 「剛剛那段我看不懂」時叫它，用簡化英文和 `GLOSSARY.md` 重講 | 不裝，借想法 | 英文、`GLOSSARY.md`；中文版的 `/我看不懂` 2026-12-08 決定不做（帶做規則本來就有） |
 | `domain-modeling`、`grill-with-docs` | AI 自己／你叫 | 對話中建 `GLOSSARY.md` 和 ADR | 不適合 | 本專案文件放 `docs/`，不用 `GLOSSARY.md`、`docs/adr/` |
 | `codebase-design`、`improve-codebase-architecture` | AI 自己／你叫 | 「深模組」的詞彙；掃整個程式找可以重構的地方，出 HTML 報告 | 不適合 | 範例專案凍結；一堆新名詞；後者開子代理 |
 | `setup-matt-pocock-skills` | 你叫 | 設 issue tracker、標籤、文件放哪，會改 AGENTS.md | 不適合 | 會在 AGENTS.md 加一段、建 `docs/agents/`；本專案很少用 issue |
@@ -44,7 +44,7 @@
 
 `in-progress/` 的 9 個（`chief-of-staff`、`claude-handoff`、`loop-me`、`perfect-docs`、`setup-ts-deep-modules`、`software-factory`、`writing-beats`、`writing-fragments`、`writing-shape`）是測試版，作者自己說不放進 plugin（`skills/in-progress/README.md`）：寫文章、大量派子代理、TS 工具，**都不適合**。`deprecated/` 是空的。
 
-### 1.2 建議（由學習者決定裝不裝）
+### 1.2 建議（2026-12-08 學習者已決定：先不裝，練習專案開始寫功能時裝 `tdd`，見 `HANDOFF.md` 第 2 節）
 
 | 建議 | 裝在哪 | 為什麼 |
 | --- | --- | --- |
@@ -77,12 +77,12 @@
 
 ### 1.4 不裝也值得借的想法
 
-- **除錯**（`diagnosing-bugs`）：完成條件是「說得出一個已經跑過、在這個症狀上會紅的指令」；臨時加的 log 用同一個前綴（例如 `[DEBUG-a4f2]`），清理時 grep 一次就找完；假設要寫成可以推翻的句子（「如果原因是 X，改 Y 之後 bug 就會消失」）；學習者貼的輸出先遮掉密鑰。可以補進 `docs/DEBUGGING.md`。
+- **除錯**（`diagnosing-bugs`）：完成條件是「說得出一個已經跑過、在這個症狀上會紅的指令」；臨時加的 log 用同一個前綴（例如 `[DEBUG-a4f2]`），清理時 grep 一次就找完；假設要寫成可以推翻的句子（「如果原因是 X，改 Y 之後 bug 就會消失」）；學習者貼的輸出先遮掉密鑰。已補進 `docs/DEBUGGING.md` 開頭的四個做法（PR #145）。
 - **測試**（`tdd/tests.md`）：期望值寫死一個已知的值，不要用程式的邏輯再算一次；一次一個測試、一個修正，不要先寫完全部測試。
 - **交接**（`handoff`）：交接文件開頭寫日期時間，註明「每句話在當時是真的，動手前先確認」。
 - **教學**（`teach`）：學習紀錄只在「有證據他懂了、他說他本來就會、糾正了誤解」時寫；選擇題的答案長度一樣、正確答案的位置要換。
 - **反省**（`retro`）：機械的錯做成自動檢查，要判斷的才寫成文字規則；定期刪掉 AI 本來就會照做的指示。本文第 3 節就是照這個分的。
-- **本機檢查**（`setup-pre-commit`）：`AGENTS.md` 的「推之前跑」有 9 個指令，可以做成一支 `scripts/check.ps1`／`check.sh`，和 CI 跑一樣的東西。
+- **本機檢查**（`setup-pre-commit`）：`AGENTS.md` 的「推之前跑」的指令（現在 10 個，含 hook 的測試）已做成 `scripts/check.ps1`／`check.sh`（PR #145），和 CI 跑一樣的東西。
 
 ## 2. 社群和官方怎麼用 Claude Code（2026-12-08 讀的）
 
@@ -111,7 +111,7 @@
 - CLAUDE.md 是當成一則訊息送進對話的，「不保證一定照做」；專案根目錄的 CLAUDE.md **在 `/compact` 之後會重新讀一次**（S3）。所以「壓縮後換英文」不是因為規則不見，是 AI 沒照做，這更需要 hook 檢查。
 - `CLAUDE.md` 只寫 `@AGENTS.md` 是官方寫的共用做法，Windows 上比 symlink 穩（S3）。**本專案已經這樣做**。
 - `/context` 看哪些東西讀進來了（S1、S3）。
-- 社群意見不同的地方：S6 說不要用 `/init`、要給 AI 一張專案地圖；官方說 `/init` 之後大量刪減、不要描述檔案結構。S9 用 `<EXTREMELY_IMPORTANT>` 強調；官方不建議。**以官方為準**。本專案 `AGENTS.md` 的「結構」一段給人看也有用，先不動（見文末清單）。
+- 社群意見不同的地方：S6 說不要用 `/init`、要給 AI 一張專案地圖；官方說 `/init` 之後大量刪減、不要描述檔案結構。S9 用 `<EXTREMELY_IMPORTANT>` 強調；官方不建議。**以官方為準**。本專案 `AGENTS.md` 的「結構」一段給人看也有用，先不動。
 
 **Hooks**
 
@@ -161,12 +161,12 @@
 | 壓縮後用 SessionStart（`compact`）補回規則 | S2 | 沒有 | **已做**（繁體中文） |
 | 回覆完用 Stop hook 檢查 | S1、S2 | 沒有 | **已做**（英文多於中文就要求重寫） |
 | `CLAUDE.md` 只寫 `@AGENTS.md` | S3 | 已經這樣 | 維持 |
-| AGENTS.md 短、指向其他文件 | S1、S6 | 81 行，指向 HANDOFF 第 6 節文件地圖 | 維持 |
+| AGENTS.md 短、指向其他文件 | S1、S6 | 88 行，指向 HANDOFF 第 6 節文件地圖 | 維持 |
 | 先寫會紅的測試、要 AI 拿出指令和輸出當證據 | S1、S9 | 已經是規則（`HANDOFF.md:47`） | 維持 |
 | 沒看過對話的獨立審查、只報正確性問題 | S1 | 已經這樣做 | 交辦審查時加一句「不管風格」 |
 | 不相關的工作之間開新對話；長工作寫進文件再接 | S1、S5、S7 | `HANDOFF.md` 第 8 節的開場提示 | 維持；一關一個對話 |
 | 糾正兩次不對就重開 | S1 | 沒寫 | 學習者可以自己用，不用改文件 |
-| skill 只裝幾個、改成你叫才用 | S1、S4 | 沒裝 | 見 1.2，由學習者決定 |
+| skill 只裝幾個、改成你叫才用 | S1、S4 | 沒裝 | 2026-12-08 決定先不裝（1.2） |
 
 **不適合的**：
 
@@ -186,68 +186,70 @@
 - **AI**：要 AI 讀懂情境自己判斷，機器判斷不了；寫在文件裡，靠 AI 遵守、靠 PR 審查抓。
 - **人**：學習者自己做或自己決定的事。
 
+下面表格的「出處」寫章節和條號，不寫行號：行號一改文件就跑掉（2026-12-08 改，原本的行號在 PR #144 合併時就已經對不上）。
+
 挑 hook 的標準（三個都要）：**一定要遵守**（違反會造成難救的後果，或學習者明確抓過）、**能機械判斷**（看指令或檔名就知道，不用懂語意）、**很少誤擋**（誤擋會卡住之後每一個對話）。
 
 ### 3.1 會被 AI 做錯、而且做錯很難救的（hook 候選）
 
 | # | 規則 | 出處 | 誰把關 | 為什麼這樣分 |
 | --- | --- | --- | --- | --- |
-| R1 | 和學習者對話一律用繁體中文（程式碼、指令、錯誤訊息、檔名照原文） | `AGENTS.md:60`、`docs/HANDOFF.md:28` | **hook ✅**（`zh-reminder.mjs`、`zh-stop-check.mjs`）+ AI | 對話被壓縮之後 AI 換成英文回、被學習者抓到過（`AGENTS.md:60` 的括號）。壓縮後 AI 只剩摘要，規則可能不在眼前，所以要在每次送出訊息、壓縮或接續之後再注入一次；回覆完能用「扣掉程式碼、網址、路徑後，中文字和英文字的比例」判斷，夾英文術語不會誤擋 |
-| R2 | 不改 `backend/migrations/versions/` 裡已存在的檔案（新增遷移可以） | `AGENTS.md:63`、`AGENTS.md:79` | **hook ✅**（`guard-files.mjs`） | 已經跑過的遷移被改了，正式資料庫不會重跑，各環境的資料表從此不一樣；CI 的 `alembic check` 只比對「最後的結構」，抓不到「改了舊檔」。看檔名就能判斷：那個資料夾、檔案已經存在、動作是寫入 |
-| R3 | 不碰 `.env`、任何含密鑰的東西；`.env` 永遠不進 git | `AGENTS.md:66`、`AGENTS.md:80` | `.gitignore`（平台）+ **hook ✅**（`guard-files.mjs`、`guard-shell.mjs`） | `.gitignore` 擋得住 `git add .`，擋不住 `git add -f`；而且 AI **讀**了 `.env`，密鑰就送進對話、到了外部服務，收不回來。檔名是 `.env` 或 `*.env`（`.env.example` 不算）就能判斷 |
-| R4 | git 不用 `--no-verify`、不做空 commit 繞過檢查 | `AGENTS.md:73` | **hook ✅**（`guard-shell.mjs`） | 看指令就能判斷（`--no-verify`、`git commit -n`、`--allow-empty`），正常工作用不到，幾乎不會誤擋。本 repo 現在沒有 git hook，`--no-verify` 目前繞不過什麼；但規則是寫給「搬去別的專案」的模板用的，練習專案加了 pre-commit 就有用 |
-| R5 | main 一律走 PR，不 force push main | `docs/HANDOFF.md:130`（第 5 節第 6 條） | GitHub branch protection（平台）+ **hook ✅**（`guard-shell.mjs`） | 伺服器端已經擋，hook 是在本機先擋、給一句中文說明，免得 AI 被拒之後想別的辦法繞。看指令就能判斷（`git push` 帶 `--force`／`-f`／`+main`，目標是 main） |
+| R1 | 和學習者對話一律用繁體中文（程式碼、指令、錯誤訊息、檔名照原文） | `AGENTS.md`「慣例」（繁體中文那條）、`HANDOFF.md` 第 1 節「語言」 | **hook ✅**（`zh-reminder.mjs`、`zh-stop-check.mjs`）+ AI | 對話被壓縮之後 AI 換成英文回、被學習者抓到過（`AGENTS.md:60` 的括號）。壓縮後 AI 只剩摘要，規則可能不在眼前，所以要在每次送出訊息、壓縮或接續之後再注入一次；回覆完能用「扣掉程式碼、網址、路徑後，中文字和英文字的比例」判斷，夾英文術語不會誤擋 |
+| R2 | 不改 `backend/migrations/versions/` 裡已存在的檔案（新增遷移可以） | `AGENTS.md`「慣例」（`models.py` 那條）、「不要碰」 | **hook ✅**（`guard-files.mjs`） | 已經跑過的遷移被改了，正式資料庫不會重跑，各環境的資料表從此不一樣；CI 的 `alembic check` 只比對「最後的結構」，抓不到「改了舊檔」。看檔名就能判斷：那個資料夾、檔案已經存在、動作是寫入 |
+| R3 | 不碰 `.env`、任何含密鑰的東西；`.env` 永遠不進 git | `AGENTS.md`「慣例」（`.env` 那條）、「不要碰」 | `.gitignore`（平台）+ **hook ✅**（`guard-files.mjs`、`guard-shell.mjs`） | `.gitignore` 擋得住 `git add .`，擋不住 `git add -f`；而且 AI **讀**了 `.env`，密鑰就送進對話、到了外部服務，收不回來。檔名是 `.env` 或 `*.env`（`.env.example` 不算）就能判斷 |
+| R4 | git 不用 `--no-verify`、不做空 commit 繞過檢查 | `AGENTS.md`「AI 在練習專案裡的規則」第 2 條 | **hook ✅**（`guard-shell.mjs`） | 看指令就能判斷（`--no-verify`、`git commit -n`、`--allow-empty`），正常工作用不到，幾乎不會誤擋。本 repo 現在沒有 git hook，`--no-verify` 目前繞不過什麼；但規則是寫給「搬去別的專案」的模板用的，練習專案加了 pre-commit 就有用 |
+| R5 | main 一律走 PR，不 force push main | `HANDOFF.md` 第 5 節第 6 條 | GitHub branch protection（平台）+ **hook ✅**（`guard-shell.mjs`） | 伺服器端已經擋，hook 是在本機先擋、給一句中文說明，免得 AI 被拒之後想別的辦法繞。看指令就能判斷（`git push` 帶 `--force`／`-f`／`+main`，目標是 main） |
 
 ### 3.2 CI 或平台已經在檢查的
 
 | # | 規則 | 出處 | 誰把關 | 為什麼這樣分 |
 | --- | --- | --- | --- | --- |
-| R6 | 改了 `models.py` 一定要產生遷移 | `AGENTS.md:63` | CI：`alembic check`（`.github/workflows/ci.yml:101`） | CI 比對 models 和遷移，對不上就紅，不用 hook |
-| R7 | 改 `pyproject.toml` 要 commit `uv.lock`；改 `package.json` 要 commit `package-lock.json` | `AGENTS.md:64` | CI：`uv sync --frozen`（`ci.yml:85`）、`npm ci`（`ci.yml:183`） | 鎖檔對不上時這兩個指令會失敗 |
-| R8 | 推之前跑 ruff format／check、pyright、pytest、prettier、eslint、typecheck、vitest、build | `AGENTS.md:65` | CI 跑同一套（`ci.yml:87`～`107`、`185`～`198`） | 本機先跑是省一輪 CI 的時間；漏跑 CI 會紅，不會壞掉 main |
-| R9 | 型別、格式、lint、測試、CI 全綠才合併 | `AGENTS.md:67`、`docs/HANDOFF.md:134` | CI + branch protection | 合併鍵在 CI 紅的時候按不下去 |
-| R10 | 每個 workflow 寫 `permissions:`；action 用 commit SHA 釘 | `.github/workflows/ci.yml:24` 的註解 | CI：`backend/tests/test_repo_config.py` | 已經是測試 |
-| R11 | `infra.yml` 的 `paths` 要含前端程式 | `docs/PLAN-INFRA.md:34` | CI：`test_repo_config.py` 的 `test_infra_只改前端程式的PR也要跑e2e` | 已經是測試；「基礎設施 job 不放 `ci.yml`」本身是 AI 判斷 |
-| R12 | `.env` 不進 git | `AGENTS.md:66` | `.gitignore` | 見 R3 |
+| R6 | 改了 `models.py` 一定要產生遷移 | `AGENTS.md`「慣例」（`models.py` 那條） | CI：`alembic check`（`.github/workflows/ci.yml:101`） | CI 比對 models 和遷移，對不上就紅，不用 hook |
+| R7 | 改 `pyproject.toml` 要 commit `uv.lock`；改 `package.json` 要 commit `package-lock.json` | `AGENTS.md`「慣例」（`pyproject.toml` 那條） | CI：`uv sync --frozen`（`ci.yml:85`）、`npm ci`（`ci.yml:183`） | 鎖檔對不上時這兩個指令會失敗 |
+| R8 | 推之前跑 ruff format／check、pyright、pytest、prettier、eslint、typecheck、vitest、build、hook 的測試（`node --test`） | `AGENTS.md`「慣例」（推之前本機跑那條） | CI 跑同一套（`ci.yml:87`～`107`、`185`～`198`） | 本機先跑是省一輪 CI 的時間；漏跑 CI 會紅，不會壞掉 main |
+| R9 | 型別、格式、lint、測試、CI 全綠才合併 | `AGENTS.md`「慣例」（專業水準那條）、`HANDOFF.md` 第 5 節第 10 條 | CI + branch protection | 合併鍵在 CI 紅的時候按不下去 |
+| R10 | 每個 workflow 寫 `permissions:`；action 用 commit SHA 釘 | `.github/workflows/ci.yml` 開頭 `permissions:` 的註解 | CI：`backend/tests/test_repo_config.py` | 已經是測試 |
+| R11 | `infra.yml` 的 `paths` 要含前端程式 | `docs/PLAN-INFRA.md` 第 2 節 | CI：`test_repo_config.py` 的 `test_infra_只改前端程式的PR也要跑e2e` | 已經是測試；「基礎設施 job 不放 `ci.yml`」本身是 AI 判斷 |
+| R12 | `.env` 不進 git | `AGENTS.md`「慣例」（`.env` 那條） | `.gitignore` | 見 R3 |
 
 ### 3.3 要 AI 判斷的（寫在文件裡，靠 PR 審查抓）
 
 | # | 規則 | 出處 | 為什麼不做成 hook |
 | --- | --- | --- | --- |
-| R13 | 只做被要求的事，做完列「我注意到但你沒要求、所以我沒做」 | `AGENTS.md:72`、`docs/HANDOFF.md:114` | 「被要求」是語意，機器不知道學習者要了什麼 |
-| R14 | 不為了讓測試過而改測試、跳過測試 | `AGENTS.md:73` | 規格改了就該改測試（批次 4 有，PR 說明寫清楚），機器分不出「改規格」和「作弊」 |
-| R15 | 不確定就先問；已經定了的事不要再問 | `AGENTS.md:74`、`docs/HANDOFF.md:121` | 語意 |
-| R16 | 修 bug 先講根本原因再改 | `AGENTS.md:75`、`docs/HANDOFF.md:115` | 語意 |
-| R17 | 一關（一個問題）一個 commit | `AGENTS.md:61` | 「一個問題」是語意 |
-| R18 | commit 訊息中文、開頭標類別（`關卡 N：`、`docs：`、`修正：`） | `AGENTS.md:61` | 能機械判斷，但：訊息的寫法很多（`-m`、heredoc、`-F` 檔案），解析容易誤擋；學習者自己用 VS Code 按鈕 commit，hook 管不到；寫錯了 PR 上看得到、改得回來。不值得冒誤擋的風險 |
-| R19 | 程式註解中文、說「為什麼」、新東西標 `【關卡 N】` | `AGENTS.md:62` | 「說為什麼」是語意 |
-| R20 | 不用 `create_all` | `AGENTS.md:63` | `main.py` 的註解和測試環境合法地提到它（`backend/main.py:49`、`282`），用字串擋會誤擋 |
-| R21 | 不改寫 `docs/LEARNING.md` 已完成關卡（可以加註記） | `AGENTS.md:81`、`docs/HANDOFF.md:152` | 「加註記」允許、「改寫」不允許，看 diff 才分得出來 |
-| R22 | 會碰到付費門檻的事，動手前先說 | `AGENTS.md:68`、`docs/HANDOFF.md:135` | 語意 |
-| R23 | 前端只打自己網域的 `/api`，不設 `VITE_API_URL` | `AGENTS.md:32`、`docs/HANDOFF.md:187` | 程式審查的事 |
-| R24 | 每個修正先寫會紅的測試，在舊程式上確認紅了才修 | `docs/HANDOFF.md:47` | 順序只能從 PR 說明和 commit 看 |
-| R25 | 修完請另一個 AI 只看程式獨立審查 | `docs/HANDOFF.md:47` | 流程 |
-| R26 | 本 repo 的 PR，CI 全綠由 AI 合併（merge commit）；訂閱通知不輪詢 | `docs/HANDOFF.md:139` | 流程 |
-| R27 | 開 PR 前先 `git fetch origin main`，有新的先合進來 | `docs/COACHING.md:32` | 可以做，但「什麼時候算要開 PR」機器不知道 |
-| R28 | 改了程式檔（連註解）之後，grep 文件裡引用那個檔案的行數 | `docs/COACHING.md:33` | 要判斷行號有沒有跑掉，是語意 |
-| R29 | 文件地圖只有一份（`HANDOFF.md` 第 6 節） | `AGENTS.md:11` | 語意 |
-| R30 | 範例專案凍結，不加業務功能 | `docs/HANDOFF.md:37` | 語意 |
-| R31 | 新端點照檢查表 | `docs/API.md:87` | 審查清單 |
-| R32 | Dependabot 的 PR 被取代時，PR 說明寫「合併後請關掉 #N」 | `docs/RUNBOOK.md:165` | 流程 |
+| R13 | 只做被要求的事，做完列「我注意到但你沒要求、所以我沒做」 | `AGENTS.md`「AI 在練習專案裡的規則」第 1 條、`HANDOFF.md` 第 4 節第 4 條 | 「被要求」是語意，機器不知道學習者要了什麼 |
+| R14 | 不為了讓測試過而改測試、跳過測試 | `AGENTS.md`「AI 在練習專案裡的規則」第 2 條 | 規格改了就該改測試（批次 4 有，PR 說明寫清楚），機器分不出「改規格」和「作弊」 |
+| R15 | 不確定就先問；已經定了的事不要再問 | `AGENTS.md`「AI 在練習專案裡的規則」第 3 條、`HANDOFF.md` 第 4 節第 6 條 | 語意 |
+| R16 | 修 bug 先講根本原因再改 | `AGENTS.md`「AI 在練習專案裡的規則」第 4 條、`HANDOFF.md` 第 4 節第 5 條 | 語意 |
+| R17 | 一關（一個問題）一個 commit | `AGENTS.md`「慣例」（一關一個 commit 那條） | 「一個問題」是語意 |
+| R18 | commit 訊息中文、開頭標類別（`關卡 N：`、`docs：`、`修正：`） | `AGENTS.md`「慣例」（一關一個 commit 那條） | 能機械判斷，但：訊息的寫法很多（`-m`、heredoc、`-F` 檔案），解析容易誤擋；學習者自己用 VS Code 按鈕 commit，hook 管不到；寫錯了 PR 上看得到、改得回來。不值得冒誤擋的風險 |
+| R19 | 程式註解中文、說「為什麼」、新東西標 `【關卡 N】` | `AGENTS.md`「慣例」（註解那條） | 「說為什麼」是語意 |
+| R20 | 不用 `create_all` | `AGENTS.md`「慣例」（`models.py` 那條） | `main.py` 的註解和測試環境合法地提到它（`backend/main.py:49`、`282`），用字串擋會誤擋 |
+| R21 | 不改寫 `docs/LEARNING.md` 已完成關卡（可以加註記） | `AGENTS.md`「不要碰」、`HANDOFF.md` 第 6 節（`LEARNING.md` 那列） | 「加註記」允許、「改寫」不允許，看 diff 才分得出來 |
+| R22 | 會碰到付費門檻的事，動手前先說 | `AGENTS.md`「慣例」（付費門檻那條）、`HANDOFF.md` 第 5 節第 11 條 | 語意 |
+| R23 | 前端只打自己網域的 `/api`，不設 `VITE_API_URL` | `AGENTS.md`「結構」最後一段、`HANDOFF.md` 第 7 節（`VITE_API_URL` 那條） | 程式審查的事 |
+| R24 | 每個修正先寫會紅的測試，在舊程式上確認紅了才修 | `HANDOFF.md` 第 2 節「2026-12 重新開始」 | 順序只能從 PR 說明和 commit 看 |
+| R25 | 修完請另一個 AI 只看程式獨立審查 | `HANDOFF.md` 第 2 節「2026-12 重新開始」 | 流程 |
+| R26 | 本 repo 的 PR，CI 全綠由 AI 合併（merge commit）；訂閱通知不輪詢 | `HANDOFF.md` 第 5 節第 15 條 | 流程 |
+| R27 | 開 PR 前先 `git fetch origin main`，有新的先合進來 | `COACHING.md` 第 1 節「規則」（開 PR 前 fetch 那條） | 可以做，但「什麼時候算要開 PR」機器不知道 |
+| R28 | 改了程式檔（連註解）之後，grep 文件裡引用那個檔案的行數 | `COACHING.md` 第 1 節「規則」（改了程式檔 grep 那條） | 要判斷行號有沒有跑掉，是語意 |
+| R29 | 文件地圖只有一份（`HANDOFF.md` 第 6 節） | `AGENTS.md`「這個專案是什麼」 | 語意 |
+| R30 | 範例專案凍結，不加業務功能 | `HANDOFF.md` 第 2 節（範例專案已凍結那條） | 語意 |
+| R31 | 新端點照檢查表 | `docs/API.md` 第 8 節 | 審查清單 |
+| R32 | Dependabot 的 PR 被取代時，PR 說明寫「合併後請關掉 #N」 | `docs/RUNBOOK.md` 第 7 節 | 流程 |
 
 ### 3.4 帶人的規則（只有 AI 判斷得了）
 
 | # | 規則 | 出處 |
 | --- | --- | --- |
-| R33 | 帶著做：一次一個指令，他貼輸出，從輸出講；不要丟整關給他讀 | `docs/HANDOFF.md:27`、`:111`，`docs/COACHING.md:9`～`16` |
-| R34 | 預期值用數字或字串，不描述畫面長相 | `docs/COACHING.md:11` |
-| R35 | 先名詞、再在哪看、最後邏輯；不要自創名詞 | `docs/COACHING.md:21`、`:24`，`docs/HANDOFF.md:24` |
-| R36 | 收尾三段；他說「下一關」才開下一關 | `docs/COACHING.md:29` |
-| R37 | 驗收是他的事，不替他說「過了」 | `docs/HANDOFF.md:113`、`docs/COACHING.md:37` |
-| R38 | PowerShell 指令列打中文會變 `?`，預期值用英文片段 | `docs/COACHING.md:30` |
-| R39 | 練習專案 `ledger`：他下任務、AI 做、他驗收；commit、push、合併他自己做；commit 訊息只給純文字、單獨一個框 | `docs/HANDOFF.md:119`、`:138`、`:139` |
-| R40 | 不要叫他去看你自己看得到的東西 | `docs/HANDOFF.md:138` |
-| R41 | 只用免費方案，不買網域 | `docs/HANDOFF.md:126` |
+| R33 | 帶著做：一次一個指令，他貼輸出，從輸出講；不要丟整關給他讀 | `HANDOFF.md` 第 1 節「學習模式」、第 4 節第 1 條，`COACHING.md` 第 1 節「一步的固定格式」 |
+| R34 | 預期值用數字或字串，不描述畫面長相 | `COACHING.md` 第 1 節「一步的固定格式」第 1 條 |
+| R35 | 先名詞、再在哪看、最後邏輯；不要自創名詞 | `COACHING.md` 第 1 節「規則」（先名詞、名詞先定義那兩條），`HANDOFF.md` 第 1 節「背景」 |
+| R36 | 收尾三段；他說「下一關」才開下一關 | `COACHING.md` 第 1 節「規則」（收尾三段那條） |
+| R37 | 驗收是他的事，不替他說「過了」 | `HANDOFF.md` 第 4 節第 3 條、`COACHING.md` 第 1 節「規則」（驗收那條） |
+| R38 | PowerShell 指令列打中文會變 `?`，預期值用英文片段 | `COACHING.md` 第 1 節「規則」（PowerShell 那條） |
+| R39 | 練習專案（2026-12 起是新的那個，學法 C：核心他自己寫、AI 當家教；之前的 `ledger` 是他下任務、AI 做、他驗收）：commit、push、合併他自己做；commit 訊息只給純文字、單獨一個框 | `HANDOFF.md` 第 2 節「2026-12 重新開始」、第 4 節第 9 條、第 5 節第 14、15 條 |
+| R40 | 不要叫他去看你自己看得到的東西 | `HANDOFF.md` 第 5 節第 14 條 |
+| R41 | 只用免費方案，不買網域 | `HANDOFF.md` 第 5 節第 2 條 |
 
 這一類沒有一條能做成 hook：都要看對話的內容和學習者的狀態。R1（繁體中文）是唯一能從回覆的文字直接判斷的帶人規則。
 
@@ -287,7 +289,7 @@ hook 是 Claude Code 在固定時間點自動執行的小程式：學習者送�
 ### 4.3 管不到的
 
 - **Cursor、Codex 等其他工具**：hook 是 Claude Code 的功能。規則的正本是 `AGENTS.md`。
-- **練習專案 `ledger`**：hook 在這個 repo 的 `.claude/`，要的話整個資料夾搬過去（第 1 節的 skill 也一樣是各 repo 自己裝）。
+- **練習專案**（2026-12 起是新的那個；舊的 `ledger` 已刪除）：2026-12-08 決定 `.claude/` 整個資料夾一起搬（改遷移資料夾的路徑；`CHAIN.md` 附錄 A 的 `.claude/` 那列）。第 1 節的 skill 也一樣是各 repo 自己裝。
 - **用指令改遷移檔**（`sed -i`、`rm`、`git checkout`）：`guard-files.mjs` 只看檔案工具；指令能寫檔案的方式太多，硬擋會誤擋，靠文件和 PR 審查。
 - **子代理的回覆**：Stop 只檢查主對話；子代理的報告是給主對話看的，不是給學習者看的。
 - **不是 force 的 `git push origin main`**：GitHub 的 branch protection 會擋，不重複做。
