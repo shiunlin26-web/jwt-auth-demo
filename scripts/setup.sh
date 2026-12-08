@@ -48,7 +48,7 @@ convert_neon_url() {
   local url="$1"
   url="$(printf '%s' "$url" | sed -E 's/^[[:space:]]+|[[:space:]]+$//g')"
   [ -z "$url" ] && { printf ''; return; }
-  url="$(printf '%s' "$url" | sed -E 's#^postgresql://#postgresql+asyncpg://#; s#^postgres://#postgresql+asyncpg://#; s#sslmode=require#ssl=require#; s#[&?]channel_binding=require##; s#^([^?]*)&#\1?#')"
+  url="$(printf '%s' "$url" | sed -E 's#^postgresql://#postgresql+asyncpg://#; s#^postgres://#postgresql+asyncpg://#; s#sslmode=require#ssl=require#; s#[&?]channel_binding=require##; s#^([^?&]*)&#\1?#')"
   printf '%s' "$url"
 }
 
