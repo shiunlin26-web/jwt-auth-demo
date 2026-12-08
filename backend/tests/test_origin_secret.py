@@ -198,7 +198,7 @@ async def test_只觀察模式_不對也放行_但log照記(client, configured, 
     records = [rec for rec in caplog.records if "origin secret" in rec.getMessage()]
     assert len(records) == 1
     assert getattr(records[0], "reason", None) == "placeholder"
-    assert getattr(records[0], "enforced", None) is False
+    assert getattr(records[0], "mode", None) == "observe"
 
 
 async def test_只觀察模式也會拿掉標頭(monkeypatch):

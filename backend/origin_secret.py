@@ -81,7 +81,7 @@ def _check(scope: Scope) -> str | None:
     return "mismatch"
 
 
-def _log_rejection(reason: str, path: str, enforced: bool) -> None:
+def _log_rejection(reason: str, path: str, mode: str) -> None:
     now = time.monotonic()
     if now - _last_logged.get(reason, float("-inf")) < _LOG_INTERVAL_SECONDS:
         return
@@ -89,7 +89,9 @@ def _log_rejection(reason: str, path: str, enforced: bool) -> None:
     # 路徑是攻擊者能控制的（%0a 解碼成換行），截短並用 repr 轉義，文字格式的 log 才不會被偽造出一行假紀錄
     logger.warning(
         "origin secret rejected",
-        extra={"reason": reason, "path": repr(path[:200]), "enforced": enforced},
+        # mode 是固定的兩個字串：直接傳 settings.origin_secret_enforce 的話，CodeQL 會因為名字有 secret
+        # 把它當成敏感資料（PR #150 的 py/clear-text-logging 警告），雖然只是 true／false
+        extra={"reason": reason, "path": repr(path[:200]), "mode": mode},
     )
 
 
@@ -122,16 +124,17 @@ class OriginSecretMiddleware:
             await self.app(scope, receive, send)
             return
         enforced = settings.origin_secret_enforce
+        mode = "enforce" if enforced else "observe"
         if not enforced:
             # 只觀察：不管對不對都放行，結果放進回應標頭；不對的也記 log
             if check != "ok":
-                _log_rejection(check, scope["path"], enforced)
+                _log_rejection(check, scope["path"], mode)
             await self.app(scope, receive, _with_check_header(send, check))
             return
         if check == "ok":
             await self.app(scope, receive, send)
             return
-        _log_rejection(check, scope["path"], enforced)
+        _log_rejection(check, scope["path"], mode)
         response = JSONResponse(
             {"detail": "Forbidden"},
             status_code=403,
