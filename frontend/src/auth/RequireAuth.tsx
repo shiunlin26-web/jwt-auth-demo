@@ -5,10 +5,12 @@
  *   { element: <RequireAuth />, children: [ 首頁, 設定頁 ] }
  *
  * - 還在確認登入狀態 → 顯示「載入中」
+ * - 連不上伺服器 → 顯示錯誤和重試（【修正 2026-12】原本當成沒登入，導到 /login）
  * - 沒登入 → 導到 /login，並記住「原本想去哪一頁」，登入後再帶回來
  * - 已登入 → <Outlet /> 顯示裡面的頁面
  */
 import { Navigate, Outlet, useLocation } from "react-router";
+import { ServerUnreachable } from "./ServerUnreachable";
 import { useAuth } from "./useAuth";
 
 export function RequireAuth() {
@@ -17,6 +19,10 @@ export function RequireAuth() {
 
   if (status === "loading") {
     return <p className="text-sm text-zinc-500">載入中...</p>;
+  }
+
+  if (status === "unreachable") {
+    return <ServerUnreachable />;
   }
 
   if (status === "unauthenticated") {

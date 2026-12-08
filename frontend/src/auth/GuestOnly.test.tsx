@@ -5,8 +5,12 @@
  * 這裡看到 status 變成 authenticated 就把人導走。所以它壞了，症狀是「登入成功卻停在登入頁」。
  */
 import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
+import { server } from "../test/server";
+import { initializeAuth } from "./authService";
 import { useAuthStore } from "./authStore";
 import { GuestOnly } from "./GuestOnly";
 import { RequireAuth } from "./RequireAuth";
@@ -57,5 +61,29 @@ describe("GuestOnly", () => {
     act(() => useAuthStore.setState({ accessToken: "token" })); // 等於 LoginForm 登入成功
 
     expect(screen.getByText("設定頁面")).toBeInTheDocument();
+  });
+
+  // 【修正 2026-12】連不上時不知道有沒有登入：不顯示登入表單（登入過的人會以為被登出了）
+  it("連不上伺服器 → 顯示錯誤和重試，不顯示登入頁；重試後是未登入就顯示登入頁", async () => {
+    server.use(
+      http.post("*/api/auth/refresh", () =>
+        HttpResponse.json({ detail: "Service Unavailable" }, { status: 503 }),
+      ),
+    );
+    await initializeAuth();
+    const user = userEvent.setup();
+    renderAt("/login");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("連不上伺服器");
+    expect(screen.queryByText("登入頁面")).not.toBeInTheDocument();
+
+    server.use(
+      http.post("*/api/auth/refresh", () =>
+        HttpResponse.json({ detail: "Refresh token missing" }, { status: 401 }),
+      ),
+    );
+    await user.click(screen.getByRole("button", { name: "重試" }));
+
+    expect(await screen.findByText("登入頁面")).toBeInTheDocument();
   });
 });

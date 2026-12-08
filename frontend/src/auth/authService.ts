@@ -25,17 +25,22 @@ const store = () => useAuthStore.getState();
  *
  * 第 6 關放在 useEffect 裡，還要用 didInit 擋掉 StrictMode 跑兩次的問題；
  * 現在是一般函式，在 main.tsx 呼叫一次就好，不會被 React 重複執行。
+ * 【修正 2026-12】連不上時，「重試」按鈕會再呼叫一次（ServerUnreachable.tsx）
  */
 export async function initializeAuth(): Promise<void> {
+  store().setInitFailed(false); // 重試時先回到「載入中」
   try {
+    // 後端回 401（沒有票、過期、被撤銷）時 refreshAccessToken 回 null：確定沒登入
     const token = await refreshAccessToken();
     if (token) {
       store().setAccessToken(token);
     }
-  } catch {
-    // 沒登入過或網路錯誤，維持未登入狀態
-  } finally {
     store().setInitialized();
+  } catch {
+    // 【修正 2026-12】網路斷線、5xx（例如 Render 冷啟動）、逾時：不知道有沒有登入，票可能還是好的。
+    // 原本這裡也當成沒登入，畫面顯示登入頁，登入過的人以為被登出了。
+    // 現在停在「連不上」，守門員顯示錯誤和重試按鈕（auth/ServerUnreachable.tsx），按了再跑一次這個函式
+    store().setInitFailed(true);
   }
 }
 

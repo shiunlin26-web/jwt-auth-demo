@@ -21,7 +21,7 @@ afterEach(() => {
   server.resetHandlers();
   cleanup();
   queryClient.clear();
-  useAuthStore.setState({ initialized: false, accessToken: null, notice: "" });
+  useAuthStore.setState({ initialized: false, initFailed: false, accessToken: null, notice: "" });
 });
 
 afterAll(() => server.close());
