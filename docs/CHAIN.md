@@ -56,7 +56,7 @@
 **驗收標準**
 
 - [ ] 註冊 → 登入 → 重新整理 → 還在登入狀態 → 關掉瀏覽器再開 → 還在
-- [ ] DevTools → Application → Cookies 看到 refresh token 是 `HttpOnly`，`Path` 只涵蓋 refresh / logout 的路徑；Console 裡 `document.cookie` 看不到它
+- [ ] DevTools → Application → Cookies 看到 refresh token 是 `HttpOnly`，`Path` 限在認證的路徑底下（模板是 `/api/auth`），其他 API 的請求不會帶它；Console 裡 `document.cookie` 看不到它
 - [ ] 沒登入直接開一個需要登入的網址 → 被導到登入頁 → 登入後回到原本想去的頁
 - [ ] 後端測試全綠；遷移工具的「檢查」指令說資料表定義和遷移檔一致
 - [ ] 把 access token 的有效期改成 1 分鐘，等 1 分鐘再操作，Network 看到 401 → refresh → 重送，畫面沒感覺
@@ -225,7 +225,7 @@
 
 **常見錯誤**
 
-- **只有認證沒有授權**：登入了就能動所有人的資料。這是練習專案最重要的一課，範例專案沒有這個（它只有一張 user 表）。
+- **只有認證沒有授權**：登入了就能動所有人的資料。這是練習專案最重要的一課，範例專案沒有這個（它的表都是登入本身用的：`user`、`refreshtoken`，加上關卡 24 的事件表，沒有「屬於某個使用者的資料」）。
 - 授權檢查寫在前端：可以被繞過。要在後端的查詢條件裡（`WHERE user_id = 目前使用者`）。
 - 前端自己維護陣列（push、filter）而不是讓快取過期：兩份資料遲早對不上。
 - 一個 PR 塞三個功能：壞了不知道是哪個。
@@ -377,6 +377,8 @@
 
 從本 repo 複製到練習專案。**先搬、跑起來、再改**。每個檔案開頭有中文註解說為什麼這樣寫，搬過去請保留。
 
+`backend/`、`frontend/`、`scripts/`、`.github/` 底下每個檔案都要在下面的表裡點名（要搬還是不搬），漏了 `backend/tests/test_docs.py` 會紅：2026-12 加了好幾個檔、這份沒跟著加，照表搬的後端起不來。新增檔案時記得回來加一列。
+
 > 2026-10-27 照這份清單在乾淨目錄實際搬過一次（PR #75）：後端 ruff、pyright、`alembic revision --autogenerate`、`alembic check`、67 個測試、起服務註冊登入；前端 lint、prettier、tsc、vitest、build，全綠。那次補上的漏洞已經改進下面的表。
 
 ### 後端（`backend/`）
@@ -389,39 +391,43 @@
 | `models.py` | `User`、`RefreshToken`、`OutboxEvent`、`ProcessedEvent` 四張都保留（後兩張是關卡 24 的，註冊時會寫 outbox，拆掉要連 `outbox.py` 一起改，先不要）；練習專案的表加在後面，都要有指向 `user.id` 的 `owner_id` 外鍵（命名照 `API.md` 第 2 條；模板自己的 `refreshtoken` 用 `user_id` 是舊名，不用改） |
 | `schemas.py` | 保留；新功能的請求 / 回應格式加在後面 |
 | `security.py`、`rate_limit.py` | 不用改（密碼雜湊、JWT、refresh token；頻率限制與代理後的客戶端 IP）。正式環境記得設 `TRUSTED_PROXY_HOPS`（`render.yaml` 已有） |
+| `origin_secret.py`、`security_headers.py`、`token_cleanup.py` | **要搬，不用改**（2026-12 加的）。`main.py` 直接 import 這三個（`origin_secret.py` 也 import `security_headers`），少一個後端起不來。`origin_secret.py`：只收經過 Vercel 的請求（C5），沒設 `ORIGIN_SECRET` 就不檢查，上線後照下面外部步驟第 7 步設；`security_headers.py`：API 回應的安全標頭；`token_cleanup.py`：定期清過期的 refresh token（`conftest.py` 在測試裡關掉它） |
 | `dependencies.py` | 不用改。新端點用 `Depends(get_current_user)` 拿目前使用者 |
 | `routes/__init__.py`、`routes/auth.py`、`routes/users.py` | 不用改。新功能另開 `routes/todos.py` 之類，在 `main.py` 掛進 `api` router |
-| `main.py` | 保留 middleware（request id、no-store）、`/api` 前綴、`ping`、`health`、`_boom`、`_ip`；`include_router` 加新的 |
+| `main.py` | 保留 middleware（request id、no-store、API 安全標頭）、最後一行的 `OriginSecretMiddleware`（一定要最後加，才會在最外層）、`lifespan`（outbox worker、清過期 token）、`/api` 前綴、`ping`、`health`、`_boom`、`_ip`；`include_router` 加新的 |
 | `logging_config.py` | 不用改 |
-| `metrics.py`、`tracing.py`、`outbox.py` | **要搬，不用改**。`main.py` 直接 import `metrics` 和 `tracing`，`routes/auth.py` 直接 import `outbox`，少一個後端起不來（ruff 也會因為 import 分組錯而報 I001）。全靠環境變數開關：什麼都不設就是「`/metrics` 有、追蹤不送、註冊事件只印到 log」 |
+| `metrics.py`、`tracing.py`、`outbox.py` | **要搬，不用改**。`main.py` 直接 import `metrics` 和 `tracing`，`routes/auth.py` 直接 import `outbox`，少一個後端起不來（ruff 也會因為 import 分組錯而報 I001）。全靠環境變數開關：什麼都不設就是「`/metrics` 回 404（`METRICS_ENABLED=true` 才有）、追蹤不送、註冊事件只印到 log」 |
 | `alembic.ini`、`migrations/env.py`、`migrations/script.py.mako` | 不用改。**不要**複製 `migrations/versions/` 裡的檔案，新專案從頭產生：`uv run alembic revision --autogenerate --rev-id 0001 -m "init"` |
-| `tests/` 整個資料夾（`conftest.py`、`helpers.py`、`test_auth.py`、`test_rules.py`、`test_tokens.py`、`test_health.py`、`test_rate_limit.py`、`test_register_cap.py`、`test_settings.py`、`test_metrics.py`、`test_outbox.py`、`test_tracing.py`）、`pytest.ini` | 不用改。`conftest.py` 的 `TRUNCATE` 那行要把新專案的表名加進去（現在已經有四張） |
-| `Dockerfile`、`.dockerignore`、`.env.example` | 不用改 |
+| `tests/` 的 `conftest.py`、`helpers.py`、`test_auth.py`、`test_rules.py`、`test_tokens.py`、`test_health.py`、`test_rate_limit.py`、`test_register_cap.py`、`test_settings.py`、`test_metrics.py`、`test_outbox.py`、`test_tracing.py`、`test_origin_secret.py`、`test_token_cleanup.py`，和 `pytest.ini` | 不用改。`conftest.py` 的 `TRUNCATE` 那行要把新專案的表名加進去（現在已經有四張） |
+| `tests/test_repo_config.py` | 和 `.github/workflows/infra.yml`、`scripts/check.ps1`、`scripts/check.sh` 一起搬（環 8）。它檢查這幾個檔、也檢查 `AGENTS.md` 的「推之前跑」和兩支 check 腳本一致；只搬它、不搬那幾個檔，會有 8 個測試紅 |
+| `tests/test_docs.py` | **不要搬**：它檢查的是本 repo 自己的文件（這份附錄、`README.md` 的專案結構、`HANDOFF.md` 的文件地圖、故障演練的 patch） |
+| `Dockerfile`、`.dockerignore`、`backend/.env.example` | 不用改 |
 
-搬完先跑：`uv sync` → 設 `.env`（`DATABASE_URL`、`JWT_SECRET`、`TEST_DATABASE_URL`、`ENVIRONMENT=development`；`.env.example` 裡 `TEST_DATABASE_URL` 那行是註解掉的，取消註解再填）→ `uv run alembic revision --autogenerate --rev-id 0001 -m "init"`（預期印出 Detected added table 四次：`outboxevent`、`processedevent`、`user`、`refreshtoken`）→ `uv run alembic upgrade head` → `uv run alembic check`（預期 `No new upgrade operations detected.`）→ `uv run pytest -q`（118 個測試應該全綠，數字以輸出為準）→ `uv run uvicorn main:app --reload --port 8000`，開 `/api/health` 要看到 `"migration":"0001"`。
+搬完先跑：`uv sync` → 設 `.env`（`DATABASE_URL`、`JWT_SECRET`、`TEST_DATABASE_URL`、`ENVIRONMENT=development`；`.env.example` 裡 `TEST_DATABASE_URL` 那行是註解掉的，取消註解再填）→ `uv run alembic revision --autogenerate --rev-id 0001 -m "init"`（預期印出 Detected added table 四次：`outboxevent`、`processedevent`、`user`、`refreshtoken`）→ `uv run alembic upgrade head` → `uv run alembic check`（預期 `No new upgrade operations detected.`）→ `uv run pytest -q`（應該全綠，數字以輸出為準；2026-12-08 照這張表搬、還沒搬 `test_repo_config.py` 的話是 164 個）→ `uv run uvicorn main:app --reload --port 8000`，開 `/api/health` 要看到 `"migration":"0001"`。
 
 ### 前端（`frontend/`）
 
 | 檔案 | 搬過去要改什麼 |
 | --- | --- |
-| `package.json`、`package-lock.json`、`.nvmrc`、`.env.example` | 改 `name`。搬完 `npm ci` |
-| `vite.config.ts`、`vitest.config.ts`、`vercel.json`、`vercel.test.ts`、`tsconfig*.json`、`eslint.config.js`、`.prettierrc`、`.prettierignore`、`index.html` | `vercel.json` 的 `destination` 改成新的 Render 網址（是 `render.yaml` 的 `name` 加 `.onrender.com`）；`index.html` 的 `<title>`；其他不用改。`vercel.json` 的 `headers` 是安全標頭（CSP 等），新功能要載入別的網域的東西時才改它（`DEBUGGING.md` 有症狀）；`vite.config.ts` 會讀它，兩個一起搬。`tsconfig.node.json` 的 include 有列 `playwright.config.ts` 和 `e2e`，環 8 前不搬那兩個也沒關係，tsc 不會因為找不到而報錯 |
-| `src/test/setup.ts`、`src/test/server.ts`、`src/api/client.test.ts`、`src/api/refresh.test.ts`、`src/auth/RequireAuth.test.tsx`、`src/components/` 的四個 `*.test.tsx`（LoginForm、RegisterForm、ChangePasswordForm、ui） | 不用改。新功能的測試照 `LoginForm.test.tsx` 的樣子寫在被測檔案旁邊；`server.ts` 的 `handlers` 加新 API 的預設回應 |
+| `package.json`、`package-lock.json`、`.nvmrc`、`frontend/.env.example` | 改 `name`。搬完 `npm ci` |
+| `vite.config.ts`、`vitest.config.ts`、`vercel.json`、`vercel.test.ts`、`tsconfig.json`、`tsconfig.app.json`、`tsconfig.node.json`、`eslint.config.js`、`.prettierrc`、`.prettierignore`、`index.html` | `vercel.json` 的 `routes` 裡 `/api/(.*)` 那條的 `dest` 改成新的 Render 網址（是 `render.yaml` 的 `name` 加 `.onrender.com`，結尾保留 `/api/$1`；**不是** `rewrites` 的 `destination`，那條是前端頁面的 fallback），`vercel.test.ts` 裡檢查 Render 網址的那個 `expect` 跟著改；`index.html` 的 `<title>`；其他不用改。`vercel.json` 的 `headers` 是安全標頭（CSP 等），新功能要載入別的網域的東西時才改它（`DEBUGGING.md` 有症狀）；`vite.config.ts` 會讀它，兩個一起搬。`tsconfig.node.json` 的 include 有列 `playwright.config.ts` 和 `e2e`，環 8 前不搬那兩個也沒關係，tsc 不會因為找不到而報錯 |
+| `src/test/setup.ts`、`src/test/server.ts`；測試 `src/api/client.test.ts`、`src/api/refresh.test.ts`、`src/api/auth.test.ts`、`src/api/queryClient.test.ts`、`src/app/router.test.tsx`、`src/auth/RequireAuth.test.tsx`、`src/auth/GuestOnly.test.tsx`、`src/auth/authService.test.ts`、`LoginForm.test.tsx`、`RegisterForm.test.tsx`、`ChangePasswordForm.test.tsx`、`ui.test.tsx` | 不用改（`router.test.tsx` 會檢查 `AppLayout` 的標題「JWT Auth Demo」，改標題時一起改）。新功能的測試照 `LoginForm.test.tsx` 的樣子寫在被測檔案旁邊；`server.ts` 的 `handlers` 加新 API 的預設回應 |
 | `src/main.tsx` | 不用改（`initializeAuth()`、`QueryClientProvider`、`RouterProvider`） |
 | `src/api/client.ts`、`src/api/auth.ts`、`src/api/queryClient.ts` | 不用改。新功能的 API 另開 `src/api/todos.ts`，用 `api.get` / `api.post`（會自動帶 token、自動 refresh） |
-| `src/auth/authStore.ts`、`authService.ts`、`useAuth.ts`、`useMe.ts`、`RequireAuth.tsx`、`GuestOnly.tsx` | 不用改。新功能的 query / mutation 照 `useMe.ts` 的樣子另開 `src/features/<功能>/queries.ts`（`LEARNING.md` 關卡 12 有範例） |
+| `src/auth/authStore.ts`、`authService.ts`、`useAuth.ts`、`useMe.ts`、`RequireAuth.tsx`、`GuestOnly.tsx`、`ServerUnreachable.tsx` | 不用改（兩個守門員都 import `ServerUnreachable.tsx`，少了 build 不過）。新功能的 query / mutation 照 `useMe.ts` 的樣子另開 `src/features/<功能>/queries.ts`（`LEARNING.md` 關卡 12 有範例） |
 | `src/app/router.tsx`、`src/app/AppLayout.tsx` | 加新頁面的路由（要登入的放在 `RequireAuth` 底下）、導覽列加連結 |
-| `src/pages/`（Login、Register、Home、Settings、NotFound） | 保留；Home 改成你的功能頁或留著 |
-| `src/components/`（LoginForm、RegisterForm、ChangePasswordForm、UserPanel、ui.tsx） | 保留；`ui.tsx` 是共用的 Tailwind 元件，新頁面也用它；`UserPanel` 顯示 token 的那行是學習用，正式專案拿掉 |
+| `src/pages/` 的 `LoginPage.tsx`、`RegisterPage.tsx`、`HomePage.tsx`、`SettingsPage.tsx`、`NotFoundPage.tsx`、`ErrorPage.tsx` | 保留；Home 改成你的功能頁或留著（`router.tsx` import `ErrorPage.tsx`，少了 build 不過） |
+| `src/components/` 的 `LoginForm.tsx`、`RegisterForm.tsx`、`ChangePasswordForm.tsx`、`UserPanel.tsx`、`ui.tsx` | 保留；`ui.tsx` 是共用的 Tailwind 元件，新頁面也用它；`UserPanel` 顯示 token 的那行是學習用，正式專案拿掉 |
 | `src/schemas/auth.ts`、`src/schemas/zodConfig.ts`、`src/index.css`、`public/favicon.svg` | 不用改（`zodConfig.ts` 必搬：`main.tsx` 第一個 import 它，關掉 zod 用 `new Function` 的探測，不然 CSP 會在 Console 報錯；`index.css` 只有 Tailwind 的 import 和 body 底色；`favicon.svg` 被 `index.html` 引用，不搬會 404）。新功能的表單規則照 `schemas/auth.ts` 的樣子另開 `src/schemas/<功能>.ts` |
 
 ### 其他
 
 | 檔案 | 搬過去要改什麼 |
 | --- | --- |
-| `.github/workflows/ci.yml`、`.github/dependabot.yml`、`.editorconfig`、`.gitattributes` | 如果後端 / 前端資料夾名稱一樣就完全不用改（`ci.yml` 裡的 `jwt-backend:ci` 只是 CI 內部的 image 名，留著沒關係） |
+| `.github/workflows/ci.yml`、`.github/dependabot.yml`、`.editorconfig`、`.gitattributes` | 如果後端 / 前端資料夾名稱一樣就完全不用改（`ci.yml` 裡的 `jwt-backend:ci` 只是 CI 內部的 image 名，留著沒關係）。`ci.yml` 的 `hooks` job 跑 `.claude/hooks/tests`：沒搬 `.claude/` 的話它跑 0 個測試、照樣綠，等於沒測（見下面 `.claude/` 那列） |
+| `.claude/`（Claude Code 的 hook） | 要搬（2026-12-08 決定，`HANDOFF.md` 第 2 節）：擋 `.env`、改已合併的遷移檔、`--no-verify`、force push main。遷移資料夾的路徑一樣就不用改；擋下時的訊息會引用本 repo 的 `AGENTS.md`、`HANDOFF.md` 條目，練習專案沒有那一條的話，把出處改成自己的 `AGENTS.md`。說明在 `docs/AI-WORKFLOW.md` 第 4 節 |
 | `.github/workflows/codeql.yml`、`audit.yml` | 不用改。公開 repo 免費；⚠️ 練習專案如果設成私有，CodeQL 要付費，那就把 `codeql.yml` 拿掉 |
-| `.github/workflows/deploy.yml` | 選配。沒設 secret `RENDER_DEPLOY_HOOK` 就自動跳過，要用看 `docs/RUNBOOK.md` 第 0 節 |
+| `.github/workflows/deploy.yml` | 選配。沒設 secret `RENDER_DEPLOY_HOOK` 就自動跳過。要用的話 `HEALTH_URL` 和 `environment` 的 `url` 改成自己的後端網址（沒改會一直等舊專案的 `version`，10 分鐘後紅）；啟用步驟在檔案開頭的註解和 `LEARNING.md` 關卡 25 |
 | `.github/workflows/live-version.yml` | `HEALTH_URL` 改成自己的後端網址。每天比對線上 `version` 和 main，對不上就紅（Auto-Deploy 被關掉也會被抓到） |
 | `render.yaml` | 改 `name`（Render 的網址跟著它，`frontend/vercel.json` 要對上）；其他不用改 |
 | `.gitignore`、`CLAUDE.md` | 不用改 |
@@ -430,9 +436,10 @@
 | `AGENTS.md` | 用附錄 B 的範本，不要直接複製本 repo 的（它有學習專案專屬的規矩） |
 | `docs/DEBUGGING.md`、`docs/RUNBOOK.md` | 複製過去當起點，練習專案踩到的坑加上去 |
 | `scripts/setup.sh`、`scripts/doctor.sh`、`scripts/doctor.ps1` | 不用改（裡面沒有 repo 網址，都是從目前所在的 repo 動作） |
+| `scripts/check.ps1`、`scripts/check.sh` | 不用改：推之前的檢查一次跑完（`AGENTS.md` 的「推之前跑」）。練習專案的 `AGENTS.md` 有列它們的話一起搬；`tests/test_repo_config.py` 會檢查兩邊一致 |
 | `.vscode/settings.json` | 不用改。讓 VS Code 每個新終端機都找得到 `setup.ps1` 裝的 uv、Node、git（`setup.ps1` 印的「完成」提示會提到它；`.gitignore` 的 `!.vscode/settings.json` 就是為它留的）。2026-11-09 搬 ledger 時發現原本漏列 |
 | `infra/`、`.github/workflows/infra.yml` | 環 8～11 才要，可以先不搬。搬的話：compose 的 `name`、k8s 的 namespace、image 名、Grafana 儀表板 JSON 的 `uid` 與 `title` 改成新專案的 |
-| `frontend/e2e/`、`frontend/playwright.config.ts` | 環 8 才要；測試裡的文案（按鈕、標題、欄位的 label）換成新專案的，共用的在 `e2e/helpers.ts`。`security-headers.spec.ts` 跑在 `npm run preview`（`playwright.config.ts` 的第二個 webServer），不用改 |
+| `frontend/e2e/`（`e2e/auth.spec.ts`、`e2e/helpers.ts`、`security-headers.spec.ts`）、`frontend/playwright.config.ts` | 環 8 才要；測試裡的文案（按鈕、標題、欄位的 label）換成新專案的，共用的在 `e2e/helpers.ts`。`security-headers.spec.ts` 跑在 `npm run preview`（`playwright.config.ts` 的第二個 webServer），不用改 |
 | `backend/worker.py`、`consumer.py` | 環 11 才要（compose 裡獨立的 worker 與 consumer 程序）；不用改。`metrics.py`、`tracing.py`、`outbox.py` 不在這裡，它們是必搬的，見後端表 |
 
 ### 搬家後第一次要做的外部步驟
@@ -441,10 +448,11 @@
 2. GitHub：開 repo，推上去，確認 CI 綠
 3. Render：New → Blueprint → 選 repo → 填 `DATABASE_URL`、`JWT_SECRET` → 等 Deploy live → 開 `/api/health`
 4. Vercel：Import repo，Root Directory 設 `frontend`，**先**把 `vercel.json` 的 Render 網址改好再 Import（`DEBUGGING.md` 有為什麼）
-5. Render：Auto-Deploy 改成 After CI Checks Pass（⚠️ 免費方案不一定有這個選項，沒有就用 `deploy.yml` 的 Deploy Hook，`RUNBOOK.md` 第 0 節）；GitHub：main 開 branch protection
+5. Render：Auto-Deploy 改成 After CI Checks Pass（本 repo 是免費方案，有這個選項；萬一沒有，用 `deploy.yml` 的 Deploy Hook，見上面 `deploy.yml` 那列）；GitHub：main 開 branch protection
 6. Sentry：開專案，DSN 填進 Render 的 `SENTRY_DSN`
+7. 後端只收經過 Vercel 的請求（C5）：產生一組秘密，**Vercel 先設 `ORIGIN_SECRET`、重新部署，Render 才設**，而且 Render 先加 `ORIGIN_SECRET_ENFORCE=false` 只觀察，確認沒問題再拿掉。順序反了所有 API 都會 403。逐步做法在 `RUNBOOK.md` 4.1。不做的話網站照樣會動，但別人可以跳過 Vercel 直接打 Render、自己填 `X-Forwarded-For` 繞過每個 IP 的登入上限
 
-這六步在 `LEARNING.md` 關卡 10、11 的「⚠️ 開始前」有逐格的點法。
+第 1～6 步在 `LEARNING.md` 關卡 10、11 的「⚠️ 開始前」有逐格的點法；第 7 步在 `RUNBOOK.md` 4.1。
 
 ---
 
@@ -463,6 +471,7 @@
 （從 jwt-auth-demo 的 AGENTS.md 複製）
 
 ## 規則
-（複製 jwt-auth-demo 的 `AGENTS.md`「AI 在練習專案裡的規則」「慣例」「不要碰」三節，一字不改，只在規則後面加這一條）
+（複製 jwt-auth-demo 的 `AGENTS.md`「AI 在練習專案裡的規則」「慣例」「不要碰」三節，規則照抄，只在後面加這一條。
+本 repo 才有的東西要拿掉或改成練習專案的：`docs/LEARNING.md`、`HANDOFF.md` 的條目、`docs/AI-WORKFLOW.md`；`scripts/check.*`、`.claude/` 的 hook 有搬才留，沒搬就拿掉那幾句，不然 AI 會以為有 hook 在把關）
 5. 每個需要登入的端點都要檢查資料屬於目前使用者（不是你的回 404），並有對應的測試。見 jwt-auth-demo 的 `docs/API.md` 第 2 條。
 ```

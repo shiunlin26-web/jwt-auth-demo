@@ -11,7 +11,7 @@ JWT 登入的教學模板：FastAPI + React + Neon，部署在 Render + Vercel�
 
 | 這條鏈的一段 | 做了什麼 | 怎麼證明它會動 |
 | --- | --- | --- |
-| 登入 | JWT access token + 輪替的 refresh token（HttpOnly cookie、重複使用偵測）、前後端同站代理 | `uv run pytest -q`（70 個測試，以輸出為準）、`npm test` |
+| 登入 | JWT access token + 輪替的 refresh token（HttpOnly cookie、重複使用偵測）、前後端同站代理 | `uv run pytest -q`（數量以輸出為準，2026-12-08 是 189 個）、`npm test` |
 | 上線 | Docker image；Render + Vercel + Neon 全免費方案；`/api/health` 報遷移版本與 commit | 線上開 `/api/health` |
 | CI/CD | ruff、pyright、alembic check、pytest、Docker smoke、eslint、prettier、vitest、tsc；CI 綠才部署 | Actions 的 **CI** workflow |
 | 本機整套與 E2E | `docker compose` 一個指令起整套；Playwright 在真瀏覽器走註冊 → 登入 → 重整 → 登出 | **Infra** workflow 的 `compose`、`e2e` job |
@@ -26,9 +26,9 @@ JWT 登入的教學模板：FastAPI + React + Neon，部署在 Render + Vercel�
 ```
 jwt-auth-demo/
 ├── backend/
-│   ├── main.py            # FastAPI 入口、CORS
+│   ├── main.py            # FastAPI 入口：middleware（log、安全標頭、CORS）、/api 路由、lifespan 的背景 task
 │   ├── database.py        # DB 連線（讀 DATABASE_URL）
-│   ├── models.py          # User、RefreshToken 資料表
+│   ├── models.py          # 資料表：User、RefreshToken，和關卡 24 的 OutboxEvent、ProcessedEvent
 │   ├── schemas.py         # 請求 / 回應格式
 │   ├── security.py        # 密碼雜湊、JWT 簽發與驗證、refresh token 產生
 │   ├── dependencies.py    # get_current_user（驗 Bearer token）
@@ -43,6 +43,8 @@ jwt-auth-demo/
 │   ├── outbox.py          # 【關卡 24】transactional outbox：enqueue、worker、冪等的 consumer
 │   ├── worker.py, consumer.py  # 【關卡 24】同一個 image 的另外兩種入口（compose 的 messaging profile）
 │   ├── token_cleanup.py   # 【修正 2026-12】定期清掉所有人過期的 refresh token（lifespan 裡的背景 task）
+│   ├── origin_secret.py   # 【修正 2026-12（C5）】只收經過 Vercel 的請求（比對秘密標頭，沒設 ORIGIN_SECRET 就不檢查）
+│   ├── security_headers.py # 【修正 2026-12】API 回應的安全標頭（nosniff、CSP 等）
 │   ├── alembic.ini        # Alembic（資料庫遷移）設定
 │   ├── migrations/        # 資料庫遷移檔，記錄資料表結構的每一次變更
 │   ├── tests/, pytest.ini # pytest 自動化測試
@@ -55,8 +57,8 @@ jwt-auth-demo/
 ├── render.yaml                # Render 部署設定（後端）
 ├── AGENTS.md                  # 給 AI 工具（與人）看的專案規矩；CLAUDE.md 指向它
 ├── .editorconfig              # 編輯器共用的縮排、換行規則
-├── .github/workflows/ci.yml   # CI：每次 push / PR 自動跑 ruff、pyright、alembic check、pytest、Docker build；前端 prettier / lint / vitest / build
-├── .github/workflows/infra.yml  # 只在 PR 跑：compose、e2e（Playwright）、observability、k8s（kind）、messaging（Redpanda）
+├── .github/workflows/ci.yml   # CI：每次 push / PR 自動跑 ruff、pyright、alembic check、pytest、Docker build；前端 prettier / lint / vitest / build；Claude Code hook 的測試（三個作業系統）
+├── .github/workflows/infra.yml  # 只在 PR 跑（也能手動跑）：compose、e2e（Playwright）、observability、k8s（kind）、messaging（Redpanda）
 ├── .github/workflows/codeql.yml # CodeQL 靜態分析（SAST）：PR 與每週一掃程式碼的漏洞模式；公開 repo 免費
 ├── .github/workflows/audit.yml  # 每週一：pip-audit、npm audit 掃套件的已知漏洞（不擋 PR）
 ├── .github/workflows/deploy.yml # 【關卡 25-D，選配】CI 綠後叫 Render 部署、等 /api/health 版本對上；沒設 secret 就跳過
@@ -68,6 +70,9 @@ jwt-auth-demo/
 ├── scripts/setup.ps1          # 乾淨的 Windows 機器一鍵建置（裝工具、拉 main、.env、sync、測試）
 ├── scripts/setup.sh           # 同一件事的 Mac 版
 ├── scripts/doctor.sh, .ps1    # 這台能做哪幾關（有沒有 Docker、kind）
+├── scripts/check.ps1, .sh     # 推之前的檢查一次跑完，最後印哪個過、哪個沒過
+├── .claude/                   # Claude Code 的 hook（擋 .env、改已合併的遷移檔、--no-verify 等），說明在 docs/AI-WORKFLOW.md 第 4 節
+├── .vscode/settings.json      # 讓 VS Code 的終端機找得到 setup.ps1 裝的工具
 └── frontend/src/
     ├── app/
     │   ├── router.tsx     # 路由表：哪個網址顯示哪個頁面、哪些頁面要登入
@@ -83,8 +88,8 @@ jwt-auth-demo/
     └── test/              # Vitest 的 setup 與 MSW 假後端；測試檔放在被測檔案旁邊（*.test.ts、*.test.tsx）
     frontend/vitest.config.ts  # 前端測試設定（沿用 vite.config.ts）
     frontend/e2e/, playwright.config.ts  # 【關卡 21】Playwright E2E：真瀏覽器走登入主路徑（npm run test:e2e）
-    frontend/index.html, main.tsx, index.css  # 入口：HTML、掛上 React（QueryClientProvider、Router）、Tailwind
-    frontend/vercel.json   # Vercel 部署設定：把 /api/* 轉發到 Render、SPA 路由
+    frontend/index.html, src/main.tsx, src/index.css  # 入口：HTML、掛上 React（QueryClientProvider、Router）、Tailwind
+    frontend/vercel.json   # Vercel 部署設定：把 /api/* 轉發到 Render（帶 C5 的秘密標頭）、SPA 路由、前端頁面的安全標頭
     frontend/vite.config.ts  # 本機開發：把 /api/* 轉發到 localhost:8000
     frontend/.prettierrc, .nvmrc, eslint.config.js, tsconfig*.json  # 格式化、Node 版本、lint、TypeScript（strict）
 ```
@@ -203,10 +208,10 @@ JWT_SECRET=至少32個字元的隨機字串
 其他設定（token 有效期、CORS 網址、cookie、SQL log）都有預設值，要改的話看 `.env.example` 裡的說明。
 所有設定集中定義在 `backend/config.py`，少填或格式不對，後端啟動時就會直接報錯並指出是哪一個。
 
-產生隨機 `JWT_SECRET`：
+產生隨機 `JWT_SECRET`（在 `backend` 資料夾執行；用 `uv run` 是因為 Python 是 uv 裝的，乾淨的機器上沒有 `python` 指令）：
 
 ```bash
-python -c "import secrets; print(secrets.token_urlsafe(32))"
+uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 建立資料表（第一次，以及之後每次 `git pull` 有新的遷移檔時都要跑；在 `backend` 資料夾執行）：
@@ -269,7 +274,7 @@ GET  /api/me            → 200（用新 token 重試）
 測試會清空資料表，所以要用**另一個資料庫**：
 
 - Neon：到 SQL Editor 執行 `CREATE DATABASE jwtdemo_test;`
-- Docker：`docker exec -it jwt-demo-db psql -U postgres -c "CREATE DATABASE jwtdemo_test;"`
+- Docker（`infra/compose.yaml` 的 postgres，在 repo 根目錄執行）：`docker compose -f infra/compose.yaml exec postgres psql -U postgres -c "CREATE DATABASE jwtdemo_test;"`
 
 再到 `backend/.env` 加上：
 
@@ -286,7 +291,7 @@ uv run pytest
 
 ## 6. 程式碼檢查與 CI
 
-推之前要跑的全部檢查（ruff、pyright、pytest、eslint、prettier、vitest、tsc、build）列在 [`AGENTS.md`](AGENTS.md)「常用指令」。推上 GitHub 之後 `.github/workflows/ci.yml` 自動跑同一套再加 Docker build/run/smoke，結果在 repo 的 **Actions** 分頁看；說明見 [`docs/LEARNING.md`](docs/LEARNING.md) 關卡 9。
+推之前要跑的全部檢查（ruff、pyright、pytest、eslint、prettier、vitest、tsc、build、Claude Code hook 的測試）列在 [`AGENTS.md`](AGENTS.md)「常用指令」，`scripts\check.ps1`（Mac：`scripts/check.sh`）一次跑完。推上 GitHub 之後 `.github/workflows/ci.yml` 自動跑同一套再加 Docker build/run/smoke，結果在 repo 的 **Actions** 分頁看；說明見 [`docs/LEARNING.md`](docs/LEARNING.md) 關卡 9。
 
 ## 7. 部署（選用）
 
