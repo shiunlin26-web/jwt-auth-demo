@@ -36,16 +36,16 @@ jobs:
         # 兩種語言各掃一次：後端 Python、前端 TypeScript
         language: [python, javascript-typescript]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: 初始化 CodeQL（${{ matrix.language }}）
-        uses: github/codeql-action/init@v4
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: ${{ matrix.language }}
           # security-extended：比預設多掃一些「可能有問題」的樣式；誤報多的話改回 default
           queries: security-extended
 
       - name: 分析
-        uses: github/codeql-action/analyze@v4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           category: /language:${{ matrix.language }}

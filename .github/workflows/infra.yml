@@ -34,13 +34,19 @@ concurrency:
   group: infra-${{ github.ref }}
   cancel-in-progress: true
 
+# 【修正 2026-12】GITHUB_TOKEN 只給讀程式碼的權限。沒寫的話用 repo 設定的預設值（舊 repo 預設可以寫），
+# 任何一步被攻破（例如某個 action 被換成惡意版本），拿到的 token 就能推 commit。這裡每一步都只需要讀（checkout）。
+# 要多的權限，在那個 job 底下自己加（tests/test_repo_config.py 會檢查每個 workflow 都有寫）
+permissions:
+  contents: read
+
 jobs:
   # ==================================================================
   # 【關卡 21】compose：整套起來、打 /api/health、印 log、關掉
   compose:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # --build：照 backend/Dockerfile 建 image；--wait：等所有有 healthcheck 的服務都 healthy 才回來，
       # 有任何一個變 unhealthy 就直接失敗。不用自己寫 sleep 迴圈（對照 ci.yml 的 Smoke test）
@@ -75,12 +81,12 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: compose up（後端整套）
         run: docker compose -f infra/compose.yaml up -d --build --wait --wait-timeout 120
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
           cache: npm
@@ -103,7 +109,7 @@ jobs:
       # 報告上傳成 artifact：在 run 頁面最下面下載，解開後開 index.html，失敗的測試有每一步的截圖和 trace
       - name: 上傳 Playwright 報告
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: playwright-report
           path: frontend/playwright-report
@@ -125,7 +131,7 @@ jobs:
     env:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: compose up（--profile observability 多起 prometheus 與 grafana）
         run: docker compose -f infra/compose.yaml --profile observability up -d --build --wait --wait-timeout 180
@@ -197,7 +203,7 @@ jobs:
     env:
       NS: jwt-auth-demo
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # 同一個 Dockerfile、同一個 image，和 ci.yml、compose、Render 用的都一樣
       - name: Docker build
@@ -205,7 +211,7 @@ jobs:
 
       # 裝 kind 與 kubectl 並開叢集。kubeconfig 會自動設好，之後的 kubectl 都指向它
       - name: 開一個 kind 叢集
-        uses: helm/kind-action@v1
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1
         with:
           cluster_name: jwt
 
@@ -326,7 +332,7 @@ jobs:
   messaging:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: compose up（--profile messaging 多起 redpanda、worker、consumer）
         run: docker compose -f infra/compose.yaml --profile messaging up -d --build --wait --wait-timeout 240
