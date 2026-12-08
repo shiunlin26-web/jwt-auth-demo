@@ -8,7 +8,7 @@
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { server } from "../test/server";
-import { initializeAuth } from "./authService";
+import { initializeAuth, logout } from "./authService";
 import { selectStatus, useAuthStore } from "./authStore";
 
 const status = () => selectStatus(useAuthStore.getState());
@@ -66,5 +66,44 @@ describe("initializeAuth", () => {
     await retry;
 
     expect(status()).toBe("authenticated");
+  });
+});
+
+/**
+ * 【修正 2026-12】登出：後端沒回應（逾時、斷線、5xx）時，原本 clearSession 不會執行，
+ * 畫面還是登入狀態，使用者以為登出了其實沒有。現在不管後端成不成功，都清掉這台的登入狀態。
+ * 後端沒收到的話 refresh cookie 還在（httpOnly，前端碰不到），重新整理可能又登入，所以訊息要老實說
+ */
+describe("logout", () => {
+  it("後端成功 → 未登入，顯示已登出", async () => {
+    useAuthStore.getState().setInitialized(); // App 已經啟動完成、登入中
+    useAuthStore.getState().setAccessToken("t");
+
+    await logout();
+
+    expect(status()).toBe("unauthenticated");
+    expect(useAuthStore.getState().notice).toBe("已登出");
+  });
+
+  it("後端沒回應 → 一樣清掉這台的登入狀態、不丟錯誤，訊息說明伺服器沒確認", async () => {
+    server.use(http.post("*/api/auth/logout", () => HttpResponse.error()));
+    useAuthStore.getState().setInitialized(); // App 已經啟動完成、登入中
+    useAuthStore.getState().setAccessToken("t");
+
+    await expect(logout()).resolves.toBeUndefined();
+
+    expect(status()).toBe("unauthenticated");
+    expect(useAuthStore.getState().notice).toMatch(/伺服器沒有確認登出/);
+  });
+
+  it("後端回 500（有回應但沒成功）→ 一樣清掉，訊息不能說「沒有回應」", async () => {
+    server.use(http.post("*/api/auth/logout", () => new HttpResponse(null, { status: 500 })));
+    useAuthStore.getState().setInitialized();
+    useAuthStore.getState().setAccessToken("t");
+
+    await logout();
+
+    expect(status()).toBe("unauthenticated");
+    expect(useAuthStore.getState().notice).toMatch(/伺服器沒有確認登出/);
   });
 });

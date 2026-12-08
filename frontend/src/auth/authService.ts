@@ -52,8 +52,21 @@ export async function login(email: string, password: string): Promise<void> {
 }
 
 export async function logout(): Promise<void> {
-  await authApi.logout();
-  store().clearSession("已登出");
+  // 【修正 2026-12】後端沒確認（逾時、斷線、5xx）：原本直接丟錯誤、不清狀態，畫面還是登入中，
+  // 使用者以為登出了其實沒有。現在一樣清掉這台的登入狀態（access token 只在記憶體，清了就用不了）；
+  // 但後端沒收到的話 refresh cookie 還在（httpOnly，前端刪不掉），重新整理可能又登入，所以訊息老實說。
+  // try 只包請求：清狀態本身出錯不能被說成「伺服器沒確認」
+  let confirmed = true;
+  try {
+    await authApi.logout();
+  } catch {
+    confirmed = false;
+  }
+  store().clearSession(
+    confirmed
+      ? "已登出"
+      : "伺服器沒有確認登出，這台先登出了；如果重新整理後又是登入狀態，請再登出一次",
+  );
 }
 
 export async function logoutAll(): Promise<void> {
