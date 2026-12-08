@@ -3,7 +3,7 @@
 # ci.yml 是每次 push 都跑的「程式對不對」；這個檔案是「基礎設施能不能跑起來」：compose（21）、指標與追蹤（22）、
 # Kubernetes（23）、訊息（24）各一個 job。分開的原因：
 # 1. 這些 job 比較慢（要 build image、拉好幾個 image），不想改一行文件也跑
-# 2. 只在 PR 和手動觸發跑，而且只有 infra/、backend/、前端 E2E 或這個檔案本身有改動才跑（docs/PLAN-INFRA.md 第 2 節第 1 條）
+# 2. 只在 PR 和手動觸發跑，而且只有 infra/、backend/、前端程式、前端 E2E 或這個檔案本身有改動才跑（docs/PLAN-INFRA.md 第 2 節第 1 條）
 # 3. 壞了一眼看得出是「程式壞」還是「基礎設施壞」
 #
 # 沒有 Docker 的機器就是看這裡的 log：每一步印什麼、對應 infra/ 的哪一行。
@@ -16,6 +16,9 @@ on:
       - "infra/**"
       - "backend/**"
       - "frontend/e2e/**"
+      # 【修正 2026-12】e2e 測的就是前端程式（登入、換票、兩個分頁、CSP 底下跑不跑得動）。
+      # 原本沒有這行，只改攔截器、守門員的 PR 不會跑 e2e（tests/test_repo_config.py 有測）
+      - "frontend/src/**"
       # E2E 也會被這幾個檔影響：套件版本（Dependabot 升 Playwright）、Playwright 設定、Vite 的代理
       - "frontend/package.json"
       - "frontend/package-lock.json"

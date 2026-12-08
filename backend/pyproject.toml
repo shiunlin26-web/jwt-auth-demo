@@ -52,6 +52,9 @@ dev = [
     "httpx",
     "ruff",
     "pyright>=1.1.414",
+    # 【修正 2026-12】tests/test_repo_config.py 讀 CI workflow 用。uvicorn[standard] 也會帶進來，但自己 import 的就自己寫上，
+    # 不靠別人的相依（哪天 uvicorn 拿掉它，測試會莫名其妙壞掉）
+    "pyyaml>=6.0.3",
 ]
 
 # ---------- ruff：Python 的 linter + formatter（一個工具取代 flake8 + isort + black）----------
