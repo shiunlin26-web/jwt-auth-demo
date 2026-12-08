@@ -19,6 +19,11 @@ on:
       # 【修正 2026-12】e2e 測的就是前端程式（登入、換票、兩個分頁、CSP 底下跑不跑得動）。
       # 原本沒有這行，只改攔截器、守門員的 PR 不會跑 e2e（tests/test_repo_config.py 有測）
       - "frontend/src/**"
+      # 【修正 2026-12】正式 build 用到、但不在 src 裡的檔：index.html（加 inline script 會被 CSP 擋，
+      # 只有 e2e 的 security-headers.spec.ts 抓得到）、public/ 的靜態檔、tsconfig
+      - "frontend/index.html"
+      - "frontend/public/**"
+      - "frontend/tsconfig*.json"
       # E2E 也會被這幾個檔影響：套件版本（Dependabot 升 Playwright）、Playwright 設定、Vite 的代理
       - "frontend/package.json"
       - "frontend/package-lock.json"
