@@ -9,7 +9,7 @@
 
 ## 怎麼用這份文件
 
-- 分成 **18 站**，一站讀 1～3 個檔案，大約 15～30 分鐘；16～18 站是基礎設施（關卡 21～24），沒有 Docker 的機器可以只讀不跑
+- 分成 **19 站**（第 0～18 站），一站讀 1～3 個檔案，大約 15～30 分鐘；16～18 站是基礎設施（關卡 21～24），沒有 Docker 的機器可以只讀不跑
 - 每站的格式都一樣：
   - **讀哪些檔案**（照順序讀）
   - **一句話**：這站在做什麼
@@ -25,7 +25,7 @@
 |---|---|---|---|
 | 0 | 全景：這專案在做什麼 | `README.md` | ⭐⭐⭐ |
 | **後端** | | | |
-| 1 | 後端怎麼啟動 | `main.py`、`config.py`、`database.py` | ⭐⭐ |
+| 1 | 後端怎麼啟動 | `main.py`、`config.py`、`database.py`、`origin_secret.py`、`security_headers.py`、`token_cleanup.py` | ⭐⭐ |
 | 2 | 資料表長怎樣 | `models.py`、`migrations/` | ⭐⭐ |
 | 3 | 門口檢查：請求格式 | `schemas.py` | ⭐⭐ |
 | 4 | 工具箱：密碼與 token | `security.py` | ⭐⭐⭐ |
@@ -35,8 +35,8 @@
 | 8 | 登出與改密碼 | `routes/auth.py`（其餘） | ⭐⭐ |
 | 9 | 自動化測試 | `backend/tests/`、`frontend/src/**/*.test.ts(x)` | ⭐ |
 | **前端** | | | |
-| 10 | 前端怎麼啟動、換頁 | `main.tsx`、`app/router.tsx`、`app/AppLayout.tsx` | ⭐⭐ |
-| 11 | 守門員 | `auth/RequireAuth.tsx`、`auth/GuestOnly.tsx` | ⭐⭐ |
+| 10 | 前端怎麼啟動、換頁 | `main.tsx`、`app/router.tsx`、`app/AppLayout.tsx`、`pages/ErrorPage.tsx` | ⭐⭐ |
+| 11 | 守門員 | `auth/RequireAuth.tsx`、`auth/GuestOnly.tsx`、`auth/ServerUnreachable.tsx` | ⭐⭐ |
 | 12 | 登入狀態放哪 | `auth/authStore.ts`、`auth/authService.ts`、`auth/useAuth.ts`、`auth/useMe.ts` | ⭐⭐⭐ |
 | 13 | 跟後端講話 | `api/client.ts`、`api/auth.ts`、`api/queryClient.ts` | ⭐⭐⭐ |
 | 14 | 畫面 | `pages/`、`components/`、`schemas/` | ⭐ |
@@ -75,7 +75,7 @@
 | 有效期 | 短（30 分鐘） | 長（7 天） |
 | 放在哪 | 前端**記憶體**（Zustand store），重新整理就消失 | 瀏覽器 **httpOnly cookie**，JS 讀不到 |
 | 長怎樣 | JWT（裡面寫著「我是 user 5，幾點到期」，有簽名） | 一串隨機字，資料庫存它的雜湊值 |
-| 警衛怎麼檢查 | 看簽名對不對，**不查資料庫** | 櫃台**要查資料庫** |
+| 警衛怎麼檢查 | 看簽名對不對（**驗簽名本身不用查資料庫**）；這個專案另外用主鍵查一列 user，對版本號（第 6 站） | 櫃台**要查資料庫**（token 表） |
 
 **為什麼要兩張？**
 - 只有一張長效卡：被偷了，小偷可以用很久
@@ -85,7 +85,7 @@
 ### 自我檢查
 
 - [ ] 重新整理網頁後，access token 還在嗎？那為什麼還是登入狀態？
-- [ ] 警衛檢查 access token 時會查資料庫嗎？這帶來什麼好處和壞處？
+- [ ] 驗 access token 的簽名需要查資料庫嗎？這帶來什麼好處和壞處？這個專案為什麼還是多查了一列 user（提示：第 6 站的 `ver`）？
 
 ---
 
@@ -110,12 +110,21 @@
 - **沒有預設值的欄位就是必填**（`database_url`、`jwt_secret`），沒填的話後端**直接起不來**
   - 這叫 **fail fast**：寧可啟動就失敗，也不要等到有人登入時才爆 500
 - 其他檔案都用 `from config import settings` 拿設定
+- 【2026-12】`ENVIRONMENT`：沒設就當成 `production`（預設站在安全的那一邊）。`_check_production` 在正式環境擋兩種設定，啟動時就拒絕：`COOKIE_SECURE=false`、`TRUSTED_PROXY_HOPS` 沒設。本機、CI 的 `.env` 要寫 `ENVIRONMENT=development`
 
 **⭐ `main.py`**
 - `CORSMiddleware`：只有「除錯時直接打後端網址」才用得到（`VITE_API_URL` 的逃生口）。平常本機走 Vite 代理、正式走 Vercel 轉發，前後端同站，不需要 CORS（關卡 10；`LEARNING.md` 關卡 19 觀念 4）
 - `include_router`：把 `routes/auth.py`、`routes/users.py` 的 API 掛上來
 - 【關卡 22】`setup_metrics(app)`、`setup_tracing(app)`：指標與追蹤，兩個開關預設關（第 16 站）
 - 【關卡 24】`lifespan`：`OUTBOX_WORKER=inline` 時在同一個程序開一個背景 task 跑 outbox worker（第 17 站）
+- 【2026-12】`lifespan` 也開一個背景 task 定期清過期的 refresh token（`token_cleanup.py`：啟動時清一次，之後每 6 小時）
+- **一個請求經過的層（middleware），由外到內**：後加的在外層
+  1. `OriginSecretMiddleware`（`origin_secret.py`，【2026-12 C5】，最後加、在最外層）：設了 `ORIGIN_SECRET` 時，沒帶對 Vercel 轉發時加的秘密標頭就回 403；`/api/ping`、`/api/health` 例外（健康檢查直接打 Render）
+  2. `record_metrics`（指標）
+  3. `log_requests`：每個請求一行 log、`X-Request-ID`、`Cache-Control: no-store`，`/api/` 底下的回應加上安全標頭（`security_headers.py`）
+  4. `CORSMiddleware`
+  5. 路由（`routes/`）
+- 安全標頭為什麼在後端加：C5 之後 `/api` 由 Vercel 的 `routes` 轉發，`vercel.json` 的 `headers` 不會套到 `/api` 的回應上。500（`unhandled_error`）和 C5 的 403 不經過 `log_requests`，各自加
 
 **⭐ `database.py`**
 - `engine`：資料庫連線池，整個程式共用一個
@@ -130,7 +139,7 @@
 
 ## 第 2 站：資料表長怎樣
 
-**讀**：`models.py` → `migrations/versions/`（`0001` 起六個檔，照順序）
+**讀**：`models.py` → `migrations/versions/`（`0001` 起九個檔，照順序）
 
 ### 一句話
 
@@ -144,11 +153,12 @@ user                              refreshtoken
 ├── email（不能重複）              ├── token_hash   ← 只存雜湊，不存原文
 ├── hashed_password ← 不存明碼     ├── user_id      → 指向 user.id
 ├── created_at                    ├── revoked      ← 用過了沒
-└── last_login_at（關卡 5 加的）   ├── expires_at
-                                  └── created_at
+├── last_login_at（關卡 5 加的）   ├── expires_at
+└── token_version（2026-12）       ├── created_at
+    ← 登出所有裝置、改密碼時 +1    └── family_id（2026-12）← 同一次登入換出來的票共用一個
 ```
 
-一個 user 可以有好幾張 refresh token，一台裝置一張。
+一個 user 可以有好幾張 refresh token：每次登入開一組（一個 `family_id`），之後每次 refresh 換出來的新票都屬於同一組。
 
 ### 重點
 
@@ -157,7 +167,7 @@ user                              refreshtoken
 - 為什麼需要它：舊做法 `create_all` **只會建新表，不會改已存在的表**（關卡 1 就因此出過 500）
 - 改資料表的固定流程：
   1. 改 `models.py`
-  2. `uv run alembic revision --autogenerate --rev-id 0009 -m "說明"`：產生遷移檔（編號接在 `versions/` 現有最大的之後，現在是 `0008`）
+  2. `uv run alembic revision --autogenerate --rev-id 0010 -m "說明"`：產生遷移檔（編號接在 `versions/` 現有最大的之後，現在是 `0009`；固定四位數）
   3. **打開遷移檔檢查**（autogenerate 不一定完全正確）
   4. `alembic upgrade head`：套用到資料庫
 - `0003` 加 nickname、`0004` 刪掉 nickname：這是你自己練習的紀錄，示範「改錯了就再寫一個遷移改回來」，**不要去改已經套用過的遷移檔**
@@ -244,21 +254,28 @@ user                              refreshtoken
 ### 註冊流程
 
 ```
-收到 email + 密碼（已經過 UserCreate 檢查）
+收到 email + 密碼（已經過 UserCreate 檢查；同一個 IP 每分鐘最多 10 次，超過 429）
 → 查 email 有沒有人用過（有 → 400）
-→ 密碼雜湊後存進 user 表（【關卡 24】帳號數到 MAX_USERS 就 503；先 flush 拿 id）
+→ 【關卡 24】設了 MAX_USERS、帳號數已經到上限 → 503（在雜湊密碼之前擋，不浪費 bcrypt 的時間）
+→ 密碼雜湊後存進 user 表（先 flush 拿 id）
 → 【關卡 24】同一個交易再寫一筆 outbox 事件「有人註冊了」，commit 後叫醒 worker（第 17 站）
+   （兩個人同時用同一個 email 註冊：第一步都查不到，晚到的 commit 撞到 email 的唯一限制 → 一樣回 400）
 → 回傳 UserRead（201）
 ```
 
 ### ⭐⭐⭐ 登入流程
 
 ```
-收到 email + 密碼
-→ 找 user、比對密碼（錯 → 401，訊息故意不說是哪個錯）
-→ 簽 access token
-→ 更新 last_login_at、順便清掉過期的 refresh token
-→ 產生 refresh token：DB 存雜湊，原文放進 cookie
+收到 email + 密碼（同一個 IP 每分鐘最多 10 次，超過 429）
+→ 【2026-12】這個 email 先佔一個「失敗」名額（rate_limit.py 的 reserve_login_attempt）：
+   15 分鐘內失敗 10 次就 429，被擋的期間密碼對也一樣擋
+→ 找 user、比對密碼（錯 → 401，訊息故意不說是哪個錯；email 不存在也照樣跑一次 bcrypt，回應時間一樣）
+→ 成功：清掉這個 email 的失敗紀錄
+→ 【2026-12】鎖住這個 user 的那一列（lock_user），讀出 token_version；
+   比對密碼的這段時間剛好有人改了密碼或登出所有裝置 → 401
+→ 簽 access token（裡面帶 ver = token_version）
+→ 更新 last_login_at、順便清掉這個人過期的 refresh token
+→ 產生 refresh token（新的一組 family_id）：DB 存雜湊，原文放進 cookie
 → commit
 → 回傳 { access_token }（cookie 在 response header 的 Set-Cookie 裡）
 ```
@@ -295,7 +312,7 @@ user                              refreshtoken
 
 ```
 請求 header：Authorization: Bearer eyJhbGc...
-→ HTTPBearer 取出 token（沒帶 → 401/403）
+→ HTTPBearer 取出 token（沒帶 → 401）
 → decode_access_token 驗簽名、驗過期（失敗 → 401）
 → 用 payload["sub"] 去 DB 找 user（找不到 → 401）
 → payload["ver"] 和 user.token_version 不一樣（登出所有裝置、改密碼之前發的）→ 401
@@ -347,7 +364,7 @@ cookie 裡的 refresh token
 - 分不出誰是小偷，所以那次登入換出來的票**全部作廢**（同一個 `family_id`），那台裝置要重新登入；別台裝置是別次登入，不受影響（2026-12 以前是所有裝置一起登出；RFC 9700 第 4.14 節的做法也是撤銷「那次授權」）
 - 這就是為什麼用過的 token 標記 `revoked`，而不是直接刪掉：要留著才認得出「這張用過了」
 
-**⭐⭐ `with_for_update()`**：同一張卡同時來兩個請求時，第二個要等第一個做完才能讀。不然兩個都會換成功。
+**⭐⭐ `with_for_update()`**：同一張卡同時來兩個請求時，第二個要等第一個做完才能讀。不然兩個都會換成功。2026-12 起前面先鎖了使用者（下一點），同一張卡的兩個請求在那裡就已經排隊；這一層留著當第二道保險。
 
 **⭐⭐ 先鎖使用者（`lock_user`，2026-12 加的）**：`with_for_update()` 只鎖「這一張」。換票換到一半（新票寫進去了、還沒 commit）時，另一個請求來撤銷（重複使用偵測、登出所有裝置、改密碼），它的 DELETE 等到鎖之後**看不到那張新票**（Postgres 預設的隔離等級下，一句 SQL 只看得到它開始時已經 commit 的資料），新票就漏掉了，攻擊者一直換票就有機會躲過偵測。所以會改 refresh token 的操作都先鎖使用者那一列，同一個人的操作排隊、一次一個。
 
@@ -399,7 +416,7 @@ cookie 裡的 refresh token
 
 ### 一句話
 
-把「手動點點看」寫成程式，`uv run pytest` 一次跑完所有情境（現在 67 個，以輸出為準），改了程式馬上知道有沒有改壞。
+把「手動點點看」寫成程式，`uv run pytest` 一次跑完所有情境（數量以輸出為準：2026-12-08 是後端 189 個、前端 62 個），改了程式馬上知道有沒有改壞。
 
 ### 重點
 
@@ -412,7 +429,7 @@ cookie 裡的 refresh token
 
 **⭐ 讀一個測試**：準備（註冊）→ 動作（登入）→ 檢查（`assert` 狀態碼、cookie、資料筆數）
 
-**前端也有了**（關卡 16）：`frontend/src/**/*.test.ts(x)`，用 Vitest 跑、MSW 當假後端。`client.test.ts` 測攔截器（401 換證、single-flight、`_retry`），`refresh.test.ts` 測跨分頁的鎖和「只有 401 才登出」，`RequireAuth.test.tsx` 測守門員三種狀態，`LoginForm.test.tsx` 測表單。`npm test` 兩秒跑完。
+**前端也有了**（關卡 16）：`frontend/src/**/*.test.ts(x)`，用 Vitest 跑、MSW 當假後端。`client.test.ts` 測攔截器（401 換證、single-flight、`_retry`），`refresh.test.ts` 測跨分頁的鎖和「只有 401 才登出」，`RequireAuth.test.tsx`、`GuestOnly.test.tsx` 測守門員的四種狀態（含 2026-12 加的「連不上伺服器」），`auth.test.ts` 測註冊、登入、登出的逾時，`LoginForm.test.tsx` 等測表單。`npm test` 兩秒跑完。
 
 ### 自我檢查
 
@@ -441,18 +458,20 @@ cookie 裡的 refresh token
 **⭐⭐ `router.tsx`：路由是一棵樹**（詳見 LEARNING.md 關卡 7）
 
 ```
-AppLayout（導覽列）
-├── GuestOnly（只給未登入的人）
-│   ├── /login
-│   └── /register
-├── RequireAuth（要登入）
-│   ├── /
-│   └── /settings
-└── *（找不到頁面）
+AppLayout（導覽列）                       ← errorElement：AppLayout 自己出錯，整頁換成 ErrorPage
+└── （沒有網址的一層）                    ← errorElement：頁面出錯，只換掉頁面那塊，導覽列還在
+    ├── GuestOnly（只給未登入的人）
+    │   ├── /login
+    │   └── /register
+    ├── RequireAuth（要登入）
+    │   ├── /
+    │   └── /settings
+    └── *（找不到頁面）
 ```
 
 - 外層的 `element` 會**包住**裡面的頁面
 - `<Outlet />` = 「子頁面放這裡」的空位
+- 【2026-12】`errorElement`：元件丟出錯誤時，換成 `pages/ErrorPage.tsx`（「這一頁出了問題」），不會整個畫面變白。放兩層的理由見上面的註解和 `router.tsx` 開頭
 
 **⭐ `AppLayout.tsx`**：每一頁共用的導覽列，依登入狀態顯示不同連結。`NavLink` 會知道自己是不是目前的頁面（用來加粗）。
 
@@ -465,7 +484,7 @@ AppLayout（導覽列）
 
 ## 第 11 站：守門員
 
-**讀**：`auth/RequireAuth.tsx` → `auth/GuestOnly.tsx`
+**讀**：`auth/RequireAuth.tsx` → `auth/GuestOnly.tsx` → `auth/ServerUnreachable.tsx`
 
 ### 一句話
 
@@ -474,6 +493,7 @@ AppLayout（導覽列）
 | 狀態 | RequireAuth（首頁、設定） | GuestOnly（登入、註冊） |
 |---|---|---|
 | loading | 載入中 | 載入中 |
+| unreachable（2026-12）：開頁時連不上後端 | 「連不上伺服器」＋重試按鈕 | 「連不上伺服器」＋重試按鈕 |
 | 未登入 | 導到 `/login`，**記住原本想去哪** | 顯示頁面 |
 | 已登入 | 顯示頁面 | 導回原本想去的頁面（或首頁） |
 
@@ -488,6 +508,8 @@ AppLayout（導覽列）
 **⭐ `<Navigate replace state={...}>`**
 - `replace`：取代這筆瀏覽紀錄，按「上一頁」不會又回到進不去的頁面
 - `state`：附帶資料給下一頁（這裡記住原本想去的路徑）
+
+**⭐⭐ 為什麼多了 unreachable（2026-12）**：開頁時拿會員卡換通行證，遇到網路斷線、5xx（例如 Render 冷啟動）、逾時，**不知道到底有沒有登入**，票可能還是好的。原本這時當成沒登入、顯示登入頁，登入過的人以為被登出了。現在兩個守門員都顯示 `ServerUnreachable`，按「重試」再跑一次 `initializeAuth()`；不知道有沒有登入時，不決定要導去哪。
 
 **⭐ 前端守門員只是使用體驗**：真正的保護在後端的 `get_current_user`。前端的檢查可以被繞過，後端的不行。
 
@@ -507,7 +529,7 @@ AppLayout（導覽列）
 
 | 檔案 | 比喻 | 內容 |
 |---|---|---|
-| `authStore.ts` | 📋 公布欄 | accessToken、notice、initialized（**前端自己的狀態**） |
+| `authStore.ts` | 📋 公布欄 | accessToken、notice、initialized、initFailed（**前端自己的狀態**） |
 | `authService.ts` | 🧑‍💼 辦事員 | initializeAuth、login、logout、logoutAll、changePassword |
 | `useAuth.ts` | 🪟 服務窗口 | 元件用 `const { status, login } = useAuth()` |
 | `useMe.ts` | 🗂️ 資料櫃的一格 | 元件用 `const { data: me, refetch } = useMe()`（**後端資料的副本**，由 TanStack Query 管） |
@@ -518,19 +540,19 @@ AppLayout（導覽列）
 
 | 誰 | 怎麼寫 | 特性 |
 |---|---|---|
-| 畫面（元件） | `useAuthStore((s) => s.user)` | 盯著看，**一變就自動重新渲染** |
+| 畫面（元件） | `useAuthStore((s) => s.accessToken)`、`useAuthStore(selectStatus)` | 盯著看，**一變就自動重新渲染** |
 | 非畫面（axios、service） | `useAuthStore.getState()` | 瞄一眼當下的值 |
 
 axios 不是元件，以前用 React Context 拿不到 token，Zustand 兩邊都能用。
 
 **⭐⭐ 狀態用「算」的，不另外存**（`selectStatus`）
-- 還沒初始化 → loading；有 token → 已登入；沒 token → 未登入
+- 還沒初始化 → loading（初始化失敗 `initFailed` → unreachable，2026-12）；有 token → 已登入；沒 token → 未登入
 - 這樣不可能出現「token 清掉了，狀態卻還是已登入」的矛盾
 
 **⭐⭐ 每個辦事員函式都是同一個模式**：呼叫 API → 把結果寫上公布欄。畫面不用知道細節。
 
 **⭐⭐ 兩種狀態，兩個工具**（詳見 LEARNING.md 關卡 12）
-- token、initialized、notice 是**前端自己的**狀態 → Zustand
+- token、initialized、initFailed、notice 是**前端自己的**狀態 → Zustand
 - user 是**後端資料的副本**，會過期、要重抓、要顯示載入中 → TanStack Query（`useMe.ts`）
 - `useMe` 只在 `status === "authenticated"` 時抓；登入成功後**不用**手動呼叫 `getMe()`，它看到狀態變了會自己去抓
 
@@ -572,8 +594,14 @@ axios 不是元件，以前用 React Context 拿不到 token，Zustand 兩邊都
   → refreshAccessToken() 換新通行證（同分頁共用一個進行中的換票；跨分頁用 navigator.locks 排隊）
       → 換到了：寫進 store、貼新 token、重寄原本的請求
       → refresh 回 401：clearSession("登入已過期，請重新登入")
-      → 網路斷線、5xx：不登出，把錯誤交給呼叫端顯示（票可能還是好的，例如 Render 冷啟動）
+      → 網路斷線、5xx、逾時：不登出，把錯誤交給呼叫端顯示（票可能還是好的，例如 Render 冷啟動）
 ```
+
+**⭐⭐ 逾時（2026-12）**：原本都沒有，連線卡住就永遠停在「載入中」或「登入中...」。
+- refresh 請求 130 秒（`REFRESH_TIMEOUT_MS`）：不能短。伺服器可能已經換了票、回應還在路上，這時放棄，下次拿舊票去換會被當成重複使用。正式環境裡 Vercel 120 秒會先回 502，這個逾時只在連線本身卡住時用到
+- 排隊等鎖 160 秒（`LOCK_WAIT_TIMEOUT_MS`）：要比 refresh 久，前一個分頁可能正在合法地等一個很慢的 refresh
+- 註冊、登入、登出（`api/auth.ts`）也用 130 秒（`AUTH_REQUEST_TIMEOUT_MS`）
+- 逾時的錯誤訊息由 `getErrorMessage` 換成中文「伺服器太久沒有回應，請稍後再試一次」
 
 ### 重點
 
@@ -634,8 +662,9 @@ axios 不是元件，以前用 React Context 拿不到 token，Zustand 兩邊都
 | # | 前端 | 後端 | 資料庫 |
 |---|---|---|---|
 | 1 | `LoginForm` → `authService.login` → `publicApi.post("/auth/login")`（baseURL 是 `/api`，所以實際送到 `/api/auth/login`） | | |
-| 2 | | `UserLogin` 檢查格式 → 比對密碼 → 簽 access token | 查 user |
-| 3 | | 產生 refresh token，`Set-Cookie` | 新增 refreshtoken（雜湊） |
+| 1.5 | 正式環境：Vercel 的 `routes` 轉發到 Render，順便加上秘密標頭 `x-origin-secret`（C5，第 1 站） | `OriginSecretMiddleware` 比對秘密標頭 | |
+| 2 | | `UserLogin` 檢查格式 → 這個 email 佔一個失敗名額（滿了 429）→ 比對密碼 → 鎖住 user、對版本號 → 簽 access token | 查 user、鎖 user 那一列 |
+| 3 | | 產生 refresh token（新的一組 `family_id`），`Set-Cookie` | 新增 refreshtoken（雜湊） |
 | 4 | 把 access token 寫進 store → 狀態變「已登入」→ GuestOnly 導到首頁 | | |
 | 5 | `useMe` 看到已登入 → `api.get("/me")`（攔截器自動貼 token）→ 存進 query 快取 → 畫面顯示 email | `get_current_user` 驗 JWT | 查 user |
 
@@ -658,11 +687,20 @@ axios 不是元件，以前用 React Context 拿不到 token，Zustand 兩邊都
 
 ### 情境 D：7 天後回來
 
-refresh → 後端說會員卡過期（401）→ `initializeAuth` 換不到 → 狀態「未登入」→ RequireAuth 導到 `/login`。
+cookie 的 `max_age` 也是 7 天，瀏覽器已經把會員卡丟了 → refresh 沒帶 cookie → 後端回 401 `No refresh token` → `initializeAuth` 換不到 → 狀態「未登入」→ RequireAuth 導到 `/login`。（cookie 還在、但資料庫裡的票過期了，會回 401 `Refresh token expired`，結果一樣。）
 
 ### 情境 E：refresh token 被偷
 
-小偷先用了那張會員卡（輪替成功）→ 使用者之後拿舊卡來 → 後端發現 `revoked` → **刪掉全部** → 雙方都要重新登入 → 小偷手上的新卡也失效了。
+小偷先用了那張會員卡（輪替成功）→ 使用者之後拿舊卡來 → 後端發現 `revoked` → 回 401 `Refresh token reused`，**刪掉那次登入換出來的整組票**（同一個 `family_id`）→ 小偷手上的新卡也失效了，這台要重新登入；別台裝置是別次登入，不受影響（2026-12 以前是刪掉這個人全部的票）。小偷手上的 access token 不會被撤銷，最多還能用到過期（30 分鐘）；要立刻作廢它，按「登出所有裝置」或改密碼（第 8 站的版本號）。
+
+### 情境 F：開頁時連不上後端（2026-12）
+
+| # | 前端 | 後端 |
+|---|---|---|
+| 1 | `initializeAuth` → `refreshAccessToken()` | 冷啟動中、5xx，或網路斷了 |
+| 2 | 丟出錯誤（不是 401）→ `setInitFailed(true)` → 狀態 unreachable | |
+| 3 | 守門員顯示 `ServerUnreachable`：「連不上伺服器」＋重試 | |
+| 4 | 按重試 → 再跑一次 `initializeAuth()`（先回到 loading） | 這次醒了：輪替，回傳新 token |
 
 ---
 
