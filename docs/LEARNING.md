@@ -2864,6 +2864,8 @@ Prettier 和 ruff format 都是「幾乎沒有選項」的工具，這是刻意�
 
 目標是「本機、CI、Docker 跑的東西一模一樣」。以前只鎖套件沒鎖執行環境，本機 Python 3.12、Docker 3.13 這種差異抓不到。
 
+> **2026-12 註記**：上表「套件」那列的 `uv sync --frozen`，CI 現在改成 `uv sync --locked`（`.github/workflows/ci.yml` 的「安裝套件」）：`--frozen` 只照 `uv.lock` 裝，不檢查 lock 是不是跟得上 `pyproject.toml`，過時的 lock 照樣裝、CI 照樣綠；`--locked` 對不上就紅。`backend/Dockerfile` 還是 `--frozen`（lock 有沒有過時交給 CI 擋）。`npm ci` 沒變。
+
 ### 觀念 4：Dependabot，讓套件更新變成 PR
 
 套件不更新，安全漏洞會一直留著；但手動追每個套件的版本沒人做得到。`.github/dependabot.yml` 讓 GitHub 每週檢查，有新版就開 PR 跑 CI。你只要看 CI 綠不綠、changelog 有沒有破壞性變更，再決定合不合。
@@ -2896,6 +2898,7 @@ Prettier 和 ruff format 都是「幾乎沒有選項」的工具，這是刻意�
 ### 動手玩
 
 1. **看 pyright 抓到什麼**：`routes/auth.py` 的 login 裡把 `assert user.id is not None` 那行刪掉，`uv run pyright` 會指出下面三個呼叫傳了 `int | None`。這就是「跑到那一行才炸」被提前到「存檔就知道」。加回來。
+   > **2026-12 註記**：現在是**四個**：多了 `lock_user(session, user_id)`（先鎖住這個使用者，`routes/auth.py` 的 `lock_user` 有說明），另外三個是 `create_access_token`、`delete_expired_refresh_tokens`、`issue_refresh_token`。2026-12-08 在複本上刪掉那行實跑 `pyright`：`4 errors`。
 2. **看 strict 的效果**：`useMe.ts` 裡把 `queryFn: getMe` 改成 `queryFn: () => getMe().then((u) => u.email)`，`npm run typecheck` 會在 `HomePage.tsx` 說 `string` 沒有 `email`。沒開 strict 時這類錯誤只會在瀏覽器 Console 出現。改回來。
 3. **故意把 bcrypt 放回 event loop**：`security.py` 的 `verify_password` 改成直接 `return _verify_password_sync(plain, hashed)`（不 `to_thread`）。開兩個終端機：一個用 `curl` 連打 `/api/ping` 看耗時，另一個同時送 20 個登入請求（可以用瀏覽器 Console 的 `Promise.all`）。沒 `to_thread` 時 `/api/ping` 會跟著卡住幾百毫秒。改回來。
 4. **讓 Prettier 紅**：隨便一個 `.tsx` 把雙引號改單引號，`npm run format:check` 紅；`npm run format` 自動修好。ruff format 同理。
@@ -3041,6 +3044,7 @@ const onSubmit = async (data: LoginInput) => {
 
 1. **改一條規則，兩邊都動**：`passwordSchema` 的 `.min(8)` 改成 `.min(12)`。註冊頁的提示立刻變，而且 `RegisterInput` 型別沒變（還是 string），因為規則和型別是分開的兩層。改回來。
 2. **拿掉 `mode: "onChange"`**：按鈕一開始就是亮的，按下去才驗證、才出現錯誤訊息。這是 RHF 的預設（`onSubmit`），比較不吵但少了即時提示。改回來。
+   > **2026-12 註記**：現在三個表單寫的是 `mode: "onTouched"`，找不到 `onChange` 那行；按鈕也本來就一直亮著（只有送出中才停用，見上方註記）。拿掉 `onTouched` 看到的差別是錯誤出現的時機：原本離開欄位就標紅，拿掉後要按送出才標（React Hook Form 沒寫 `mode` 時預設是 `onSubmit`；這是推的，沒在瀏覽器實跑，照做一次就能確認）。
 3. **拿掉 `resolver`**：沒有任何驗證，空白表單也能送，後端回 422，訊息出現在按鈕下方。這就是「前端驗證是體驗，後端驗證是安全」。改回來。
 4. **前後端規則不一致**：`passwordSchema` 的 `.max(72)` 改成 `.max(80)`，用 75 個字元的密碼註冊：前端放行、後端 422「at most 72 characters」。使用者會看到一個前端沒提示過的錯誤，這就是為什麼兩邊要一致。改回來。
 5. **看 `z.infer`**：在 `schemas/auth.ts` 最下面加 `const x: RegisterInput = { email: "a" };`，`npm run typecheck` 會說少了 `password`。刪掉。
@@ -3146,6 +3150,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 ### 驗證方式
 
 1. `frontend` 跑 `npm install`，`npm run dev`，打開網站：輸入框有圓角和 focus 的藍框、按鈕是靛藍色、disabled 時變淡
+   > **2026-12 註記**：按鈕現在只有「送出中」才停用（關卡 14 的註記），打開網站看不到變淡的按鈕；要看就把 DevTools 的 Network 調成 Slow 4G 再按送出。
 2. **深色模式**：DevTools → Rendering → Emulate CSS `prefers-color-scheme: dark`（或系統切深色）。底變黑、文字變淺、輸入框變深色，沒有白底白字
 3. **手機寬度**：DevTools 切成手機，版面不會跑掉、不會橫向捲動
 4. **CSS 很小**：`npm run build`，`dist/assets/*.css` 約 14 kB（gzip 約 4 kB），裡面只有真的用到的 class
@@ -3155,6 +3160,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 1. **加一個 class 看效果**：`HomePage.tsx` 的 `<h2>` 加 `text-indigo-600`，存檔立刻變色（Vite HMR）。再加 `hover:text-red-600`，滑鼠移上去變紅。inline style 做不到 hover，這是改用 Tailwind 的第一個直接好處。改回來。
 2. **深色模式漏掉會怎樣**：`ui.tsx` 的 `TextInput` 把所有 `dark:` 開頭的 class 刪掉，切成深色模式：輸入框是白底、文字是深色，但 placeholder 和外框跟周圍的黑底格格不入。這就是「每個顏色都要想深色版」。改回來。
+   > **2026-12 註記**：三個表單現在只有 label、沒有 placeholder（`ui.tsx` 的 `TextField` 有說明為什麼），看得到的是白底輸入框和外框，看不到 placeholder。
 3. **看 build 只留用到的 class**：`index.css` 暫時加一行 `.x { @apply bg-fuchsia-500; }`，`npm run build` 後 CSS 大小幾乎不變；但如果在某個元件加 `className="bg-fuchsia-500"`，CSS 會多出那一條。Tailwind 掃描的是原始碼裡**出現過的 class 字串**，所以 class 名字不能用字串拼接（`bg-${color}-500` 掃不到）。改回來。
 4. **Prettier 排序**：`Button` 的 class 順序隨便打亂，`npm run format` 後會排回官方順序。
 5. **用 `variant` 加一種按鈕**：`ui.tsx` 的 `buttonVariants` 加 `ghost: "text-zinc-600 hover:bg-zinc-100"`，把導覽列的登出改成 `variant="ghost"`。型別會自動接受新的字串（`keyof typeof`）。看完改回來或留著都可以。
@@ -3186,6 +3192,8 @@ Tailwind 不執行你的程式，它只用正規表示式掃描原始碼裡「�
 <summary>Q4：<code>ui.tsx</code> 算不算在造輪子？不該直接用 shadcn/ui 之類的嗎？</summary>
 
 四個元件、每個十行，不算。shadcn/ui 本質上也是「把 Tailwind class 包成元件、複製進你的 repo」，只是元件多很多（對話框、下拉選單、日期……）。練習專案需要那些時再引入，而且因為它也是 Tailwind，和這關學的東西完全相容。
+
+> **2026-12 註記**：現在是五個：多了 `TextField`（label、提示或錯誤、無障礙屬性接在一起），它比較長，大半是說明為什麼要這樣接的註解。結論不變。
 
 </details>
 
@@ -3247,6 +3255,8 @@ it("single-flight：同時三個請求 401，只送一次 refresh", async () => 
 
 五個測試對應第 8 關攔截器的五條路：帶 token、401 換證重送、single-flight、refresh 失敗清 session、`_retry` 不無限循環。**拿掉 `_retry` 最後一個測試會 timeout，拿掉 single-flight 第三個會紅**，這就是測試的價值：以前只能靠眼睛看 Network。
 
+> **2026-12 註記**：「拿掉 `_retry` 會 timeout」現在可能看不到，見下面動手玩 2 的註記。拿掉 single-flight 第三個會紅，2026-12-08 實跑還是成立（`expected 3 to be 1`）。
+
 **3. 元件測試（`src/components/LoginForm.test.tsx`）**
 
 ```ts
@@ -3263,6 +3273,8 @@ expect(screen.getByRole("button", { name: "登入" })).toBeEnabled(); // 關卡 
 
 **4. 守門員測試（`src/auth/RequireAuth.test.tsx`）**：用 `MemoryRouter` 在記憶體裡建一張小路由表，設定 store 的三種狀態，看它顯示載入中、導去 `/login`、還是顯示頁面。
 
+> **2026-12 註記**：現在是四種：多了「連不上伺服器」（`authStore.ts` 的 `unreachable`：網頁打開時換票遇到斷線或 5xx，不知道有沒有登入），守門員顯示錯誤和「重試」按鈕，不導去 `/login`（`RequireAuth.test.tsx` 最後一個測試；`GuestOnly.test.tsx` 也有對應的一條）。
+
 ### 驗證方式
 
 1. `frontend` 跑 `npm install`，`npm test`：3 個檔案、11 個測試全綠，約 2 秒
@@ -3275,7 +3287,9 @@ expect(screen.getByRole("button", { name: "登入" })).toBeEnabled(); // 關卡 
 
 1. **拿掉 single-flight**：`client.ts` 的 `if (!refreshPromise) {` 改成 `if (true) {`，`npm test`：「single-flight」那個測試紅，`refresh` 被呼叫 3 次。改回來。
 2. **拿掉 `_retry`**：`client.ts` 的 `original._retry = true;` 註解掉，`npm test`：「不會無限 refresh」那個測試 timeout（5 秒）。改回來。這兩個就是第 6 關要你用眼睛在 Network 看的事。
+   > **2026-12 註記**：2026-12-08 在雲端容器實跑，**沒有**在 5 秒後顯示 timeout：Vitest 整個卡住不動（只跑這一個測試，等了 7 分半還是沒有結果），只能 Ctrl+C。換回 12 月以前的 `client.ts` 一樣卡住，所以不是程式改的，可能是套件升級後，無限的 refresh 迴圈讓 5 秒的計時器輪不到。你的電腦上可能也一樣：照做時 20 秒沒結果就 Ctrl+C，「卡住」本身就是沒有 `_retry` 會無限 refresh 的證據。要確認的話，跑 `npx vitest run src/api/client.test.ts -t "_retry"` 看 5 秒後有沒有出現 timeout。
 3. **把關卡 15 的 bug 放回去**：`LoginForm.tsx` 改回 `setError("root", ...)`，`npm test`：「按鈕恢復可按」那個 expect 紅。這就是回歸測試。改回來。
+   > **2026-12 註記**：現在照做**不會紅**。按鈕只在送出中停用（`LoginForm.tsx` 的 `disabled={isSubmitting}`），不再看 `isValid`，所以 `setError` 把 `isValid` 設成 false 也不會讓按鈕灰掉，關卡 15 那個 bug 已經不可能出現。2026-12-08 在複本實跑：改回 `setError("root", ...)`、畫面改顯示 `errors.root.message`，`LoginForm.test.tsx` 4 個全綠；如果只改 `setError`、畫面還是顯示 `serverError`，紅的是找錯誤訊息的 `findByRole("alert")`，不是「按鈕恢復可按」。那個 expect 留著，是防「按鈕又改回看 `isValid`」。
 4. **故意打一個沒有 handler 的 API**：任何測試裡加 `await api.get("/nope")`，MSW 會讓測試失敗並印出「Unhandled request」。這是 `onUnhandledFrame: "error"` 的效果。刪掉。
 5. **自己寫一個**：`RegisterForm.test.tsx`，模擬後端回 400「Email already registered」，assert 畫面出現「註冊失敗：Email already registered」。照 `LoginForm.test.tsx` 的樣子寫，十行以內。
 
@@ -3353,6 +3367,8 @@ X-Forwarded-For: <瀏覽器的 IP>, <Vercel 出口 IP>
 > 1. 上表第二列「本機但有人自己填 → 不理它」**在本機實際不成立**。uvicorn 自己也會讀 `X-Forwarded-For`：它預設相信連線來源是 `127.0.0.1` / `::1` 的請求帶的這個標頭（`FORWARDED_ALLOW_IPS` 預設 `127.0.0.1,::1`），在我們的程式拿到請求之前就把 `request.client.host` 改掉。本機用 curl 打 `localhost`，`hops=0` 也擋不住換假 IP。學習者實測：`/api/_ip` 帶 `X-Forwarded-For: 1.2.3.4` 回 `"client_host":"1.2.3.4"`；啟動加 `--no-proxy-headers` 後變回 `127.0.0.1`。線上不受影響（Render 連進容器的來源不是 127.0.0.1），但從這次起 `Dockerfile` 與 `infra/k8s/base/deployment.yaml` 的啟動參數明寫 `--no-proxy-headers`，讓 IP 只由 `rate_limit.py` 決定（k8s 的 sidecar 就是從 127.0.0.1 連進來）。
 > 2. 最後一段「塞兩段假 IP 可以繞過」：一段就夠。直接打 Render 時標頭只有 Render 接的一段，攻擊者先填一段，就湊滿 2 段，`ips[-2]` 正好是假的那段。
 
+> **2026-12 註記**：上面說「要堵這條路得讓 Render 只接受來自 Vercel 的流量，免費方案做不到」，現在做到了（C5，2026-12-08 啟用）：Vercel 轉發 `/api` 時帶一個只有兩邊知道的秘密標頭 `x-origin-secret`（`frontend/vercel.json` 的 `routes`，值從 Vercel 的環境變數 `ORIGIN_SECRET` 來），後端比對不對就回 `403 {"detail": "Forbidden"}`（`backend/origin_secret.py`，在 `main.py` 最後加，最外層）。上表最後一列「直接打 Render 網址」現在到不了程式，在最外層就被擋掉；只有 `/api/ping`、`/api/health` 不檢查（Render 的健康檢查、每天的版本比對直接打 Render）。沒設 `ORIGIN_SECRET` 的環境（本機、CI、compose）不檢查，行為和上面一樣。啟用與換秘密的步驟在 `RUNBOOK.md` 4.1。
+
 #### 補充（2026-10-30）：三個人同時登入，每一站發生什麼
 
 晚上九點三個人按登入：小明在家（公網 `111.1.1.1`）、小美在咖啡廳（`222.2.2.2`）、阿壞用 curl 自己加 `X-Forwarded-For: 9.9.9.9`（真實 `333.3.3.3`）。假設 Vercel 出口是 `76.76.0.9`，Render 內部轉給容器的是 `10.0.0.5`。
@@ -3378,6 +3394,7 @@ X-Forwarded-For: <瀏覽器的 IP>, <Vercel 出口 IP>
 幾個容易混的點：
 
 - **線上沒有 Vite**。本機轉發 `/api` 的是 Vite（`vite.config.ts` 的 `proxy`），線上是 Vercel（`vercel.json` 的 `rewrites`），做同一件事。
+  > **2026-12 註記**：C5 起 `/api` 的轉發搬到 `vercel.json` 的 `routes`（`rewrites` 做不到轉發時加請求標頭），`rewrites` 只剩「其他路徑都給 `index.html`」那條。觀念 2 開頭的「Vercel（rewrite）」也是同一件事，一樣是反向代理。
 - **Cloudflare 是 Render 的前門，算在 Render 那一側**。hops 數的是「標頭裡被代理接上去的段數」，不是經過幾家公司；當初用 `/api/_ip` 量出來是 2 段。
 - **同一個公網 IP 背後的人共用額度**：小明和小美在同一個 Wi-Fi，小明錯 10 次，小美第一次就 429。這是用 IP 當 key 的固有缺點；業界再加一層「每個帳號」的限制或驗證碼。
 - **名稱**：這關的技術叫 rate limiting（slowapi 預設 fixed window：每 60 秒一格），超過回 HTTP 429 + `Retry-After`；找真實 IP 這件事叫 trusted proxies。每個框架都有同樣的設定：Express `app.set("trust proxy", 2)`、uvicorn `--forwarded-allow-ips`、nginx `set_real_ip_from` + `real_ip_header`、Rails `trusted_proxies`。很少自己寫，部署時設一次，換平台或加 CDN 時再改，設完用印出 IP 的端點驗證。
@@ -3427,8 +3444,11 @@ slowapi 內建的 429 回 `{"error": ...}`，前端的 `getErrorMessage` 讀的�
    for i in $(seq 1 11); do curl -s -o /dev/null -w "%{http_code}\n" -X POST localhost:8000/api/auth/login -H 'content-type: application/json' -d '{"email":"a@b.com","password":"x"}'; done
    ```
 2. **前端**：登入頁密碼亂打 11 次，第 11 次出現「登入失敗：請求太頻繁，請稍後再試」。一分鐘後恢復
+   > **2026-12 註記**：同一個 email 的話，一分鐘後**不會**恢復。每個帳號的限制（觀念 2 的註記，`LOGIN_FAILURE_LIMIT` 預設 `10/15 minutes`）在比對密碼之前就記一次，前 10 次都算進去了；一分鐘後 IP 的額度回來，下一次會被它擋：「登入失敗：這個帳號登入失敗次數太多，請稍後再試」，密碼打對也一樣，要等最早那次打錯滿 15 分鐘才恢復。這段是照程式推的、沒有實跑，細節可能有出入；確認方法：照做後等一分鐘再按一次登入，看出現的是哪一句。要看「一分鐘後恢復」就換一個 email，或先在 `.env` 設 `LOGIN_FAILURE_LIMIT=1000/minute`。
 3. **正式環境 hops 對不對**：Render → Environment 暫時 `ENABLE_DEBUG_ENDPOINTS=true` → 開 `https://<前端網址>/api/_ip`：`x_forwarded_for` 應該有兩段，`rate_limit_key` 是你自己的 IP（可以用搜尋「my ip」對照）。再直接開 `https://<Render 網址>/api/_ip` 看差別。看完關掉
+   > **2026-12 註記**：C5 啟用後（觀念 2 的註記），直接開 Render 網址的 `/api/_ip` 會是 `403 {"detail": "Forbidden"}`：`/api/_ip` 不在免檢查的路徑裡（只有 `/api/ping`、`/api/health`），看不到「段數不夠」的那種結果。從前端網址開照舊。（照 `origin_secret.py` 推的，沒有實際打；確認：`curl -i https://<Render 網址>/api/_ip`，看是不是 403）
 4. **正式環境真的會擋**：手機 4G 開前端，密碼亂打 11 次 → 429；換到 Wi-Fi（不同 IP）→ 不受影響
+   > **2026-12 註記**：換到 Wi-Fi 後要用**另一個 email** 才會「不受影響」。同一個 email 會被每個帳號的限制擋（不管從哪個 IP，見上面第 2 步的註記），換網路也一樣 429，這正是那一層要擋的「換 IP 猜同一個帳號」。（照程式推的，沒有實跑；確認方法同第 2 步）
 
 ### 動手玩
 
@@ -3444,6 +3464,8 @@ slowapi 內建的 429 回 `{"error": ...}`，前端的 `getErrorMessage` 讀的�
 <summary>Q1：為什麼用 IP 當 key，不用 email？攻擊者換 IP 就繞過了。</summary>
 
 兩種各擋一種攻擊：IP 擋「一個人猜很多帳號」，email 擋「很多人（殭屍網路）猜同一個帳號」。完整做法是兩個都限（IP 每分鐘 10 次、同一個 email 每分鐘 5 次）。這關只做 IP，因為 slowapi 的 key 在讀 request body 之前就要決定，用 email 當 key 要自己寫 middleware。練習專案如果做，記得 email 的限制觸發時**不要**告訴使用者「這個帳號被鎖了」，那會洩漏帳號存在。
+
+> **2026-12 註記**：範本現在兩個都限了（觀念 2 的註記）。email 那層沒有寫 middleware：在 `login` 函式裡、Pydantic 已經把 body 讀成 `data` 之後，直接用 slowapi 底層的 `limits` 套件記次數（`rate_limit.py` 的 `reserve_login_attempt`）。擋下時的訊息是「這個帳號登入失敗次數太多，請稍後再試」，但它不洩漏帳號存在：不存在的 email 也一樣計數、一樣擋、回一樣的話（`reserve_login_attempt` 的說明）。
 
 </details>
 
@@ -3515,6 +3537,8 @@ COMMIT
 
 `$1`、`$2` 是**參數**：值不是拼進字串，是另外送，這就是 ORM 幫你擋掉 SQL injection 的方式。每一句 Python 對應哪一句 SQL，能對得上，ORM 就不再是黑盒子。
 
+> **2026-12 註記**：照現在的 `routes/auth.py` 推，登入會多一句 `SELECT "user".token_version FROM "user" WHERE "user".id = $1 FOR UPDATE`（`lock_user`：先鎖住這個人，換票、登出所有裝置、改密碼不會和登入交錯），在查 email 那句之後；`INSERT INTO refreshtoken` 多了 `family_id`。順序和每句的確切樣子沒有實跑過，以 `DB_ECHO=true` 登入一次印出來的為準。另外後端一啟動應該就會印一句清所有人過期 refresh token 的 `DELETE`（`token_cleanup.py`，之後每 6 小時一次），那不是登入送的。
+
 ### 觀念 2：索引是「另外維護的目錄」
 
 | 這個專案的索引 | 對應程式裡的哪一句 | 沒有它會怎樣 |
@@ -3558,6 +3582,7 @@ COMMIT
 
 1. **讓登入變慢**：在測試資料庫拔掉 `ix_user_email`（`DROP INDEX ix_user_email;`），用 `TEST_DATABASE_URL` 當 `DATABASE_URL` 起後端，看 request log 的 `duration_ms`。登入從幾毫秒變幾十毫秒（5 萬筆）。建回來：`CREATE UNIQUE INDEX ix_user_email ON "user" (email);`。
 2. **用程式的方式加索引**：`models.py` 的 `RefreshToken.expires_at` 加 `index=True`，`uv run alembic revision --autogenerate --rev-id 0005 -m "index expires_at"`（2026-10-28 註記：`0005` 已被關卡 24 的 outbox 遷移用掉，現在請用 `0007`；2026-11-05 再註記：`0007` 也用掉了（email 轉小寫），改用 `0008`），看產生的遷移檔只有一行 `create_index`。**不要合併**，這是練習「改了 models 就要有遷移」的流程；看完 `git checkout -- .` 並刪掉產生的檔案。（想一想 Q1 會說為什麼不真的加。）
+   > **2026-12 註記**：`0008`（refresh token 的 `family_id`）和 `0009`（`user.token_version`）也都用掉了，現在用 `--rev-id 0010`。用已經存在的編號，會和既有的遷移撞號（同一個 revision id 出現兩次）。
 3. **看 ORM 送什麼**：`DB_ECHO=true`，前端按「重新取得我的資料」、改密碼、登出所有裝置，對照 terminal 的 SQL 和 `routes/auth.py` 的程式碼，每句找到對應。
 4. **故意寫一個 N+1**：Python 殼（`uv run python`）裡用 `async with AsyncSession(engine)` 查 20 個 user，再迴圈每個查 `count(RefreshToken)`，打開 `DB_ECHO` 數有幾句 SQL。再用一句 `select(User.email, func.count(RefreshToken.id)).join(...).group_by(User.id)` 做同樣的事，數一次。
 5. **pgexercises.com**：免費、瀏覽器裡直接練 Postgres，從 Basic 做到 Joins 就夠練習專案用。一天一節。
@@ -3568,6 +3593,8 @@ COMMIT
 <summary>Q1：為什麼 <code>delete_expired_refresh_tokens</code> 查 <code>expires_at</code>，卻不替它加索引？</summary>
 
 因為那句還有 `user_id = ?`，已經走 `ix_refreshtoken_user_id`，縮到「這個使用者的幾筆」之後再看 `expires_at`，筆數個位數，索引沒意義，反而每次寫入多維護一份。**索引是給「縮小範圍」的那個條件用的**。什麼時候要：如果改成全站排程清理（`WHERE expires_at < now()` 沒有 user_id），那就要加。
+
+> **2026-12 註記**：全站清理現在真的有了（`backend/token_cleanup.py`：後端啟動時清一次、之後每 6 小時清所有人過期的票），而且**刻意沒加**索引，理由寫在那個檔案開頭：幾小時才掃一次、表不大，循序掃描就夠快，表很大（幾百萬列）時再加。所以這題的答案要補一句：沒有 user_id 的條件只是「該考慮加」，還要看多久跑一次、表多大；每次寫入都要多維護一份索引的代價還在。觀念 2 表格裡 `ix_refreshtoken_user_id` 的「清過期 token」指的是登入時清自己的那句，全站清理用不到它。
 
 </details>
 
@@ -3638,6 +3665,8 @@ Cache-Control: no-store                 ← 這關加的
 
 原則：**狀態碼是給程式（攔截器、監控）看的決定，`detail` 才是給人看的文字**。選錯狀態碼會讓攔截器做錯事，關卡 3 的 400 vs 401 就是例子。
 
+> **2026-12 註記**：上表少了兩個現在會用到的：**403**，跳過 Vercel 直接打 Render、沒帶對秘密標頭（C5，`origin_secret.py`，關卡 17 的註記）；**503**，`/api/health` 連不到資料庫（關卡 11 的註記）、示範站註冊額滿（關卡 24-C 的 `MAX_USERS`），意思是「現在不能服務」，監控和 k8s 的 readinessProbe 只看這個碼。401 的情況也多了一種：登出所有裝置或改密碼之後，舊的 access token 立刻 401（關卡 3 的註記）。
+
 ### 觀念 3：cookie 的五個屬性，各擋什麼
 
 `routes/auth.py` 的 `set_refresh_cookie`：
@@ -3660,6 +3689,7 @@ Cache-Control: no-store                 ← 這關加的
 
 - CORS 擋的是「瀏覽器裡的 JS 讀回應」，curl、Postman、別的伺服器完全不受影響。**它不保護你的 API**，保護的是使用者（防止惡意網站用使用者的 cookie 偷讀別站資料）。
 - 這個專案同站之後（Vite proxy、Vercel rewrites），瀏覽器看到的永遠是同源，所以 `CORSMiddleware` 平常用不到，留著只是給「直接打後端」的除錯情境。
+  > **2026-12 註記**：C5 起 Vercel 轉發 `/api` 寫在 `vercel.json` 的 `routes`，不是 `rewrites`（關卡 17 的註記），下面 Q3 的「rewrite」也一樣讀成 routes 的轉發：都是 Vercel 自己去打 Render，不是轉址。另外正式環境「直接打後端」現在多半是 403（沒帶 C5 的秘密標頭），本機不受影響。
 
 > **2026-11-03 註記**：「請求會送出去」只對**簡單請求**成立（例如 `GET`、或表單格式的 `POST`）。像登入這種 `POST` + `Content-Type: application/json`，瀏覽器會先自動送一個 `OPTIONS` **預檢**（preflight）問「我可以嗎」，沒拿到許可，正式請求根本不送。重帶時的實測：`Origin: http://evil.com` 打 `/api/health` 一樣 `200`、內容一樣，只是少了 `access-control-allow-origin`。
 
@@ -3690,6 +3720,7 @@ response.headers.setdefault("Cache-Control", "no-store")
 ### 動手玩
 
 1. **狀態碼選錯會怎樣**：`routes/auth.py` 的 change_password 把「目前密碼錯誤」的 400 改成 401。前端改密碼時故意打錯目前密碼：Network 會看到 401 → 攔截器去 `refresh` → 重送 → 又 401 → 顯示「登入已過期」然後被登出。改回 400。這就是「狀態碼是給攔截器看的」。
+   > **2026-12 註記**：照現在的 `api/client.ts`，最後**不會被登出**：換票成功，重送那次又 401 時這個請求已經標了 `_retry`，攔截器直接把錯誤交給畫面；「登入已過期」只在換票本身回 401 時才出現。畫面會是「改密碼失敗：目前密碼錯誤」，Network 是 `change-password 401 → refresh 200 → change-password 401`。12 月以前的 `client.ts` 也是這樣，同一個現象見關卡 20 第 4 題的 2026-11-05 註記。2026-12-08 用 Vitest + MSW 模擬實跑過（假的後端讓 `change-password` 一律回 401）：請求順序就是上面那樣，access token 換成新的、沒有清掉，沒有「登入已過期」；真瀏覽器沒跑過。看得到的錯是：每打錯一次目前密碼，攔截器就當成 token 過期、多換一次票。
 2. **SameSite 的實驗**：`set_refresh_cookie` 的 `samesite="lax"` 改成 `"strict"`。從別的網站（例如在 Google 搜尋結果）點連結進你的網站，第一次載入 refresh 不會帶 cookie，看起來像沒登入，重新整理才正常。`Strict` 比 `Lax` 嚴在「從外站連過來的 GET 也不帶」。改回來。
 3. **Path 設錯**：`path="/api/auth"` 改成 `"/auth"`，登入後重新整理掉登入；DevTools → Application → Cookies 看得到 cookie，但 `/api/auth/refresh` 的 Request Headers 沒有 `Cookie`。這是故障演練第 6 條。改回來。
 4. **拿掉 no-store**：註解掉那行，`uv run pytest -q` 紅一個。這是「先有規則，再用測試守住」。改回來。
@@ -3741,6 +3772,7 @@ cookie 是瀏覽器自動帶的，這是優點（重新整理後還在）也是�
 2. **看錯誤訊息的最後幾行**。Python 的 traceback 由上往下是呼叫鏈，**最後一行**是真正的錯誤、**倒數第二段**是你的程式裡出事的那行。前端 Console 一樣，紅字的第一行通常就是答案。
 3. **重現**。能穩定重現才算定位。「有時候會」要先找到讓它每次都發生的條件（例如：等 token 過期、同時發三個請求）。
 4. **縮小範圍**。一次只改一個變數：把前端拿掉用 curl 打後端；把 Vercel 拿掉直接打 Render；把資料庫換成測試資料庫。哪一步症狀消失，問題就在那一層。
+   > **2026-12 註記**：C5 啟用後（關卡 17 的註記），正式環境「把 Vercel 拿掉直接打 Render」只剩 `/api/ping`、`/api/health` 打得通，其他都是 `403 {"detail": "Forbidden"}`，那是 C5 擋的、和你在查的問題無關。要分段的話：`/api/health` 可以直接打 Render；其他端點從前端網址打。403 的查法在 `DEBUGGING.md`、`RUNBOOK.md` 4.1。
 5. **用工具抓，不要用眼睛掃**。`pytest`、`npm test`、`alembic check`、`pyright`、`git diff`、`git bisect`。每種工具抓一類錯（觀念 3）。
 6. **修完要能說出根本原因**，而且加一個測試或一條 `DEBUGGING.md`，同樣的事不會再花第二次時間。
 
@@ -3800,6 +3832,7 @@ cookie 是瀏覽器自動帶的，這是優點（重新整理後還在）也是�
 > - 第 4 題：畫面是 `Invalid or expired token`、**沒有被登出**：換票是成功的，「登入已過期」只在換票失敗時出現。
 > - 小實驗 `/api/_boom`：當天看到的 500 是純文字、沒有 `X-Request-ID`；同日改成 JSON `{"detail": "Internal Server Error"}` 並帶 `X-Request-ID`。request log 也多了 `user_id`（知道是誰的請求才有），可以直接統計每個人換票幾次。
 > - 第 5 題：不用等 token 過期，用關卡 1 動手的 Console 那行（把 access token 設成 `"bad"`、同時三個 `getMe()`）就能重現；三個 `refresh` 依序是 `200`、`401 Refresh token reused`、`401 Invalid refresh token`（第二個刪了全部，第三個查不到）。
+> - **2026-12 再註記**：第 1 題的 `pytest` 現在紅 **15 個**（2026-12-08 實跑，測試變多了，以輸出為準）。第 4 題上面沒寫數字，2026-12-08 實跑是紅 18 個，給你對照。第 5 題的「第二個刪了全部」現在是刪掉**那次登入**換出來的整組票（同一個 `family_id`，`routes/auth.py` 的 `revoke_refresh_token_family`），不是這個人所有的票；演練時只有一個登入，看到的三個回應一樣。
 
 ### 答案
 
@@ -3829,6 +3862,8 @@ cookie 是瀏覽器自動帶的，這是優點（重新整理後還在）也是�
 **修法**：`uv run alembic revision --autogenerate --rev-id 0005 -m "add user nickname"`（2026-10-28 註記：`0005` 已被用掉，現在用 `0007`；2026-11-05 再註記：`0007` 也用掉了，改用 `0008`；2026-12 再註記：`0008` 也用掉了（refresh token 的 family_id），改用 `0009`），檢查產生的檔案，一起 commit。或者這次演練直接還原。
 **對應**：故障演練清單第 4 條、關卡 11 動手玩 3。
 
+> **2026-12 再註記**：上面「改用 `0009`」寫完之後，`0009` 也被用掉了（`user.token_version`，`backend/migrations/versions/0009_add_user_token_version.py`）。現在最新是 `0009`，修法用 `--rev-id 0010`。
+
 </details>
 
 <details>
@@ -3850,6 +3885,8 @@ cookie 是瀏覽器自動帶的，這是優點（重新整理後還在）也是�
 **對應**：關卡 1「前端 single-flight」、關卡 6 動手玩 3、關卡 16 的測試。
 
 > **2026-12 註記**：`client.ts` 多了跨分頁的鎖（`navigator.locks`）。只關掉 single-flight 的話，三個 refresh 會排隊、都成功，看不到症狀，所以 `05.patch` 現在改兩處：single-flight 一樣永遠 true，再把 `"locks" in navigator` 打錯成 `"lock"`（鎖等於沒用）。真瀏覽器實測症狀和上面一樣（`200`、`Refresh token reused`、`Invalid refresh token`，回到登入頁）；`npm test` 紅 3 個（多了 `refresh.test.ts` 兩個）；`npm run lint` 也會紅（`no-constant-condition`，原本的 patch 就會）。
+
+> **2026-12 再註記**：refresh 加了逾時之後，舊的 `05.patch` 套不上，11f9b04 照現在的 `client.ts` 重做（埋的兩處一樣）。2026-12-08 在複本套上實跑：`npm test` 紅 **4 個**，`client.test.ts` 1 個（single-flight，`expected 3 to be 1`）加 `refresh.test.ts` 3 個（其中一個是 `expected 'resolved' to be 'pending'`）；`npm run lint` 照樣紅 `no-constant-condition`。上面答案的「後端判定重複使用、撤銷全部」現在是撤銷**那次登入**換出來的整組票（同一個 `family_id`，`routes/auth.py` 的 `revoke_refresh_token_family`），別台裝置的登入不受影響；演練只有一個登入，一樣被登出。
 
 </details>
 
@@ -4327,6 +4364,7 @@ CI 的 `k8s` job 一條龍：`docker build` → `kind create cluster` → `kind 
 
 1. `kubectl -n jwt-auth-demo get pods`：兩個 `backend-… 1/1 Running`、一個 `backend-migrate-… 0/1 Completed`。
 2. `port-forward` 後 `curl localhost:8080/api/health` 的 `migration` 是最新的（`0006`；2026-11-05 註記：現在是 `0007`；2026-12 再註記：`0008`）、`version` 是 `k8s`。
+   > **2026-12 再註記**：批次 3 之後最新是 `0009`（`user.token_version`），上面寫的 `0008` 已經不是最新的。以 `backend/migrations/versions/` 裡編號最大的那個為準（CI 的 `k8s` job 也是這樣比的）。
 3. 換版期間 probe pod 的 80 次全部 `200`。
 4. `rollout undo` 後 image 回到 `jwt-backend:ci`；`rollout history` 多一個 revision。
 5. 壞 image 時 `get pods` 一個 `ErrImagePull`／`ImagePullBackOff`、兩個 `Running`，Service 仍回 `200`。
@@ -4419,6 +4457,8 @@ Kafka（本機用 Redpanda，Kafka 相容、一個 binary）是一條一條「�
 
 `key` 用事件 id：同一個 key 一定進同一個 partition，順序才有保證。`acks="all"`：所有副本都寫到才算成功，寧可慢也不丟。consumer `enable_auto_commit=False`：處理完才 commit offset，處理到一半當掉會再收到同一筆，靠冪等擋。topic 由 `redpanda-init` 用指令建，不靠程式自動建：partition 數、保留時間是基礎設施的一部分。
 
+> **2026-12 註記**：「同一個 key 一定進同一個 partition，順序才有保證」只對**同一個 key** 成立，而 key 是事件 id，每筆事件都不一樣。Kafka 只保證同一個 partition 裡的順序，不同事件可能分到不同 partition，所以**事件之間沒有順序保證**；用事件 id 當 key，得到的是「同一筆事件重送時進同一個 partition」。這裡的 consumer 不需要順序；要讓同一個使用者的事件照順序，key 要改用 user id（`backend/outbox.py` 的 `KafkaPublisher` 說明）。
+
 ### 觀念 4：worker 怎麼撿才不會撞
 
 `publish_pending` 用 `SELECT … FOR UPDATE SKIP LOCKED`（關卡 18 的鎖）：好幾個 worker 同時跑時各拿各的、不等對方，同一筆不會被送兩次。`published_at` 有索引：撿的條件是 `IS NULL`，表大了才不會每次輪詢全表掃描。
@@ -4492,6 +4532,8 @@ async def lifespan(_: FastAPI):
         with contextlib.suppress(asyncio.CancelledError):
             await worker_task
 ```
+
+> **2026-12 註記**：現在的 `lifespan`（`backend/main.py`）多開一個背景 task `refresh-token-cleanup`（`token_cleanup.py`：啟動時和之後每 6 小時清掉所有人過期的 refresh token，`REFRESH_TOKEN_CLEANUP=false` 可關），關機時用同一個迴圈把 `worker_task`、`cleanup_task` 兩個都取消、等它們結束，最後 `await engine.dispose()`（關卡 13 那段，上面的節錄本來就沒列）。inline 模式本身的寫法沒變。
 
 `infra/compose.yaml`：`worker` 和 `consumer` 都是 `image: jwt-auth-demo-backend:local`，只換 `command`，多一個 `KAFKA_BOOTSTRAP_SERVERS: redpanda:9092`。CI 的 `messaging` job：up → 註冊 → 等 consumer 的 log 出現那個 email → 查兩張表 → `rpk` 把 topic 裡那筆原封不動再送一次 → 等 `duplicate` → `processedevent` 還是 1 筆。
 
@@ -4694,3 +4736,4 @@ Deploy Hook 的網址帶著密鑰，誰拿到都能叫 Render 重新部署（公
 - `Cookie(default=None)`：從 cookie 讀值
 - `response_model=Token`：規定回傳的 JSON 長什麼樣子
 - **`/docs`（Swagger）**：每個 API 都能直接在上面測，是除錯的好朋友
+  > **2026-12 註記**：只有本機（`ENVIRONMENT=development`，`.env.example` 和 `scripts/setup` 都會設好）才有 `http://localhost:8000/docs`。正式環境（`ENVIRONMENT=production`，沒設也當成 production）把 `/docs`、`/redoc`、`/openapi.json` 都關掉了（`backend/main.py` 建 `app` 那段），Render 上打不到。
