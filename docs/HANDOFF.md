@@ -84,7 +84,12 @@
   10. 沒有測試檢查 pyright 的 Python 版本、`.python-version`、Dockerfile 三者一致（批次 4 審查時確認都是 3.13）
   11. `backend/tests/test_token_cleanup.py` 結束時 `task.cancel()` 沒有 await 那個 task：目前沒有警告、也不會不穩定
   - 第 12 條「線上網站從雲端環境驗證不了」已經解決：雲端 session 選 `jwt-auth-demo` 環境就連得到（第 2 節最後）
-- **和 AI 一起開發的工作方式**（2026-12-08）：研究（Matt Pocock skills、社群和官方的 Claude Code 工作流程）、規則分類表、Claude Code hook 的說明都在 `docs/AI-WORKFLOW.md`。hook 已經加在 `.claude/`（繁體中文、`.env`、已合併的遷移檔、`--no-verify`／空 commit、force push main），只管得到 Claude Code。**等學習者決定**：第 1.2 節建議的 skill 要不要裝、裝在哪個 repo。
+- **和 AI 一起開發的工作方式**（2026-12-08，PR #144，合併 commit `01e6841`）：研究（Matt Pocock skills、社群和官方的 Claude Code 工作流程）、規則分類表、Claude Code hook 的說明都在 `docs/AI-WORKFLOW.md`。hook 已經加在 `.claude/`（繁體中文、`.env`、已合併的遷移檔、`--no-verify`／空 commit、force push main），只管得到 Claude Code。同日學習者照 AI 的建議決定：
+  1. Matt Pocock 的 skills **先不裝**；練習專案開始寫功能時，在練習專案裝 `tdd`（複製資料夾、加 `disable-model-invocation: true`，`AI-WORKFLOW.md` 1.2），其他用過再說
+  2. 練習專案搬模板時，**`.claude/` 一起搬**（改遷移資料夾的路徑）
+  3. 壓縮前自動寫交接檔的 hook（`PreCompact`／`PostCompact`）**先不做**：1M token 的模型很少壓縮，壓縮後已經有中文提醒；常碰到再做
+  4. Grep 的權限 deny 規則（防 `glob: "*"` 讀到 `.env`）**先不做**：沒驗證過有沒有效
+  5. 做了：`scripts/check.ps1`／`check.sh`（推之前的檢查一次跑完）、`DEBUGGING.md` 的四個除錯做法；不做：中文版 `/我看不懂` skill（帶做規則本來就有）、擋用指令改遷移檔（寫法太多、會誤擋）
 
 接手時先確認三件事：`git log --oneline -5` 的最新 commit 是哪一關、CI 是綠的（GitHub Actions 分頁）、線上 `/api/health` 的 `db` 是 `ok`、**`version` 是 main 最新的 commit、`migration` 是最新的遷移**（學習者的電腦要開瀏覽器看；雲端 session 選 **`jwt-auth-demo` 環境**就能自己用 `curl`、Playwright 確認，它只放行 `jwt-auth-demo-backend.onrender.com` 和 `jwt-auth-demo-zeta.vercel.app`，選 Default 環境連不到）。只看 `db` 不夠：2026-10-28～12-07 線上停在舊版，`db` 一直是 `ok`（第 9 節）。每天的 Live version workflow 也會比對，Actions 分頁看它是不是綠的。最近一次確認：2026-12-08，批次 4（PR #141）合併後。`/api/health` 直接打 Render、經過 Vercel 都是 `version` `e6a098e`（#141 的合併 commit）、`migration` `0009`、`db` `ok`（學習者看過，AI 在 `jwt-auth-demo` 環境也用 `curl` 確認）；Render Logs 沒有 `refresh token cleanup failed`（學習者看）；AI 用 Playwright 在正式網站註冊測試帳號 `claude-check-20261208@example.com`，跑註冊、登入、重新整理（首頁和帳號設定頁）、登出，都正常，Console 只有沒登入時 refresh 回 401 的 `Failed to load resource`（正常），沒有 `Refused to ...`。那個測試帳號的密碼是隨機產生、沒留下來，沒有人登得進去；要刪就在 Neon 刪掉 `user` 表那一列（登出時 refresh token 已經刪了）。Mozilla HTTP Observatory 這次沒重掃：#141 沒改 `vercel.json`，上一次 A+ 是 PR #139 合併後。
 
@@ -146,7 +151,7 @@
 | --- | --- | --- | --- |
 | `README.md` | 這個專案展示了什麼、怎麼裝、怎麼跑、專案結構、API 一覽、Token 設計 | 第一次跑起來 | 改安裝步驟時 |
 | `CLAUDE.md` | 只有一行 `@AGENTS.md`，讓 Claude 讀同一份規矩 | 不用看 | 不改 |
-| `scripts/setup.ps1`、`setup.sh`、`doctor.ps1`、`doctor.sh` | 乾淨機器一鍵建置（裝工具、拉程式、裝套件、`.env`、遷移）；doctor 印出這台能做哪幾關 | 每次開機、開一關之前 | 工具鏈變時 |
+| `scripts/setup.ps1`、`setup.sh`、`doctor.ps1`、`doctor.sh`、`check.ps1`、`check.sh` | 乾淨機器一鍵建置（裝工具、拉程式、裝套件、`.env`、遷移）；doctor 印出這台能做哪幾關；check 是推之前的檢查一次跑完（和 CI 同一套） | 每次開機、開一關之前；check 是每次推之前 | 工具鏈變時；AGENTS.md「推之前跑」變時改 check（`test_repo_config.py` 會檢查兩邊一致） |
 | `AGENTS.md` | 這個 repo 的規矩（給 AI 和人） | 動程式之前 | 規矩變時 |
 | `docs/HANDOFF.md` | 本文件：怎麼帶人、走到哪 | 接手時 | 每次換人或進度變時更新第 2 節 |
 | `docs/COACHING.md` | **怎麼帶**：一次一步的方法、學習循環、走整個專案的排法、每一關的帶做腳本（指令 / 預期 / 講什麼） | 開任何一關之前 | 帶做時發現腳本不準、學習者回饋帶法時 |

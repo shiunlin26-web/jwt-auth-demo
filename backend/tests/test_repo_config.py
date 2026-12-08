@@ -105,3 +105,36 @@ def test_ruff的目標版本跟著requires_python():
     assert target in (None, "py" + minimum.replace(".", "")), (
         f"ruff 的 target-version 是 {target}，requires-python 是 >={minimum}"
     )
+
+
+# ---------- 【工具】推之前的本機檢查（scripts/check.ps1、check.sh） ----------
+
+# AGENTS.md「推之前本機跑」的每一個指令，加上 hook 的測試。兩支腳本都要跑到，漏一個就和 CI 不一樣
+CHECK_COMMANDS = [
+    "uv run ruff format .",
+    "uv run ruff check .",
+    "uv run pyright",
+    "uv run pytest -q",
+    "npm run format",
+    "npm run lint",
+    "npm run typecheck",
+    "npm test",
+    "npm run build",
+    'node --test ".claude/hooks/tests/*.test.mjs"',
+]
+
+
+@pytest.mark.parametrize("name", ["check.ps1", "check.sh"])
+def test_推之前的檢查腳本跑齊AGENTS列的指令(name):
+    text = (REPO / "scripts" / name).read_text(encoding="utf-8-sig")
+    for command in CHECK_COMMANDS:
+        assert command in text, f"scripts/{name} 少了 {command}"
+    agents = (REPO / "AGENTS.md").read_text(encoding="utf-8")
+    assert f"scripts{'\\' if name.endswith('.ps1') else '/'}{name}" in agents, (
+        f"AGENTS.md 的常用指令沒寫 {name}"
+    )
+
+
+def test_ps1有BOM():
+    # Windows PowerShell 5.1 讀沒有 BOM 的 UTF-8 檔，中文會變亂碼（doctor.ps1、setup.ps1 也有 BOM）
+    assert (REPO / "scripts" / "check.ps1").read_bytes().startswith(b"\xef\xbb\xbf")

@@ -9,6 +9,13 @@
 2. **看 Network**。瀏覽器 DevTools → Network，點那個失敗的請求，看 Status、Response、Cookies 三個分頁。
 3. **分段確認**。先確認後端活著（`/api/ping`），再確認前端打得到後端（Network 裡 `/api/ping` 是 200），最後才看登入。
 
+**三個動作之後還找不到原因**（2026-12 加，借自 Matt Pocock 的 `diagnosing-bugs` skill，`docs/AI-WORKFLOW.md` 1.4）：
+
+1. **先做出一個「一跑就壞」的指令**：一個 `curl`、一個 `uv run pytest -k ...`、一個點擊步驟都可以，每次跑都看得到同一個錯。做不出來就還沒到猜原因的時候，先把重現的步驟縮小。修好之後，這個指令要變成通過的測試（`AGENTS.md`「先寫會紅的測試」）。
+2. **猜原因要寫成可以被推翻的句子**：「如果原因是 cookie 的 Path 不對，那改成 `/` 之後 refresh 就會成功」。改了沒變，這個猜測就是錯的，換下一個；不要同時改兩個地方。
+3. **臨時加的 log 用同一個前綴**，例如 `print("[DEBUG-a4f2]", ...)`。修好之後 `git grep DEBUG-a4f2` 一次找完、全部刪掉，不會漏一行在正式環境。
+4. **貼 log 或輸出給別人（包括 AI）之前，先遮掉密鑰**：`.env` 的值、`Authorization: Bearer ...` 後面那串、cookie 裡的 `refresh_token`、資料庫連線字串的密碼。
+
 ---
 
 ## 安裝與啟動
