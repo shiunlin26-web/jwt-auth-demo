@@ -188,6 +188,28 @@ test(".env：指令碰到就擋（cat、cp、重導向、--env-file、PowerShell
   );
 });
 
+test(".env：萬用字元、直譯器的單行程式也擋", () => {
+  expectBlocked(
+    [
+      "cat *.env",
+      'grep -r SECRET --include="*.env" .',
+      "cat .env*",
+      "python -c \"print(open('.env').read())\"",
+      "python3 -c \"print(open('backend/.env').read())\"",
+      "node -e \"console.log(require('fs').readFileSync('backend/.env', 'utf8'))\"",
+      "uv run python -c \"from dotenv import dotenv_values; print(dotenv_values('backend/.env'))\"",
+    ],
+    /\.env/,
+  );
+  expectAllowed([
+    "ls *.example",
+    "python -c \"import os; print(os.environ.get('HOME'))\"",
+    "node -e \"console.log(process.env.HOME)\"",
+    // 不是直譯器：commit 訊息裡用引號包住的 '.env' 只是文字
+    "git commit -m \"docs：說明 '.env' 不進 git\"",
+  ]);
+});
+
 test(".env：範本、程式裡的 process.env、import.meta.env、文字裡提到的放行", () => {
   expectAllowed([
     "cat backend/.env.example",

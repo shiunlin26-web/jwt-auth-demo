@@ -136,6 +136,7 @@ function unwrap(words) {
     const w = words[i];
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(w)) i++;
     else if (["sudo", "env", "command", "time", "nohup", "exec", "&", "."].includes(w)) i++;
+    else if (w === "uv" && words[i + 1] === "run") i += 2; // uv run python -c "…"
     else break;
   }
   return words.slice(i);
@@ -286,9 +287,17 @@ function mentionsEnvFile(word) {
   if (/\s/.test(word)) return false;
   return word.split("=").some((part) => {
     const cleaned = toSlash(part).replace(/^[([{'"]+|[)\]}'",;:]+$/g, "");
-    return cleaned !== "" && isEnvFileName(baseName(cleaned));
+    if (cleaned === "") return false;
+    const name = baseName(cleaned);
+    // 萬用字元也算：`cat *.env`、`--include=*.env`、`cat .env*` 都會讀到 .env
+    return isEnvFileName(name) || /^[\w*?[\]-]*\.env\*?$/i.test(name);
   });
 }
+
+// 直譯器的單行程式（python -c、node -e）：程式碼是一整個有空白的參數，上面的檢查會跳過，
+// 所以另外找「引號包住的 .env 路徑」。只對直譯器找：git commit -m "說明 '.env'" 只是文字
+const INTERPRETERS = new Set(["python", "python3", "py", "node", "deno", "bun", "ruby", "perl", "php"]);
+const QUOTED_ENV_PATH = /['"`](?:[^'"`\s]*[\\/])?[\w-]*\.env['"`]/;
 
 const SHELLS = new Set(["bash", "sh", "zsh", "dash", "pwsh", "powershell"]);
 
@@ -300,6 +309,7 @@ export function checkCommand(command, cwd, { depth = 0, powershell = false } = {
     const [prog, ...args] = unwrap(words);
     if (!prog) continue;
     const name = programName(prog);
+    if (INTERPRETERS.has(name) && args.some((a) => QUOTED_ENV_PATH.test(a))) return REASONS.env;
     if (name === "git") {
       const r = checkGit(args, cwd);
       if (r) return r;
