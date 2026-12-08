@@ -57,8 +57,17 @@ test(".env：範本和名字像的檔案放行", () => {
   ]) {
     assert.ok(!denied(run("Read", { file_path: file }, "/home/user/proj")), file);
   }
-  // Grep 整個資料夾沒問題（ripgrep 本來就跳過 .gitignore 的檔案）
+  // Grep 整個資料夾、沒帶 glob 沒問題（ripgrep 本來就跳過 .gitignore 的檔案）
   assert.ok(!denied(run("Grep", { pattern: "JWT_SECRET", path: "/home/user/proj/backend" })));
+  assert.ok(!denied(run("Grep", { pattern: "x", path: "/home/user/proj", glob: "*.{ts,tsx}" })));
+  assert.ok(!denied(run("Grep", { pattern: "x", glob: "**/.env.example" })));
+});
+
+test(".env：Grep 的 glob 指名 .env 就擋（帶了 glob，ripgrep 會讀被 .gitignore 的檔案）", () => {
+  for (const glob of [".env", "*.env", "**/.env", "backend/.env", "{.env,*.py}", "*.{env,py}"]) {
+    const r = run("Grep", { pattern: "SECRET", path: "/home/user/proj/backend", glob });
+    assert.ok(denied(r), glob);
+  }
 });
 
 test("遷移：main 上已經有的遷移檔，Edit、Write、NotebookEdit 都擋", () => {

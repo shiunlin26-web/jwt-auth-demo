@@ -25,7 +25,7 @@ export const REASONS = {
     "不能 force push 或刪除 main（HANDOFF.md 第 5 節第 6 條：main 一律走 PR）。開一個分支、推分支、開 PR；" +
     "自己的分支要 force push 可以。",
   env: "指令碰到了放密鑰的 .env 檔，AI 不讀也不改（AGENTS.md「不要碰」）：讀進對話就等於把密鑰送到外部服務。" +
-    "要知道有哪些設定，看 backend/.env.example；要在文件裡找「.env」這幾個字，用 Grep 工具（它不會讀被 .gitignore 的檔案）。",
+    "要知道有哪些設定，看 backend/.env.example；要在文件裡找「.env」這幾個字，用 Grep 工具、不要帶 glob（不帶 glob 時它不會讀被 .gitignore 的檔案）。",
 };
 
 /** 拿掉 heredoc（bash 的 <<EOF）和 here-string（PowerShell 的 @' '@）的內容：那是文字資料，通常是 commit 訊息。 */

@@ -52,10 +52,30 @@ export function isMergedMigration(repoRoot, rel) {
   return fs.existsSync(path.join(repoRoot, rel));
 }
 
+/** 把 glob 的 `{a,b}` 展開成好幾個（`*.{env,py}` → `*.env`、`*.py`）。 */
+function expandBraces(glob) {
+  const m = /\{([^{}]*)\}/.exec(glob);
+  if (!m) return [glob];
+  return m[1]
+    .split(",")
+    .flatMap((alt) => expandBraces(glob.slice(0, m.index) + alt + glob.slice(m.index + m[0].length)));
+}
+
+/**
+ * Grep 的 glob 是不是指名 .env 檔。帶了 glob，ripgrep 就會讀被 .gitignore 的檔案（獨立審查實測），
+ * 所以 `glob: "*.env"` 和直接讀 .env 一樣。`glob: "*"` 這種什麼都配的擋不了，寫在 AI-WORKFLOW.md 4.3。
+ */
+export function globMentionsEnv(glob) {
+  return expandBraces(String(glob)).some((g) => /^[\w*?[\]-]*\.env$/i.test(baseName(g)));
+}
+
 /** 回傳擋下的理由；放行回 null。 */
 export function check(input) {
   if (!input || typeof input !== "object") return null;
   const tool = input.tool_name;
+  if (tool === "Grep" && typeof input.tool_input?.glob === "string" && globMentionsEnv(input.tool_input.glob)) {
+    return ENV_REASON;
+  }
   const target = targetPath(input.tool_input);
   if (!target) return null;
 
