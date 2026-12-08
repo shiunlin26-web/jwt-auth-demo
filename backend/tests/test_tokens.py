@@ -6,7 +6,7 @@
   這裡確認 /api/me 真的把它們擋成 401（端點換了驗證方式、少了 Depends 也抓得到）
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
@@ -70,9 +70,7 @@ async def test_過期的refresh_token回401而且被刪掉(client):
     await login(client)
     async with AsyncSession(test_engine) as session:
         await session.exec(
-            update(RefreshToken).values(
-                expires_at=datetime.now(timezone.utc) - timedelta(seconds=1)
-            )
+            update(RefreshToken).values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
         )
         await session.commit()
 
@@ -100,7 +98,7 @@ def unsigned_token(payload: dict) -> str:
 
 def valid_payload(**overrides) -> dict:
     """和 create_access_token 簽出來的內容一樣。剛註冊的使用者 token_version 是 0"""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return {
         "sub": "1",
         "iat": now,
@@ -121,7 +119,7 @@ def payload_without(claim: str) -> dict:
     "make_token",
     [
         pytest.param(
-            lambda: sign(valid_payload(exp=datetime.now(timezone.utc) - timedelta(seconds=1))),
+            lambda: sign(valid_payload(exp=datetime.now(UTC) - timedelta(seconds=1))),
             id="過期",
         ),
         pytest.param(lambda: sign(valid_payload(), secret="x" * 40), id="別的密鑰簽的"),

@@ -6,6 +6,7 @@
 """
 
 import re
+import tomllib
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -89,3 +90,18 @@ def test_action用commit_SHA釘住(name):
                 assert re.search(r"@[0-9a-f]{40}\s+#\s*v\d", line), (
                     f"{name}：{ref} 後面要用註解寫版本號"
                 )
+
+
+# ---------- C9：ruff 檢查的是哪一版 Python ----------
+
+
+def test_ruff的目標版本跟著requires_python():
+    # ruff 的 UP 規則（用新版語法）和某些檢查看 target-version 決定。寫 py310 的話，3.11 以後的寫法
+    # （例如 datetime.UTC、except*）它不會建議，3.13 才有的東西也可能被當成錯。
+    # ruff 沒寫 target-version 時自己讀 [project] 的 requires-python，所以最好的寫法是不寫，只留一個地方
+    pyproject = tomllib.loads((REPO / "backend" / "pyproject.toml").read_text(encoding="utf-8"))
+    minimum = pyproject["project"]["requires-python"].removeprefix(">=")  # "3.13"
+    target = pyproject["tool"]["ruff"].get("target-version")
+    assert target in (None, "py" + minimum.replace(".", "")), (
+        f"ruff 的 target-version 是 {target}，requires-python 是 >={minimum}"
+    )

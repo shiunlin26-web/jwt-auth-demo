@@ -19,7 +19,7 @@ import asyncio
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
@@ -140,7 +140,7 @@ async def publish_pending(session: AsyncSession, publisher: Publisher, limit: in
     events = result.all()
     for event in events:
         await publisher.send(event.topic, str(event.id), serialize(event))
-        event.published_at = datetime.now(timezone.utc)
+        event.published_at = datetime.now(UTC)
         session.add(event)
     await session.commit()
     return len(events)
@@ -168,7 +168,7 @@ async def run_worker(db_engine: AsyncEngine = engine) -> None:
             # 有人註冊會按鈴，不用等 10 分鐘
             try:
                 await asyncio.wait_for(wakeup.wait(), timeout=settings.outbox_poll_seconds)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 pass
     finally:
         _wakeup = None
