@@ -137,3 +137,18 @@ consumer：INSERT processedevent（主鍵 = 事件 id）→ 撞到就是重複�
 | outbox 與 Kafka（24） | |
 
 範例（不要照抄，用自己的話）：「註冊成功要通知別的系統，我不在請求裡直接送，而是把事件和使用者寫進同一個交易，再由 worker 送到 Kafka；CI 裡有一個 job 註冊一個帳號、看 consumer 收到，再把同一筆重送一次證明 consumer 是冪等的；下一步是把 consumer 拆成獨立服務、接託管 Kafka。」
+
+## 7. 被大量請求打的時候：六層防護，各自防什麼、為什麼（2026-12-08）
+
+公開的網址一定會被打（掃描器、猜密碼、灌流量）。資深工程師的做法是**由外往內好幾層**，每一層被攻破都不會全垮（縱深防禦）。費用相關的數字是 2026-12-08 查的官方頁面，額度會變。
+
+| 層 | 做法 | 為什麼 | 這個專案 |
+| --- | --- | --- | --- |
+| 1 錢有上限 | 免費方案不綁卡；付費的設預算上限與通知；先查清楚超量是暫停還是收費 | 流量攻擊最常見的後果是**帳單**（denial of wallet）。服務停了能修，錢花了回不來，所以最優先 | Render 對外流量每月 5 GB，[有付款方式就超量收費、沒有才暫停](https://render.com/docs/free)；學習者的 Render 有綁卡，所以靠第 2、3 層把流量擋在外面。Vercel Hobby [超量是暫停](https://vercel.com/docs/plans)；Neon Free [超量是暫停運算](https://neon.com/docs/introduction/plans) |
+| 2 最外層擋流量 | CDN／防火牆：DDoS 防護、每個 IP 的次數限制、可疑時開挑戰 | 越早擋越便宜：擋在最外面就不用後端的 CPU、時數、資料庫，也不算流量 | Vercel [DDoS 防護所有方案都有、被擋的不計費](https://vercel.com/docs/vercel-firewall/ddos-mitigation)；Hobby 可設 [1 條 WAF 次數限制規則](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)、[Attack Mode 免費](https://vercel.com/docs/vercel-firewall/attack-mode)。Render 有 [Cloudflare 的 DDoS 防護](https://render.com/docs/ddos-protection) |
+| 3 後端不讓人繞道 | 只收前面那層的請求：能在網路層擋（IP 白名單、私有網路）就在網路層擋，不行就用秘密標頭，能疊就疊 | 第 2 層只保護走正門的人。後端網址公開的話，繞過正門直接打，第 2 層和第 4 層的 IP 判斷全部失效 | Render 免費方案[不能設 IP 白名單](https://render.com/docs/inbound-ip-rules)、Vercel 出口 IP 不固定，所以用 [Vercel 官方的秘密標頭做法](https://vercel.com/docs/rewrites)（C5，`backend/origin_secret.py`，啟用步驟 `RUNBOOK.md` 4.1）。秘密被偷的後果是回到沒有這層，拿不到使用者資料 |
+| 4 應用程式裡再限一次 | 每個 IP、每個帳號的次數上限；貴的操作（驗密碼、寄信）特別限 | 防火牆看不懂「這是登入失敗」，只有應用程式知道。這層防猜密碼，不防流量 | slowapi（關卡 17）、每個帳號的失敗上限、`MAX_USERS` 註冊上限 |
+| 5 看得到、會通知 | 用量快到上限、錯誤變多時通知 | 前面幾層都可能漏，要在被打的當下知道，不是月底才發現網站停了 | Sentry（錯誤）、每天的 Live version；**沒有用量通知**，要自己看 Render、Vercel、Neon 的用量頁 |
+| 6 剩下的風險寫下來 | 列出沒擋的、為什麼可以接受 | 資安沒有「全部擋住」，只有「知道哪些沒擋」 | `HANDOFF.md` 第 9 節 |
+
+**跟別人說明時的一句話**：先確定被打也不會變成帳單，再把流量擋在最外面，然後讓後端只收經過那一層的請求，應用程式裡再限一次，最後要看得到、沒擋的寫下來。
