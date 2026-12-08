@@ -13,7 +13,7 @@ CORS 網址、cookie 的 secure 直接寫死在程式碼裡。
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import AliasChoices, Field, model_validator
+from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -115,6 +115,13 @@ class Settings(BaseSettings):
     # 本機 0；只有 Render 1；Vercel + Render 2（render.yaml 設 2）。
     # 【修正 2026-12】正式環境一定要明確設定（設 0 也算），見 _check_production
     trusted_proxy_hops: int = Field(default=0, ge=0)
+    # 【修正 2026-12（C5）】Vercel 轉發時帶的秘密標頭（x-origin-secret，frontend/vercel.json 的 routes）。
+    # 設了之後，沒帶或帶錯的請求回 403：別人不能跳過 Vercel 直接打 Render、自己填 X-Forwarded-For 繞過上面的
+    # 每個 IP 上限（origin_secret.py）。沒設＝不檢查（本機、CI、compose）。
+    # 至少 32 字：用 openssl rand -hex 32 產生（64 字），不要自己想。SecretStr：印出來是 **********，不會進 log
+    origin_secret: SecretStr | None = Field(default=None, min_length=32)
+    # 換秘密時放舊的那組，兩組都收，換的過程網站不中斷（RUNBOOK.md「換 ORIGIN_SECRET」）。換完清掉
+    origin_secret_previous: SecretStr | None = Field(default=None, min_length=32)
 
     @property
     def cors_origin_list(self) -> list[str]:

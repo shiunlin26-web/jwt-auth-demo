@@ -1,0 +1,100 @@
+"""【修正 2026-12（C5）】後端只收經過 Vercel 的請求
+
+Render 的網址是公開的。有人跳過 Vercel 直接打 Render、自己填 X-Forwarded-For，每個 IP 的登入上限就被繞過
+（rate_limit.py 假設請求一定經過 Vercel）。Vercel 轉發時帶一個秘密標頭（frontend/vercel.json 的 routes），
+後端沒看到就回 403。Render 免費方案不能設 IP 白名單（Scale 方案才有），所以用 Vercel 官方文件的這個做法。
+"""
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from pydantic import SecretStr, ValidationError
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+
+from config import Settings, settings
+from origin_secret import HEADER_NAME, OriginSecretMiddleware
+
+SECRET = "a" * 64
+OLD_SECRET = "b" * 64
+
+
+@pytest.fixture
+def configured(monkeypatch):
+    monkeypatch.setattr(settings, "origin_secret", SecretStr(SECRET))
+    monkeypatch.setattr(settings, "origin_secret_previous", None)
+
+
+async def test_沒設秘密時不檢查_本機CI與compose照常(client):
+    # ORIGIN_SECRET 沒設＝這個功能沒開（和 METRICS_ENABLED 一樣，預設關）
+    r = await client.get("/api/me")
+    assert r.status_code == 401  # 照常走到認證，不是 403
+
+
+async def test_設了秘密_沒帶或帶錯都是403(client, configured):
+    for headers in ({}, {HEADER_NAME: "wrong"}, {HEADER_NAME: SECRET[:-1]}, {HEADER_NAME: ""}):
+        r = await client.get("/api/me", headers=headers)
+        assert r.status_code == 403, headers
+        assert r.json() == {"detail": "Forbidden"}
+        assert r.headers["cache-control"] == "no-store"
+    r = await client.post("/api/auth/login", json={"email": "a@b.com", "password": "x"})
+    assert r.status_code == 403  # 登入也擋：這就是要防的（直接打 Render 猜密碼）
+
+
+async def test_設了秘密_帶對的才放行(client, configured):
+    r = await client.get("/api/me", headers={HEADER_NAME: SECRET})
+    assert r.status_code == 401  # 過了這一關，接著是一般的認證
+
+
+async def test_換秘密時新舊兩組都收(client, monkeypatch, configured):
+    # 換的順序（RUNBOOK）：Render 先把舊的放進 ORIGIN_SECRET_PREVIOUS、新的放進 ORIGIN_SECRET，
+    # 再改 Vercel；中間這段時間 Vercel 還在送舊的，不能斷
+    monkeypatch.setattr(settings, "origin_secret_previous", SecretStr(OLD_SECRET))
+    for secret in (SECRET, OLD_SECRET):
+        r = await client.get("/api/me", headers={HEADER_NAME: secret})
+        assert r.status_code == 401
+    r = await client.get("/api/me", headers={HEADER_NAME: "c" * 64})
+    assert r.status_code == 403
+
+
+async def test_健康檢查不用秘密(client, configured):
+    # Render 的健康檢查（render.yaml 的 healthCheckPath）和每天的 live-version.yml 直接打 Render，不經過 Vercel
+    assert (await client.get("/api/ping")).status_code == 200
+    r = await client.get("/api/health")
+    assert r.status_code != 403
+
+
+async def _echo_headers(request: Request) -> JSONResponse:
+    return JSONResponse({"headers": dict(request.headers)})
+
+
+@pytest.mark.parametrize("configured_secret", [True, False])
+async def test_秘密標頭檢查完就拿掉_log與Sentry碰不到(monkeypatch, configured_secret):
+    # Sentry 只過濾 Authorization、Cookie 這類它認得的標頭，自訂的 x-origin-secret 會跟著錯誤一起送出去。
+    # 在最外層檢查完就從請求拿掉，後面的程式（log、Sentry、路由）都看不到它
+    monkeypatch.setattr(settings, "origin_secret", SecretStr(SECRET) if configured_secret else None)
+    monkeypatch.setattr(settings, "origin_secret_previous", None)
+    inner = Starlette(routes=[Route("/api/echo", _echo_headers)])
+    app = OriginSecretMiddleware(inner)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        r = await c.get("/api/echo", headers={HEADER_NAME: SECRET, "x-other": "kept"})
+    assert r.status_code == 200
+    seen = r.json()["headers"]
+    assert HEADER_NAME not in seen
+    assert seen["x-other"] == "kept"
+
+
+def test_秘密太短拒絕啟動(monkeypatch):
+    # 自己想的短字串猜得到；Vercel 官方範例是 openssl rand -hex 32（64 個字）
+    monkeypatch.setenv("ORIGIN_SECRET", "short")
+    with pytest.raises(ValidationError, match="(?i)origin_secret"):
+        Settings()  # pyright: ignore[reportCallIssue]
+
+
+def test_秘密太短的錯誤訊息不含輸入值(monkeypatch):
+    # 設定錯誤會印進 Render 的 Logs；秘密（就算是錯的）不能跟著印出來（hide_input_in_errors）
+    monkeypatch.setenv("ORIGIN_SECRET", "short-but-secret-value")
+    with pytest.raises(ValidationError) as exc:
+        Settings()  # pyright: ignore[reportCallIssue]
+    assert "short-but-secret-value" not in str(exc.value)

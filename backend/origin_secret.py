@@ -1,0 +1,72 @@
+"""【修正 2026-12（C5）】後端只收經過 Vercel 的請求
+
+為什麼：Render 的網址是公開的。有人跳過 Vercel、直接打 Render，再自己填 X-Forwarded-For，
+每個 IP 的登入上限就被繞過（rate_limit.py 假設請求一定經過 Vercel，hops=2）；Vercel 的防火牆、次數限制也一起被繞過。
+最好的做法是在網路那層只放行 Vercel 的 IP，但 Render 免費方案不能設 IP 白名單（Scale 方案才有），
+Vercel 的出口 IP 也不固定，所以用 Vercel 官方文件「Restricting your origin to Vercel traffic」的做法：
+Vercel 轉發時帶一個只有兩邊知道的秘密標頭（frontend/vercel.json 的 routes），這裡比對，不對就 403。
+
+幾個細節：
+- 用 hmac.compare_digest 比對：一般的 == 遇到第一個不同的字就停，從回應快慢可以一個字一個字猜出秘密
+- 比對完一律把這個標頭從請求拿掉：Sentry 只過濾 Authorization、Cookie 這類它認得的標頭，
+  自訂標頭會跟著錯誤一起送出去。這層放在最外面（main.py 最後加），後面的 log、Sentry、路由都看不到它
+- /api/ping（Render 的健康檢查）、/api/health（live-version.yml）直接打 Render、不經過 Vercel，不檢查
+- 被偷了的後果：別人又能直接打 Render，回到沒有這層的狀態；拿不到使用者的資料。換法見 RUNBOOK.md
+"""
+
+import hmac
+
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from config import settings
+
+HEADER_NAME = "x-origin-secret"
+_HEADER = HEADER_NAME.encode("latin-1")
+EXEMPT_PATHS = frozenset({"/api/ping", "/api/health"})
+
+
+def _accepted_secrets() -> list[bytes]:
+    return [
+        secret.get_secret_value().encode()
+        for secret in (settings.origin_secret, settings.origin_secret_previous)
+        if secret is not None
+    ]
+
+
+def _matches(provided: bytes, accepted: list[bytes]) -> bool:
+    # 每一組都比，不提早結束：比對花的時間不透露是哪一組對上
+    ok = False
+    for secret in accepted:
+        ok |= hmac.compare_digest(provided, secret)
+    return ok
+
+
+class OriginSecretMiddleware:
+    """純 ASGI middleware：要改請求的標頭（拿掉秘密），@app.middleware("http") 那種改不到"""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = scope["headers"]
+        provided = [value for name, value in headers if name == _HEADER]
+        # 直接改這份 scope，不要複製一份新的往下傳：最外層處理 500 的程式（main.py 的 unhandled_error）
+        # 拿的是同一份 scope，裡面的 state 有 log_requests 寫的 request_id；複製的話它就拿不到了
+        scope["headers"] = [(n, v) for n, v in headers if n != _HEADER]
+
+        accepted = _accepted_secrets()
+        if accepted and scope["path"] not in EXEMPT_PATHS:
+            # 帶兩個同名標頭也不算（不知道代理會用哪一個）
+            if len(provided) != 1 or not _matches(provided[0], accepted):
+                response = JSONResponse(
+                    {"detail": "Forbidden"},
+                    status_code=403,
+                    headers={"Cache-Control": "no-store"},
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
