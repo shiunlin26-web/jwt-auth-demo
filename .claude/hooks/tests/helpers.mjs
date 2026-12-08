@@ -6,9 +6,12 @@ import { fileURLToPath } from "node:url";
 
 export const HOOKS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-/** 執行 hook，回傳 { status, stdout, stderr, json }。json 是標準輸出解析成的物件（沒有輸出就是 null）。 */
-export function runHook(script, input, { cwd, rawInput } = {}) {
-  const r = spawnSync(process.execPath, [path.join(HOOKS_DIR, script)], {
+/**
+ * 執行 hook，回傳 { status, stdout, stderr, json }。json 是標準輸出解析成的物件（沒有輸出就是 null）。
+ * dir 可以換成指向 hooks 資料夾的連結（symlink、Windows 的 junction），測「專案路徑經過連結」的情況。
+ */
+export function runHook(script, input, { cwd, rawInput, dir = HOOKS_DIR } = {}) {
+  const r = spawnSync(process.execPath, [path.join(dir, script)], {
     input: rawInput ?? JSON.stringify(input),
     encoding: "utf8",
     cwd,

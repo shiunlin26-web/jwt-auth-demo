@@ -4,7 +4,8 @@
 // bash + jq 在 Windows 上沒有 jq 時會讀到空字串、什麼都不擋也不報錯（Matt Pocock 的 git-guardrails 就是這樣），
 // 所以不用 shell 腳本。輸入輸出格式照官方文件：https://code.claude.com/docs/en/hooks
 import { execFileSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 
 /** 讀標準輸入的 hook JSON。壞掉的輸入回 null：hook 自己出錯時要放行，不能卡住工作。 */
 export async function readInput() {
@@ -18,9 +19,18 @@ export async function readInput() {
   }
 }
 
-/** 這支檔案是被直接執行（不是被測試 import）的時候才跑 main。 */
+/**
+ * 這支檔案是被直接執行（不是被測試 import）的時候才跑 main。
+ * 兩邊都要解開連結再比：import.meta.url 是真實路徑，process.argv[1] 卻是照原樣給的，
+ * 專案路徑經過 symlink（macOS 的 /tmp、Windows 的 junction）時會對不上，hook 就安靜地什麼都不做。
+ */
 export function isMain(metaUrl) {
-  return process.argv[1] !== undefined && metaUrl === pathToFileURL(process.argv[1]).href;
+  if (process.argv[1] === undefined) return false;
+  try {
+    return fs.realpathSync(fileURLToPath(metaUrl)) === fs.realpathSync(process.argv[1]);
+  } catch {
+    return false;
+  }
 }
 
 /**
