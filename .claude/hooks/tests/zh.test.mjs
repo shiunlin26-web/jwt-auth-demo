@@ -57,6 +57,9 @@ const CHINESE_REPLIES = [
   // 很短的英文（低於門檻，不判斷）
   "OK.",
   "好，等 CI 跑完 Lint、Type check、Test 再合併。",
+  // 一串用頓號隔開、沒加反引號的工具名（AGENTS.md 推之前的檢查清單）：是術語清單，不是英文句子
+  "全部通過：ruff check、ruff format、pyright、pytest、eslint、prettier、vitest、tsc、build。",
+  "CI 三個 job：backend、frontend、hooks（ubuntu-latest、windows-latest、macos-latest）都是 success。",
 ];
 
 for (const [i, msg] of ENGLISH_REPLIES.entries()) {
@@ -96,7 +99,7 @@ test("Stop：程式碼、網址、路徑、commit SHA 不算英文", () => {
     "改了 `backend/routes/auth.py` 和 frontend/src/api/client.ts，commit 是 e6a098e，" +
       "說明在 https://code.claude.com/docs/en/hooks#stop-input。\n\n```\nTraceback (most recent call last):\n  File x\n```",
   );
-  // 剩下的英文只有句子裡的「commit」這個詞
-  assert.equal(r.latinWords, 1);
+  // 剩下的英文只有「commit」這一個詞，不成句子（連續三個字以上才算），不算
+  assert.equal(r.latinWords, 0);
   assert.equal(r.block, false);
 });

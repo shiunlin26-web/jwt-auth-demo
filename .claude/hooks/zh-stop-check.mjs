@@ -2,11 +2,14 @@
 //
 // Stop 事件：Claude 每次回覆完、要停下來之前跑。英文明顯多於中文就擋下，Claude 會接著用中文重寫。
 // 判斷方式：扣掉程式碼區塊、行內程式碼、網址、檔案路徑、引用（多半是貼上的英文錯誤訊息）之後，
-// 比「中文字數」和「英文單字數」。中文夾英文術語、指令、錯誤訊息是正常的，不能誤擋，所以門檻放寬：
-// 英文單字至少 MIN_WORDS 個，而且中文字不到英文單字的 RATIO 倍才擋（一個英文單字大約等於一兩個中文字）。
+// 比「中文字數」和「英文單字數」。中文夾英文術語、指令、錯誤訊息是正常的，不能誤擋，所以：
+// - 英文只算「英文句子」：連續 MIN_RUN 個以上、用空白隔開的英文單字。用頓號、逗號隔開的一串工具名
+//   （「ruff check、pyright、pytest」）是術語清單，不算（獨立審查抓到的誤擋）
+// - 英文單字至少 MIN_WORDS 個，而且中文字不到英文單字的 RATIO 倍才擋（一個英文單字大約等於一兩個中文字）
 import { isMain, readInput } from "./lib.mjs";
 
 export const MIN_WORDS = 8;
+export const MIN_RUN = 3;
 export const RATIO = 0.5;
 
 /** 拿掉不算「說話」的部分：照原文是規則允許的，不該拿來算英文。 */
@@ -37,7 +40,12 @@ export function stripNonProse(text) {
 export function analyze(text) {
   const prose = stripNonProse(text);
   const cjk = (prose.match(/\p{Script=Han}/gu) ?? []).length;
-  const latinWords = (prose.match(/[A-Za-z]+(?:['’][A-Za-z]+)*/g) ?? []).length;
+  // 一段英文：單字（可含 - 和 '）之間只有空白
+  const runs = prose.match(/[A-Za-z]+(?:[-'’][A-Za-z]+)*(?:[ \t]+[A-Za-z]+(?:[-'’][A-Za-z]+)*)*/g) ?? [];
+  const latinWords = runs
+    .map((run) => run.split(/[ \t]+/).length)
+    .filter((n) => n >= MIN_RUN)
+    .reduce((a, b) => a + b, 0);
   const block = latinWords >= MIN_WORDS && cjk < latinWords * RATIO;
   return { cjk, latinWords, block };
 }
