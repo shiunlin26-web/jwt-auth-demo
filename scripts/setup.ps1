@@ -49,6 +49,9 @@ function Convert-NeonUrl($url) {
     $url = $url -replace "^postgres://", "postgresql+asyncpg://"
     $url = $url -replace "sslmode=require", "ssl=require"
     $url = $url -replace "[&?]channel_binding=require", ""
+    # 【修正 2026-12】channel_binding 排在第一個時，刪掉 ?channel_binding=require 會剩下「neondb&ssl=require」，
+    # 資料庫名稱就錯了。把第一個 ? 之前出現的 & 換回 ?（和 setup.sh 同一個處理）
+    $url = $url -replace "^([^?]*)&", '$1?'
     return $url
 }
 function Has($cmd) { return [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
