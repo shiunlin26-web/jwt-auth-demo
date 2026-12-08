@@ -660,6 +660,8 @@ await session.commit()
 
 **為什麼只刪「過期的」，不刪「`revoked` 的」？** `revoked` 但還沒過期的 token 要留著做重複使用偵測（第 1 關 Q1）。過期之後就算被拿來用也會被擋，留著沒有意義了。
 
+> **2026-12 註記**：現在不只登入時清這個人的：web 程序啟動時清一次、之後每 6 小時清**所有人**過期的票（`backend/token_cleanup.py`，設定 `REFRESH_TOKEN_CLEANUP`）。只靠登入時清的話，不再登入的人的票會一直留在資料庫。上面這段登入時清的程式還在，兩個一起用。
+
 #### 4. `POST /auth/logout-all`
 
 ```python

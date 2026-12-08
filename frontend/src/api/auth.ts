@@ -6,7 +6,7 @@
  *   const { data } = await api.get<User>("/me");   // data 的型別就是 User
  * 後端回 4xx、5xx 時，axios 會直接丟出錯誤，交給呼叫的地方 catch。
  */
-import { api, publicApi, type TokenResponse } from "./client";
+import { AUTH_REQUEST_TIMEOUT_MS, api, publicApi, type TokenResponse } from "./client";
 
 // 對應後端 schemas.py 的 UserRead
 export type User = {
@@ -18,20 +18,26 @@ export type User = {
 
 // ---------- 不需要登入的 API：用 publicApi ----------
 // 登入一定要用 publicApi：密碼錯誤的 401 不能被當成 token 過期而跑去 refresh
+// 【修正 2026-12】三個都加逾時（client.ts 的 AUTH_REQUEST_TIMEOUT_MS）：連線卡住時按鈕不會一直停在「登入中...」
+const withTimeout = { timeout: AUTH_REQUEST_TIMEOUT_MS };
 
 export async function register(email: string, password: string): Promise<User> {
-  const { data } = await publicApi.post<User>("/auth/register", { email, password });
+  const { data } = await publicApi.post<User>("/auth/register", { email, password }, withTimeout);
   return data;
 }
 
 export async function login(email: string, password: string): Promise<TokenResponse> {
-  const { data } = await publicApi.post<TokenResponse>("/auth/login", { email, password });
+  const { data } = await publicApi.post<TokenResponse>(
+    "/auth/login",
+    { email, password },
+    withTimeout,
+  );
   return data;
 }
 
 export async function logout(): Promise<void> {
   // 靠 cookie 找到要刪的 refresh token，不需要 access token
-  await publicApi.post("/auth/logout");
+  await publicApi.post("/auth/logout", undefined, withTimeout);
 }
 
 // ---------- 需要登入的 API：用 api（自動帶 token、自動 refresh）----------

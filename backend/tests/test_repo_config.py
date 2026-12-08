@@ -40,6 +40,17 @@ def test_infra_只改前端程式的PR也要跑e2e():
     assert "frontend/src/**" in paths
 
 
+@pytest.mark.parametrize(
+    "path", ["frontend/index.html", "frontend/public/**", "frontend/tsconfig*.json"]
+)
+def test_infra_只改前端設定的PR也要跑e2e(path):
+    # 【修正 2026-12】正式 build 會用到、e2e 會測到，但不在 frontend/src 裡的檔：
+    # index.html（加一段 inline script，正式環境的 CSP 會擋，只有 security-headers.spec.ts 抓得到）、
+    # public/（靜態檔）、tsconfig（改了可能 build 不過或行為變）。原本只改這些的 PR 不跑 e2e
+    paths = triggers(load_workflow("infra.yml"))["pull_request"]["paths"]
+    assert path in paths
+
+
 # ---------- C8：workflow 的權限與 action 的版本 ----------
 
 

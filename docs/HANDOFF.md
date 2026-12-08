@@ -71,7 +71,7 @@
     6. 還不確定、做之前要用一次 preview 部署確認的：`set` 會不會蓋掉訪客自己帶的同名標頭（文件說會，原始碼的註解寫「沒有才設」，自己帶一個假的秘密標頭打過去、看後端收到什麼）；`routes` 在的時候回應的安全標頭還在不在
     7. 附帶確認：Vercel 等外部網址最多 120 秒、之後回 502（`ROUTER_EXTERNAL_TARGET_ERROR`），B1 的逾時照這個設
   - 決定不做：B2（k8s 跑兩個副本時，每個帳號的失敗上限實際是兩倍，因為次數存在各副本的記憶體；Render 只跑一台。在第 9 節註明一句即可）、B4（重複使用偵測不加寬限期，加了等於讓被偷的舊票那幾秒也能用）、C14（email 重複註冊回 400 不改成 409）、C15（k8s 多副本同時跑遷移；`infra/k8s/base/migrate-job.yaml` 已經改用 Job，先確認再決定要不要註明）、D1（`deploy.yml` 維持選配）、D2（公開 repo 60 天沒活動排程會停，註解已寫怎麼重開）、D3（#136 的說明是歷史紀錄不改）、D5（actionlint 先不跑）
-- **批次 4 之後注意到、還沒做的**（2026-12-08 記，學習者還沒決定做不做；AI 做批次 4 時看到、但不在範圍內，只記不做）：
+- **批次 4 之後注意到、還沒做的**（2026-12-08 記；同日學習者決定做 1、2、3、7（PR #146），其餘不做）：
   1. `docs/DEBUGGING.md` 第 56 行寫冷啟動時「Vercel 回 504」；Vercel 等外部網址的上限是 120 秒、逾時回 **502**（上面 C5 查證結果第 7 點）
   2. `infra.yml` 的 `paths` 只有 `frontend/src/**`，沒有 `frontend/index.html`、`frontend/public/**`、`frontend/tsconfig*.json`：只改 `index.html` 的 PR（例如加一段 inline script，正式環境的 CSP 會擋）不會跑 e2e。ci.yml 沒有 CSP 檢查（批次 4 獨立審查也提到）
   3. 只有 refresh 有逾時（B1）；`api/auth.ts` 的註冊、登入、登出（`publicApi.post`）沒有，伺服器卡住時按鈕會一直停在「登入中...」
@@ -83,6 +83,7 @@
   9. C8 的版本註解只寫到大版本（`# v7`），沒寫到 `v7.x.y`
   10. 沒有測試檢查 pyright 的 Python 版本、`.python-version`、Dockerfile 三者一致（批次 4 審查時確認都是 3.13）
   11. `backend/tests/test_token_cleanup.py` 結束時 `task.cancel()` 沒有 await 那個 task：目前沒有警告、也不會不穩定
+  - 12-08 PR #146 獨立審查另外注意到（還沒決定）：`auth/authService.ts` 的 `logout()` 先打後端、成功才 `clearSession`；後端沒回應（逾時、斷線）時畫面還是登入狀態，使用者以為登出了其實沒有。改法通常是不管後端成不成功都清掉本機狀態
   - 第 12 條「線上網站從雲端環境驗證不了」已經解決：雲端 session 選 `jwt-auth-demo` 環境就連得到（第 2 節最後）
 - **和 AI 一起開發的工作方式**（2026-12-08，PR #144，合併 commit `01e6841`）：研究（Matt Pocock skills、社群和官方的 Claude Code 工作流程）、規則分類表、Claude Code hook 的說明都在 `docs/AI-WORKFLOW.md`。hook 已經加在 `.claude/`（繁體中文、`.env`、已合併的遷移檔、`--no-verify`／空 commit、force push main），只管得到 Claude Code。同日學習者照 AI 的建議決定：
   1. Matt Pocock 的 skills **先不裝**；練習專案開始寫功能時，在練習專案裝 `tdd`（複製資料夾、加 `disable-model-invocation: true`，`AI-WORKFLOW.md` 1.2），其他用過再說
@@ -123,6 +124,7 @@
 7. **弄壞是設計的一部分**。「動手玩」刻意讓東西壞掉。他回報「壞了」不是求救，先問他「你覺得為什麼」。
 8. **每三天一次集中問答**。練習專案期間他會在**練習專案 repo 根目錄**的 `QUESTIONS.md` 累積疑問（`CHAIN.md`「怎麼用」第 5 條；本 repo 沒有這個檔）。
 9. **不要替他寫練習專案**。練習專案的規則是：他下任務（可以直接貼 `CHAIN.md` 的任務描述），AI 做，他驗收。AI 在練習專案裡一樣只做被要求的事。
+10. **要他做的事、要他決定的事，一次只給一件**（2026-12-08 學習者明說）。做完、他回覆了才給下一件。一次丟一長串（驗證步驟、待決定清單、注意到的事全部一起），中途卡住要來回好幾次，往下時又要重講還沒做的，很浪費時間。回報可以完整，但結尾只留**一個**要他做或決定的事；其他待辦記在本文件第 2 節，不要每次都重列。
 
 ## 5. 已經定了的事（不要再問）
 

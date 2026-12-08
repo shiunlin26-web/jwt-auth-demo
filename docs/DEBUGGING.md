@@ -60,7 +60,7 @@
 | 正式網址的 `/docs`、`/openapi.json` 是 404 | 預期：正式環境不公開 API 文件（2026-12 起，`main.py`），等於不把每個端點和欄位的地圖送給攻擊者 | 要看文件在本機開 <http://localhost:8000/docs>（`.env` 有 `ENVIRONMENT=development`） | 10 |
 | 部署 2026-12 那版之後，每個登入中的人第一個請求 401，接著自己恢復 | 舊的 access token 沒有 `iss`、`aud`、`ver`，新版不收；前端看到 401 自動換票，拿到新格式的 | 預期，只發生一次，使用者看不出來。部署切換的那幾秒新舊兩版同時在服務，舊版不收新版簽的 token（帶 `aud`），同一個人可能連續 401、看到一次錯誤訊息，重試就好，不會被登出。之後改 `JWT_ISSUER`、`JWT_AUDIENCE`、`JWT_SECRET` 也會這樣 | 11 |
 | 部署顯示 live，但開網址一直 502 或 `Bad Gateway` | 後端沒聽 Render 給的 `$PORT`，或聽 `127.0.0.1` | Dockerfile 的 CMD 要用 `--host 0.0.0.0 --port ${PORT:-8000}` | 10 |
-| 第一個請求等 30～60 秒，或 Vercel 回 504，第二次就正常 | **免費方案冷啟動**：Render 閒置 15 分鐘休眠、Neon 閒置 5 分鐘休眠 | 不是 bug。等它醒來再試一次。要避免只能付費 | 10 |
+| 第一個請求等 30～60 秒（超過 120 秒 Vercel 會放棄、回 **502**），第二次就正常 | **免費方案冷啟動**：Render 閒置 15 分鐘休眠、Neon 閒置 5 分鐘休眠 | 不是 bug。等它醒來再試一次。要避免只能付費 | 10 |
 | 閒置一段時間後第一個請求 500：`connection is closed` / `ConnectionDoesNotExistError` | Neon 休眠後連線池裡的舊連線死了 | `database.py` 的 `pool_pre_ping=True`（已加）。還發生就看是不是 Neon 那邊的 compute 被關掉 | 10 |
 | 隨機出現 `prepared statement "__asyncpg_stmt_1__" already exists` | 用了 Neon 的 pooled 連線字串（主機含 `-pooler`）但 asyncpg 的 statement cache 沒關 | `database.py` 已自動處理；或改用非 pooled 的連線字串 | 10 |
 | log 裡 alembic 說 `Can't locate revision identified by 'xxxx'` | 正式 DB 的 alembic 版本和程式碼裡的遷移檔對不上（通常是在本機改了遷移檔的 id，或正式 DB 是從別的分支升上去的） | 看 `alembic_version` 表裡的值；對照 `migrations/versions/`；不要手改，先搞清楚哪一邊是對的 | 5、11 |
