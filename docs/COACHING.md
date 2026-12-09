@@ -347,8 +347,8 @@
 | 5 | Network 清空，登出 | **沒有** `/api/me`（更沒有 401）；Devtools 的 `["me"]` 消失 | `enabled: status === "authenticated"` 沒登入不啟動；`queryClient.ts` 的 `subscribe` 盯「token 從有變沒有」就 `clear()`，因為 key 不含使用者 id，A 登出 B 登入不清會閃 A 的 email |
 
 **收尾一句話**：前端狀態分兩種，櫃台自己的（token、提示）留 Zustand，後端資料的副本交給 Query，它管抓、存、新鮮過期、載入中、錯誤、重抓。判斷只用一條：**後端有沒有正本**。
-**收尾要講到**：分工表（`accessToken`/`initialized`/`notice` → Zustand；`me`、之後的記帳紀錄 → Query）/ 關卡 8 之前要自己寫的六件事現在是十行宣告 / Query 的快取也在記憶體，和 Zustand 的差別不是存哪而是有沒有正本可抓（學習者答題時說「Zustand 刷新就不見」，要修正）。
-**題目**（三題）：(1) `staleTime` 改 0 / `Infinity`，第 4 步怎麼變 → 每次切回都重抓 / 永遠不自動重抓只剩 `refetch` 和登出清；(2) 拿掉 `enabled`，登出後 Network 會出現什麼 → `me 401 → refresh 401 → clearSession`，已經登出還會再看到一次「登入已過期」；(3) 記帳本「本月支出清單」放哪、key 怎麼取 → Query，後端有正本；`["expenses", "2026-10"]`，從大到小排、月份進 key 各月一份快取、新增後 `invalidateQueries({ queryKey: ["expenses"] })` 一次全過期。
+**收尾要講到**：分工表（`accessToken`/`initialized`/`notice` → Zustand；`me`、之後練習專案的資料 → Query）/ 關卡 8 之前要自己寫的六件事現在是十行宣告 / Query 的快取也在記憶體，和 Zustand 的差別不是存哪而是有沒有正本可抓（學習者答題時說「Zustand 刷新就不見」，要修正）。
+**題目**（三題）：(1) `staleTime` 改 0 / `Infinity`，第 4 步怎麼變 → 每次切回都重抓 / 永遠不自動重抓只剩 `refetch` 和登出清；(2) 拿掉 `enabled`，登出後 Network 會出現什麼 → `me 401 → refresh 401 → clearSession`，已經登出還會再看到一次「登入已過期」；(3) 之後練習專案裡「某個月的資料列表」放哪、key 怎麼取 → Query，後端有正本；`["items", "2026-10"]`，從大到小排、月份進 key 各月一份快取、新增後 `invalidateQueries({ queryKey: ["items"] })` 一次全過期。
 **動手玩**：`LEARNING.md` 關卡 12 的 4（拿掉登出清快取，看 B 閃 A 的 email）。
 
 ### 關卡 13：工程品質基線 — 快速走
