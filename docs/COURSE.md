@@ -1,6 +1,6 @@
 # COURSE.md：新練習專案的課表
 
-> 狀態：v5（2026-12-09）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
+> 狀態：v6（2026-12-09）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
 > 走到哪記在 `HANDOFF.md` 第 2 節的「走到哪」，不記在這裡。
 > 時間都用「天」算，一天 = 4 小時；週數以一週上 5 天換算。
 
@@ -9,7 +9,7 @@
 1. **課表可以隨時調整，但不停課**：改的時候在這份改、記版本紀錄，改完當天照常上課。jwt-auth-demo 只修「會擋住上課」的 bug，不回頭大修範本（2026-12-07～09 三天、一百多個 commit 都在修範本和排課，第 1 課還沒開始）。
 2. **最低日**：狀況差的日子，只做 10 分鐘回想題＋一個指令，也算有上課。
 3. **第 1 課開頭先聊 11 月為什麼停**，找出會讓這次再停的原因，先處理。
-4. **複習清單放在練習 repo 的 `QUESTIONS.md`**（VM 每次開機會清空，放 repo 才留得住）。
+4. **複習清單放在練習 repo 的 `QUESTIONS.md`**（VM 每次開機會清空，放 repo 才留得住）。第 1 課時還沒有練習 repo：沒過的題目先記在 `HANDOFF.md` 第 2 節「走到哪」那句後面，第 2 課開 repo 時放進去。
 5. **「改壞再修」怎麼做**：家教在對話裡給一段 patch（帶的人只讀、不推，`HANDOFF.md` 第 5 節第 14 條）。學習者在練習 repo 開 `drill/課號` 分支，不先看內容直接 `git apply`，只靠錯誤訊息、log、測試找原因、修好，最後刪掉分支。
 6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把這課和後面 2～3 課在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現。第 1～4 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
 
@@ -48,7 +48,7 @@
 |---|---|---|---|
 | 1 | **網站怎麼記得你是誰**（觀念總覽，不寫程式）：session＋cookie、token／JWT、第三方登入、無密碼；我們選「短效通行證＋cookie 裡的換證票」 | `docs/PLAIN.md` 開頭的比喻（會員制的店）、`docs/ARCHITECTURE.md` 1.1 的請求路徑圖。這兩份只講我們選的做法；session＋cookie、第三方登入、無密碼在 repo 裡沒有教材，家教在對話裡用白話講 | 0.5 |
 | 2 | **骨架上線**：開新 repo、建 Neon 資料庫、打通 Render＋Vercel，這課結束就有自己的網址。後端只有 `/api/ping`、`/api/health`（會確認資料庫連得上），前端一頁。講「為什麼前後端要看起來像同一個網站」。CI 紅了怎麼看 Actions 的 log 修 | **搬**：附錄 A（每個檔案留什麼、拿掉什麼；不是 `CHAIN.md` 附錄 A，那份是整套搬）。**自己寫**：一個空的初始遷移、後端一個測試（`/api/ping` 回 200）、前端一個測試（首頁有標題）。沒有測試的話，`pytest` 和 `vitest` 會失敗、CI 會紅，Render 就不會部署。**部署**：照 `docs/LEARNING.md` 關卡 10「開始前（一次性）：把它部署上去」第 1～5 步，不同的地方在附錄 A 最後；同站的道理是同一關的觀念 1 | 2 |
-| 3 | **給 JS/TS 的人的 Python＋FastAPI 的請求怎麼走**：Python 速查；在新專案用 `uvicorn` 跑起來、`curl` 打，看 `Depends` 和 `yield` 的執行順序（在 `get_session` 的 `yield` 前後、middleware 進出各印一行 log）；`pytest --setup-show` 看測試的準備順序。測試時 `get_session` 會被換成測試用的版本，所以看 `Depends` 要用 `uvicorn`＋`curl`，不是 pytest | `docs/LEARNING.md` 最後面的「Python 速查」（約第 4720 行）；**讀懂**：`backend/database.py`、`backend/main.py` 的 middleware、`backend/tests/conftest.py` 的 `dependency_overrides` | 1 |
+| 3 | **給 JS/TS 的人的 Python＋FastAPI 的請求怎麼走**：Python 速查；在新專案用 `uvicorn` 跑起來、`curl` 打，看 `Depends` 和 `yield` 的執行順序（在 `get_session` 的 `yield` 前後、middleware 進出各印一行 log）；`pytest --setup-show` 看測試的準備順序。測試時 `get_session` 會被換成測試用的版本，所以看 `Depends` 要用 `uvicorn`＋`curl`，不是 pytest | `docs/LEARNING.md` 最後面的「Python 速查」（約第 4720 行）；**自己寫**：`tests/test_health.py`（打 `/api/health`，`db` 是 `ok`。`/api/ping` 沒用到 `get_session`，只有它看不出 `dependency_overrides`）；**讀懂**：`backend/database.py`、`backend/main.py` 的 middleware、`backend/tests/conftest.py` 的 `dependency_overrides` | 1 |
 | 4 | **把資料存起來**：資料表、Alembic 遷移；在 Neon 的 SQL 編輯器塞幾筆資料、手寫 `SELECT`、`WHERE`。`EXPLAIN` 在功能 2（要先灌大量資料才看得到索引） | **自己寫**：`models.py` 的 `User`、遷移；conftest 加回 TRUNCATE（要寫 `"user"`，見表格下面）；**參考寫法**：`docs/labs/18-sql.sql`（它用的是本 repo 的表，只看語法） | 1 |
 | 5 | **註冊（前後端一起）**：密碼雜湊（新專案直接用 Argon2id，和本 repo 的 bcrypt 比較；`HANDOFF.md` 第 2 節的 C2）、輸入檢查、固定格式的錯誤碼（C3 的一半）；前端註冊表單 | **自己寫**：register 端點、雜湊、`schemas.py`、`RegisterForm.tsx`、`schemas/auth.ts`、測試；**參考**：`backend/routes/auth.py` 的 register、`backend/security.py` | 1.5 |
 | 6 | **登入與受保護頁面（前後端一起）**：確認密碼、發短效通行證（JWT）、`/api/me`；前端存通行證、用 TanStack Query 拿 `/me`、守門員。**先只用短效通行證：重新整理就會被登出，這是預期的，第 7 課解決** | **自己寫**：login、`create_access_token`、`dependencies.py` 的 `get_current_user`、`routes/users.py`、`authStore.ts`、`useMe.ts`、`LoginForm.tsx`、`RequireAuth.tsx` | 1.5 |
@@ -58,14 +58,15 @@
 | 10 | **Docker 讀懂**：`Dockerfile` 每一層在做什麼、為什麼 CI 要真的 build 和跑一次。VM 沒有 Docker，所以看 CI 的 log；想動手就週末在 Mac 跑 | **讀懂**：`backend/Dockerfile`、`ci.yml` 的 Docker 那段 | 0.5 |
 | 結業 | **登入的獨立檢查**：在自己的新專案加「改密碼」（後端＋前端＋測試），3 小時內。可以查文件、問 AI 名詞；不能叫 AI 寫程式、不能看本 repo 的 change-password。**及格**：舊密碼錯回 400；成功後舊的通行證失效；測試全綠；表單有錯誤訊息 | — | 0.5 |
 
-**第 1～4 課試做時發現、家教要先知道的事**（2026-12-09 在雲端容器照這份做過一次，FastAPI 0.166、SQLModel 0.0.50、Postgres 16）
+**第 1～4 課試做時發現、家教要先知道的事**（2026-12-09 在雲端容器照這份做過兩次，第二次在上第 1 課前，結果相同；FastAPI 0.166、SQLModel 0.0.50、pytest-asyncio 1.5、Postgres 16）
 - 第 2 課：照附錄 A 搬完、寫完兩個測試，`scripts/check.sh` 十項全過；用正式環境的設定跑啟動指令，`/api/health` 回 `{"status":"ok","db":"ok","migration":"0001",...}`，`/docs` 回 404。原本那份清單照搬會起不來（少了 `models.py`、`package-lock.json`、`index.html`、`vitest.config.ts`、`pytest.ini`，`main.tsx` 和 `setup.ts` 會 import 還沒有的登入程式），也沒有 `.gitignore`（`.env` 會被推上去），已經改成附錄 A。
 - 第 3 課：在 `get_session` 的 `yield` 前後、middleware 進出、`/api/health` 函式開頭各加一行 log，用 `uvicorn` 跑、`curl /api/health`，順序是：middleware 進 → `yield` 之前 → 路由函式 → middleware 出 → request 那行 log → **`yield` 之後**。`yield` 之後的收尾在回應送出後才跑（FastAPI 的 `Depends` 預設 `scope="request"`；要在回應前收尾用 `Depends(scope="function")`）。這是「先猜再跑」的好題目，多數人會猜在 middleware 出之前。
-- 第 3 課：`pytest --setup-show` 要加 `-s` 才看得到 log 夾在中間；會多出 `event_loop_policy`、`_function_scoped_runner` 這些 pytest-asyncio 自己的 fixture，先說可以略過，看 `clean_database`、`client` 就好。測試裡看不到 `get_session` 的兩行 log，因為被換成 `get_test_session` 了，正好證明 `dependency_overrides`。
+- 第 3 課：`pytest --setup-show` 要加 `-s` 才看得到 log 夾在中間；會多出 `event_loop_policy`、`_asyncio_loop_factory`、`_function_scoped_runner` 這些 pytest-asyncio 自己的 fixture，先說可以略過，看 `clean_database`、`client` 就好。跑 `test_health.py`：看得到路由函式那行，卻看不到 `get_session` 的兩行 log，因為被換成 `get_test_session` 了，正好證明 `dependency_overrides`。只跑 `test_ping.py` 的話本來就不會經過 `get_session`，證明不了（第二次試做發現，所以第 3 課加了 `test_health.py`）。測試裡 `/api/health` 的 `migration` 是 `"unknown"`（測試資料庫用 `create_all` 建表，沒有 `alembic_version`），可以當「先猜再跑」。
 - 第 4 課：`user` 是 Postgres 的保留字，兩個地方會出事、一個不用擔心：
   - conftest 寫 `TRUNCATE TABLE user ...` 是語法錯誤，要寫 `TRUNCATE TABLE "user" ...`（conftest 也要 `from sqlalchemy import text`）
   - 在 SQL 編輯器打 `SELECT * FROM user;` **不會報錯**，回的是目前登入資料庫的帳號名（Neon 上是 `neondb_owner` 這類），不是資料表；要寫 `"user"`。適合當「先猜再跑」
   - `alembic revision --autogenerate` 會自己加引號，遷移檔沒問題
+- 第 4 課：手寫的 `INSERT` 失敗（例如上面的 not-null）也會用掉一個 id：接著成功的那筆 id 是 2 不是 1。可以順勢講「id 不保證連續，不要拿它算筆數」。
 - 第 4 課：`created_at` 用 `default_factory` 的話，預設值只在 Python 這邊產生，資料庫沒有預設值。在 SQL 編輯器手寫 `INSERT` 不給 `created_at` 會失敗（not-null）：要嘛自己給 `now()`，要嘛順勢講「程式端預設」和「資料庫端預設（`server_default`）」的差別。`docs/labs/18-sql.sql` 的 `INSERT` 有給，可以當語法參考。
 - 第 5 課先看了一項：`pwdlib[argon2]` 在 Windows、Mac 都有現成的安裝檔，裝得起來，雜湊與驗證正常。
 
@@ -133,7 +134,7 @@
 
 ## 附錄 A：第 2 課的骨架（搬，搬的時候講它是什麼）
 
-2026-12-09 照這份做過一次：本機跑完 `scripts/check.sh` 十項全過、hook 的測試 46 個全過、正式環境的設定起得來。jwt-auth-demo 之後改了這些檔案，上第 2 課前再試做一次（第 0 節第 6 條）。路徑都是相對於 jwt-auth-demo 的根目錄；新 repo 用一樣的資料夾結構。
+2026-12-09 照這份做過兩次：本機跑完 `scripts/check.sh` 十項全過、hook 的測試 46 個全過、正式環境的設定起得來。jwt-auth-demo 之後改了這些檔案，上第 2 課前再試做一次（第 0 節第 6 條）。路徑都是相對於 jwt-auth-demo 的根目錄；新 repo 用一樣的資料夾結構。
 
 **後端（`backend/`）**
 - 原樣搬：`alembic.ini`、`migrations/env.py`、`migrations/script.py.mako`、`database.py`、`logging_config.py`、`security_headers.py`、`Dockerfile`、`.dockerignore`、`.python-version`、`pytest.ini`
@@ -157,7 +158,7 @@
 **根目錄**
 - 原樣搬：`.gitignore`（**沒搬就會把 `.env`、`node_modules` 推上去**）、`.gitattributes`、`.editorconfig`、`.vscode/settings.json`、`.claude/`、`scripts/setup.*`、`scripts/check.*`、`.github/workflows/ci.yml`
 - `.claude/hooks/tests/guard-files.test.mjs`：「這個 repo 真的遷移檔也擋」寫死了 `0001_create_user_and_refreshtoken_tables.py`，改成 `0001_initial.py`，不然 CI 的 hooks job 會紅
-- `scripts/setup.ps1`、`scripts/setup.sh`：開頭註解裡的 clone 網址換成新 repo（指令本身不用改）
+- `scripts/setup.ps1`：開頭註解裡的 clone 網址和資料夾 `$HOME\jwt-auth-demo` 換成新 repo 的（指令本身不用改）。`setup.sh` 沒有寫死 repo，不用改
 - `render.yaml`：`name` 改掉；`envVars` 只留 `DATABASE_URL`（`sync: false`）、`ENVIRONMENT=production`、`LOG_JSON=true`
 - 不搬：`dependabot.yml`（一推就開一批 PR）、`codeql.yml`、`audit.yml`、`infra.yml`、`live-version.yml`、`deploy.yml`、`docs/`、`infra/`
 
@@ -179,3 +180,4 @@
 - v3（2026-12-09）：兩個獨立的子代理審查（學習成效、業界需求），兩位都同意的 6 點照改：登入縮短、加「在別人寫的程式上加功能」、範圍收斂、時程放寬、凍結範本、新觀念第一次自己寫；改成垂直切片、第 2 課就上線；每課精簡。學習者決定：不排 Node；Redis、OAuth 保留為輕量必會。
 - v4（2026-12-09）：第三個子代理檢查 v3，必改 5 條（第 2 課的骨架與 CI、讀懂的程式要搬進新專案、第 6／7／9 課接不上、改壞的做法和「只讀不推」衝突、時間加總）和建議 8 條都改了；寫進 repo。學習者：先照這份走，隨時可能調整。
 - v5（2026-12-09）：學習者要求上課前先確認這課和後面 2～3 課跑得通。家教照這份把第 1～4 課實際做了一次：原本的骨架清單照搬會起不來，改成附錄 A（每個檔案留什麼、拿掉什麼）；第 3、4 課會看到的結果和 `"user"` 保留字的坑寫在第 3 節表格下面；第 0 節加第 6 條「上課前先試做」。
+- v6（2026-12-09）：上第 1 課前在新的容器把第 1～4 課再做一次，結果和 v5 相同。補了三處：第 3 課自己多寫 `test_health.py`（只有 `test_ping.py` 證明不了 `dependency_overrides`）；第 1 課還沒有練習 repo，沒過的題目先記在 `HANDOFF.md`；附錄 A 改成只有 `setup.ps1` 的註解要換（連資料夾名；`setup.sh` 沒寫死 repo）。第 4 課多記一個先猜再跑的題目（失敗的 `INSERT` 也用掉 id）。
