@@ -24,6 +24,7 @@
    - 核心自己寫；「先猜再跑」只用在有觀念的輸出（狀態碼、SQL 結果、log 順序）
    - 卡住的提示分三階：觀念提示 → 留空格的骨架 → 完整範例；卡超過 15 分鐘才給
    - 寫完、測試綠了，才和參考程式比對，只比這課的核心 20 行
+   - **搬骨架時**（學習者 2026-12-09 第 2 課要求）：原樣搬的檔案每組合成一個指令、說明一行；要刪減的直接給內容貼上，只講拿掉什麼、什麼時候加回來；省下的時間留給這課真正要學的地方。該細講的地方要講仔細，或明說「這裡停下來」「第 N 課細講」，不要讓他只是一直貼上、驗證
 6. **確認懂了**：改壞再修（第 0 節第 5 條）＋1～2 題（第 1 課沒有程式，只問答）。沒過就補講、重考**一次**；還沒過就記進 `QUESTIONS.md`，照樣往下
 7. **延伸：系統設計**（10 分鐘內，可跳）：固定一題，這課的做法在「1 台變 10 台、資料量變 100 倍」時會怎樣？換到什麼、付出什麼？（學習者 2026-12-09 要求偏重後端與系統設計）
 
@@ -62,6 +63,13 @@
 
 **第 1～5 課試做時發現、家教要先知道的事**（2026-12-09 在雲端容器照這份做過三次：上第 1 課前兩次（第 1～4 課）、上第 2 課前一次（第 2～5 課），第 2～4 課三次結果相同；FastAPI 0.166、SQLModel 0.0.50、pytest-asyncio 1.5、pwdlib 0.4.2、Postgres 16；React 19.3、zod 4.6、axios 1.21）
 - 第 1 課（上課時發現）：不要在對話裡給學習者長的 token、密鑰叫他複製：聊天畫面可能把它遮成 `•••`（U+2022），貼進 Console 變成一串圓點。要他從自己的瀏覽器複製；DevTools 的 Response 裡連點兩下選 token 會在第一個 `.` 斷開（只選到 header），用請求列的右鍵 → Copy → Copy response。看 cookie 的屬性用 Application → Cookies；`document.cookie` 印空字串有 HttpOnly 和 Path 兩個原因，真正擋 XSS 的是 HttpOnly。
+- 第 2 課（上課時發現，2026-12-09）：
+  - 學習者 VM 上 jwt-auth-demo 在**桌面**（`$HOME\Desktop\jwt-auth-demo`），pilipala 也放桌面；搬檔指令用 `$J`、`$P` 兩個變數，每段開頭重設（換視窗就會不見）。學習者沒有 USB，setup 每次問 Neon 的連線字串
+  - 從對話框貼進 VS Code 的檔案，最後一行後面沒有換行：`ruff format --check` 說 would be reformatted、`ruff check` 報 `W292`。先跑 `uv run ruff format .`（前端 `npm run format`）再檢查；正好講「本機用 format 修、CI 用 `--check` 只檢查」
+  - 學習者 `cd ..` 回根目錄跑 `uv run python -c "from config import settings"`，結果 `No module named 'config'`，也沒有建 `.venv`（根目錄沒有 `pyproject.toml`）：每個後端指令都要寫明「在 `backend\` 裡跑」
+  - `config.py` 沒有 `.env` 時的先猜再跑：`ValidationError` … `database_url` `Field required [type=missing]`，不印輸入值（`hide_input_in_errors`）。順便教讀 traceback：Python 錯誤在最下面（和瀏覽器 Console 相反），往上找最後一個自己的檔案
+  - `uv lock` 是 `Resolved 42 packages`，Windows 上 `uv sync` 裝 40 個（42 含專案本身與只在某些系統裝的套件，例如 `uvloop`）。學習者 VM 的 Node 是 26（CI 是 22，`setup.ps1` 只在比 22 舊時重裝）
+  - 給的 `config.py`、`main.py`、`models.py` 保留了 jwt-auth-demo 說「為什麼」的註解（刪減版在家教的對話裡，照附錄 A 刪），`ruff`、`pyright`、`pytest`、`alembic check` 都過
 - 第 2 課：照附錄 A 搬完、寫完兩個測試，`scripts/check.sh` 十項全過；用正式環境的設定跑啟動指令，`/api/health` 回 `{"status":"ok","db":"ok","migration":"0001",...}`，`/docs` 回 404。原本那份清單照搬會起不來（少了 `models.py`、`package-lock.json`、`index.html`、`vitest.config.ts`、`pytest.ini`，`main.tsx` 和 `setup.ts` 會 import 還沒有的登入程式），也沒有 `.gitignore`（`.env` 會被推上去），已經改成附錄 A。
 - 第 3 課：在 `get_session` 的 `yield` 前後、middleware 進出、`/api/health` 函式開頭各加一行 log，用 `uvicorn` 跑、`curl /api/health`，順序是：middleware 進 → `yield` 之前 → 路由函式 → middleware 出 → request 那行 log → **`yield` 之後**。`yield` 之後的收尾在回應送出後才跑（FastAPI 的 `Depends` 預設 `scope="request"`；要在回應前收尾用 `Depends(scope="function")`）。這是「先猜再跑」的好題目，多數人會猜在 middleware 出之前。
 - 第 3 課：`pytest --setup-show` 要加 `-s` 才看得到 log 夾在中間；會多出 `event_loop_policy`、`_asyncio_loop_factory`、`_function_scoped_runner` 這些 pytest-asyncio 自己的 fixture，先說可以略過，看 `clean_database`、`client` 就好。跑 `test_health.py`：看得到路由函式那行，卻看不到 `get_session` 的兩行 log，因為被換成 `get_test_session` 了，正好證明 `dependency_overrides`。只跑 `test_ping.py` 的話本來就不會經過 `get_session`，證明不了（第二次試做發現，所以第 3 課加了 `test_health.py`）。測試裡 `/api/health` 的 `migration` 是 `"unknown"`（測試資料庫用 `create_all` 建表，沒有 `alembic_version`），可以當「先猜再跑」。
@@ -195,3 +203,4 @@
 - v7（2026-12-09）：第 1 課上完，學習者要求這個課程偏重後端與系統設計（前端是強項，自己的 App 用 React Native＋Python，不在這裡管）。前端改成「看得懂、改得動」：第 5、6 課的表單、`authStore`、`useMe`、守門員改成搬過來讀懂（各省 0.5 天），第 7 課的攔截器和 `initializeAuth` 照樣自己寫；功能階段的前端一律 AI 做、學習者 review。系統設計：每課延伸固定一題、新增第 11 課「系統設計基礎」（1 天）、功能 2、3、7、10 各配讀物、求職線加初階系統設計題。登入那段持平（14.5 天），功能那段約省 4～5 天。另外記下第 1 課發現的兩個複製陷阱。
 - v8（2026-12-09）：上第 2 課前在新的容器把第 2～5 課做一次，第 2～4 課結果和 v6 相同。第 5 課照原本的寫法搬不起來：`RegisterForm.tsx` 要 `api/auth`、`api/client`，整個搬會帶進第 7 課才寫的攔截器，改成寫明只搬哪幾段、`zodConfig.ts` 搬回來、`RegisterPage` 先不導到登入頁。另外記下 Argon2id 的預設參數吃 64 MiB（第 5 課的系統設計延伸）、錯誤格式讓 `detail` 保持字串、`email-validator` 要一起裝、索引名字從哪來、`ruff format` 會把 `\"user\"` 改成單引號。
 - v9（2026-12-09）：學習者補充第 0 節第 6 條：試做過、課表內容和要搬的檔案都沒改的課，下一課開始前不用再做一次。第 0 節第 6 條加了怎麼判斷和「最近一次試做」那句。
+- v10（2026-12-09）：第 2 課上到一半，學習者說一直在貼上、驗證。第 1 節第 5 步加一條搬骨架的帶法：原樣搬的每組一個指令、刪減的直接給內容，時間留給要學的地方，該細講的要明說在哪裡講；第 3 節記下上課時發現的坑（貼上的檔案少最後的換行、在錯的資料夾跑 `uv`、檔案位置）。
