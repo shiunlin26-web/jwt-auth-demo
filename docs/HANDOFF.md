@@ -188,7 +188,7 @@
 | 服務 | 用途 | 位置 / 名稱 | 登入方式 |
 | --- | --- | --- | --- |
 | GitHub | 程式碼、CI、branch protection | `shiunlin26-web/jwt-auth-demo`，預設分支 `main`；學習者的 VM 上 clone 在 **`$HOME\Desktop\jwt-auth-demo`**（不是 `setup.ps1` 註解寫的 `$HOME\jwt-auth-demo`，2026-12-09 確認） | 學習者帳號 |
-| GitHub | **練習專案** | `shiunlin26-web/pilipala`（公開，2026-12-09 第 2 課開的），預設分支 `main`；本機 clone 在 `$HOME\pilipala` | 學習者帳號 |
+| GitHub | **練習專案** | `shiunlin26-web/pilipala`（公開，2026-12-09 第 2 課開的），預設分支 `main`；學習者的 VM 上在 **`$HOME\Desktop\pilipala`**（和 jwt-auth-demo 一樣放桌面，2026-12-09 學習者說） | 學習者帳號 |
 | Render | 後端（Docker） | 服務 `jwt-auth-demo-backend`，新加坡區，`render.yaml` 描述；網址 `https://jwt-auth-demo-backend.onrender.com` | GitHub 登入 |
 | Vercel | 前端 | 專案 Root Directory 是 `frontend`；`frontend/vercel.json` 的 `routes` 把 `/api` 轉發到 Render（帶 C5 的秘密標頭），`rewrites` 只做前端頁面的 fallback；環境變數 `ORIGIN_SECRET`（Production、Preview） | GitHub 登入 |
 | Neon | Postgres | **兩個專案**（關卡 10 決定正式與開發分開）：`jwt-auth-demo-prod` 的 `neondb` 給 Render（連線字串填在 Render 的 `DATABASE_URL`，本機不碰）；`jwt-auth-demo` 的 `neondb` 是本機 `DATABASE_URL`、`jwtdemo_test` 是本機 `TEST_DATABASE_URL`（pytest 會清空）。SQL Editor 要先選對專案和資料庫 | GitHub 登入 |
