@@ -177,7 +177,7 @@
 - Neon：開一個新專案給練習用（免費方案 100 個專案）。開發用預設的資料庫，測試另建一個（SQL 編輯器 `CREATE DATABASE practice_test;`，同 `LEARNING.md` 關卡 4）；正式用另一個專案，和關卡 10 第 1 步一樣
 - 不用 `JWT_SECRET`（第 6 課才加）
 - Render 建好後，到 Settings → Build & Deploy 把 Auto-Deploy 改成 **After CI Checks Pass**（新服務預設是 On Commit，CI 紅了也會部署；`HANDOFF.md` 第 5 節第 6 條）
-- 新專案的 `backend/.env` 另存一個檔（不要和 jwt-auth-demo 的混用），每次開機用 `setup.ps1 -EnvFile <那個檔>`
+- 新專案的 `backend/.env` 不要和 jwt-auth-demo 的混用。學習者沒有 USB、也沒有存好的 env 檔（2026-12-09 確認），每次開機新專案的 `setup.ps1` 會問兩個連線字串（開發用、測試用）；要不要另外存一份、用 `-EnvFile` 省掉這步，到那一步再由學習者決定
 - Render 免費的 750 小時是整個 workspace 共用，兩個服務閒置都會休眠，夠用
 - **費用要先說**：Render 的對外流量超過免費額度，有綁付款方式就會收費，學習者的帳號當成有綁（`HANDOFF.md` 第 5 節第 11 條）。第 8 課以前新後端沒有 `origin_secret`，別人可以跳過 Vercel 直接打它。第 2 課部署前先跟學習者講這件事，要不要提早把 `origin_secret.py` 搬過來由他決定
 - 驗收：開 `自己的.vercel.app/api/health`，看到 `"db":"ok"`、`"migration":"0001"`，`version` 是剛推的 commit

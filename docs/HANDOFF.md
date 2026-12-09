@@ -197,7 +197,7 @@
 **環境變數名稱**（值在各平台，永遠不在 git；本機放 `backend/.env`，範本是 `backend/.env.example`）：
 
 - 必填：`DATABASE_URL`（`postgresql+asyncpg://`、Neon 用 `ssl=require`；`setup.ps1` 會把 Neon 原始格式自動轉好）、`JWT_SECRET`（至少 32 字元，`setup.ps1` 自動產生）
-- `ENVIRONMENT`（2026-12 起）：本機、CI、compose、kind 是 `development`；正式環境 `production`（`render.yaml`）。**沒設就當成 `production`**，正式環境的檢查會擋下本機（`DEBUGGING.md`「安裝與啟動」）。`backend/.env.example` 和 `setup.ps1`／`setup.sh` 新建的 `.env` 都有這行；學習者 USB 上的 `jwt.env`（`-EnvFile`）沒有也沒關係，腳本複製後會補。已經存在的 `backend/.env`（例如 Mac 上那份）沒有這行的話，重跑 `setup.sh`／`setup.ps1` 也會補上（其他設定不動）；不跑腳本就自己加一行 `ENVIRONMENT=development`
+- `ENVIRONMENT`（2026-12 起）：本機、CI、compose、kind 是 `development`；正式環境 `production`（`render.yaml`）。**沒設就當成 `production`**，正式環境的檢查會擋下本機（`DEBUGGING.md`「安裝與啟動」）。`backend/.env.example` 和 `setup.ps1`／`setup.sh` 新建的 `.env` 都有這行；用 `-EnvFile` 指定的檔案沒有這行也沒關係，腳本複製後會補（**學習者沒有 USB、也沒有存好的 env 檔**，2026-12-09 確認：每次開機 setup 會問 Neon 的連線字串，他自己貼）。已經存在的 `backend/.env`（例如 Mac 上那份）沒有這行的話，重跑 `setup.sh`／`setup.ps1` 也會補上（其他設定不動）；不跑腳本就自己加一行 `ENVIRONMENT=development`
 - 正式環境另設：`COOKIE_SECURE=true`、`LOG_JSON=true`、`TRUSTED_PROXY_HOPS=2`（這三個和 `ENVIRONMENT`、`OUTBOX_WORKER`、`OUTBOX_POLL_SECONDS`、`MAX_USERS` 都在 `render.yaml`）、`SENTRY_DSN`（Render 手動加）。2026-12 起正式環境 `COOKIE_SECURE=false` 或沒設 `TRUSTED_PROXY_HOPS` 會拒絕啟動（舊版繼續服務）
 - C5（2026-12）：`ORIGIN_SECRET` 在 **Vercel 和 Render 兩邊**設同一個值（不寫在 `render.yaml`，Render 手動加）；`ORIGIN_SECRET_PREVIOUS`（換秘密時放舊的）、`ORIGIN_SECRET_ENFORCE=false`（只觀察）只在啟用或換秘密的過程用，做完拿掉。順序與做法見 `RUNBOOK.md` 4.1
 - 選填：`JWT_ISSUER`、`JWT_AUDIENCE`（access token 的 `iss`、`aud`，預設是本 repo 的名字；練習專案搬過去時改成自己的）；`MAX_USERS`（帳號上限，到了註冊回 503）；`REFRESH_TOKEN_CLEANUP`（定期清過期的 refresh token，預設開，測試裡關掉）
