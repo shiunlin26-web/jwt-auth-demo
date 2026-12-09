@@ -187,7 +187,7 @@
 
 | 服務 | 用途 | 位置 / 名稱 | 登入方式 |
 | --- | --- | --- | --- |
-| GitHub | 程式碼、CI、branch protection | `shiunlin26-web/jwt-auth-demo`，預設分支 `main` | 學習者帳號 |
+| GitHub | 程式碼、CI、branch protection | `shiunlin26-web/jwt-auth-demo`，預設分支 `main`；學習者的 VM 上 clone 在 **`$HOME\Desktop\jwt-auth-demo`**（不是 `setup.ps1` 註解寫的 `$HOME\jwt-auth-demo`，2026-12-09 確認） | 學習者帳號 |
 | GitHub | **練習專案** | `shiunlin26-web/pilipala`（公開，2026-12-09 第 2 課開的），預設分支 `main`；本機 clone 在 `$HOME\pilipala` | 學習者帳號 |
 | Render | 後端（Docker） | 服務 `jwt-auth-demo-backend`，新加坡區，`render.yaml` 描述；網址 `https://jwt-auth-demo-backend.onrender.com` | GitHub 登入 |
 | Vercel | 前端 | 專案 Root Directory 是 `frontend`；`frontend/vercel.json` 的 `routes` 把 `/api` 轉發到 Render（帶 C5 的秘密標頭），`rewrites` 只做前端頁面的 fallback；環境變數 `ORIGIN_SECRET`（Production、Preview） | GitHub 登入 |
