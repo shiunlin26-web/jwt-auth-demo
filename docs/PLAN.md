@@ -32,7 +32,7 @@
 ## 4. 後來推翻或改掉的
 
 - 「刻意不碰 Kubernetes、docker compose、Tailwind、Zod、Vitest、slowapi」：Tailwind、Zod、Vitest、slowapi 做成關卡 14～17（學習者要求程式碼要專業水準）；compose、Kubernetes、訊息佇列做在 `infra/`、只在 CI 和 Mac 跑（`PLAN-INFRA.md` 第 0 節）。仍然不碰的清單在 `ARCHITECTURE.md` 第 3 節、`HANDOFF.md` 第 5 節第 7 條。
-- 題目「待辦含分類」：2026-10-15 改為學習者自己決定；2026-10-27 從三個候選裡選了記帳本（`PLAN-FULLSTACK.md` 第 6 節）。
+- 題目「待辦含分類」：2026-10-15 改為學習者自己決定；2026-12-09 決定要動工前再定（`PLAN-FULLSTACK.md` 第 6 節）。
 - Codespaces、docker compose 列為「20 天後再玩」：compose 成了關卡 21，Codespaces 有了 Mac 之後不需要。
 - 20 天時程：第 1～7 天的內容（關卡 9～12）在第 3 天前做完；之後由 `HANDOFF.md`、`PLAN-INFRA.md`、`PLAN-FULLSTACK.md` 接手。
 - 「本 repo 是私有」：2026-10-22 公開（`PLAN-INFRA.md` 第 7 節）。
