@@ -11,7 +11,7 @@
 3. **第 1 課開頭先聊 11 月為什麼停**，找出會讓這次再停的原因，先處理。
 4. **複習清單放在練習 repo 的 `QUESTIONS.md`**（VM 每次開機會清空，放 repo 才留得住）。第 1 課時還沒有練習 repo：沒過的題目先記在 `HANDOFF.md` 第 2 節「走到哪」那句後面，第 2 課開 repo 時放進去。
 5. **「改壞再修」怎麼做**：家教在對話裡給一段 patch（帶的人只讀、不推，`HANDOFF.md` 第 5 節第 14 條）。學習者在練習 repo 開 `drill/課號` 分支，不先看內容直接 `git apply`，只靠錯誤訊息、log、測試找原因、修好，最後刪掉分支。
-6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把這課和後面 2～3 課在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現。第 1～4 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
+6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把這課和後面 2～3 課在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現。第 1～5 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
 
 ## 1. 每一課的流程
 
@@ -51,7 +51,7 @@
 | 2 | **骨架上線**：開新 repo、建 Neon 資料庫、打通 Render＋Vercel，這課結束就有自己的網址。後端只有 `/api/ping`、`/api/health`（會確認資料庫連得上），前端一頁。講「為什麼前後端要看起來像同一個網站」。CI 紅了怎麼看 Actions 的 log 修 | **搬**：附錄 A（每個檔案留什麼、拿掉什麼；不是 `CHAIN.md` 附錄 A，那份是整套搬）。**自己寫**：一個空的初始遷移、後端一個測試（`/api/ping` 回 200）、前端一個測試（首頁有標題）。沒有測試的話，`pytest` 和 `vitest` 會失敗、CI 會紅，Render 就不會部署。**部署**：照 `docs/LEARNING.md` 關卡 10「開始前（一次性）：把它部署上去」第 1～5 步，不同的地方在附錄 A 最後；同站的道理是同一關的觀念 1 | 2 |
 | 3 | **給 JS/TS 的人的 Python＋FastAPI 的請求怎麼走**：Python 速查；在新專案用 `uvicorn` 跑起來、`curl` 打，看 `Depends` 和 `yield` 的執行順序（在 `get_session` 的 `yield` 前後、middleware 進出各印一行 log）；`pytest --setup-show` 看測試的準備順序。測試時 `get_session` 會被換成測試用的版本，所以看 `Depends` 要用 `uvicorn`＋`curl`，不是 pytest | `docs/LEARNING.md` 最後面的「Python 速查」（約第 4720 行）；**自己寫**：`tests/test_health.py`（打 `/api/health`，`db` 是 `ok`。`/api/ping` 沒用到 `get_session`，只有它看不出 `dependency_overrides`）；**讀懂**：`backend/database.py`、`backend/main.py` 的 middleware、`backend/tests/conftest.py` 的 `dependency_overrides` | 1 |
 | 4 | **把資料存起來**：資料表、Alembic 遷移；在 Neon 的 SQL 編輯器塞幾筆資料、手寫 `SELECT`、`WHERE`。`EXPLAIN` 在功能 2（要先灌大量資料才看得到索引） | **自己寫**：`models.py` 的 `User`、遷移；conftest 加回 TRUNCATE（要寫 `"user"`，見表格下面）；**參考寫法**：`docs/labs/18-sql.sql`（它用的是本 repo 的表，只看語法） | 1 |
-| 5 | **註冊（前後端一起）**：密碼雜湊（新專案直接用 Argon2id，和本 repo 的 bcrypt 比較；`HANDOFF.md` 第 2 節的 C2）、輸入檢查、固定格式的錯誤碼（C3 的一半）；前端註冊表單（搬過來接上） | **自己寫**：register 端點、雜湊、`schemas.py`、後端測試；**參考**：`backend/routes/auth.py` 的 register、`backend/security.py`；**搬＋讀懂、接上自己的 API**：`RegisterForm.tsx`、`schemas/auth.ts`、它們的測試 | 1 |
+| 5 | **註冊（前後端一起）**：密碼雜湊（新專案直接用 Argon2id，和本 repo 的 bcrypt 比較；`HANDOFF.md` 第 2 節的 C2）、輸入檢查、固定格式的錯誤碼（C3 的一半）；前端註冊表單（搬過來接上） | **自己寫**：register 端點、雜湊、`schemas.py`、後端測試；**參考**：`backend/routes/auth.py` 的 register、`backend/security.py`；**搬＋讀懂、接上自己的 API**：`RegisterForm.tsx`、`schemas/auth.ts`、`schemas/zodConfig.ts`、它們的測試；`api/client.ts` 只搬幾段、`api/auth.ts` 只寫 `register`（見表格下面） | 1 |
 | 6 | **登入與受保護頁面（前後端一起）**：確認密碼、發短效通行證（JWT）、`/api/me`；前端存通行證、用 TanStack Query 拿 `/me`、守門員（前端搬過來讀懂）。**先只用短效通行證：重新整理就會被登出，這是預期的，第 7 課解決** | **自己寫**：login、`create_access_token`、`dependencies.py` 的 `get_current_user`、`routes/users.py`、後端測試；**搬＋讀懂**：`authStore.ts`、`useMe.ts`、`LoginForm.tsx`、`RequireAuth.tsx` | 1 |
 | 7 | **通行證過期自動換**：換證票的資料表與遷移、HttpOnly cookie、`/refresh`、前端攔截器（401 → 換證 → 重送）、App 啟動時用 cookie 換通行證（重新整理就不會登出了）、後端冷啟動時的畫面；範圍只做單一分頁 | **自己寫**：`refreshtoken` 表、`/refresh` 基本版、`client.ts` 基本攔截器、`authService.ts` 的 `initializeAuth`；**搬**：`ServerUnreachable.tsx`；**讀懂**：single-flight 和跨分頁的 `navigator.locks`（`frontend/src/api/client.ts` 第 41～101 行）、`refresh.test.ts` | 2.5 |
 | 8 | **登出與進階防護（讀懂＋跑測試＋改壞）**：登出（清 cookie、清 Query 快取）、登出所有裝置（`token_version`）、換證票輪換與重用偵測、限制登入次數。**課的最後把這些程式連同測試搬進新專案**，跨分頁鎖也一起搬，不然兩個分頁同時換證會讓整次登入作廢 | **自己寫**：logout；**讀懂、改壞、修好，再搬進新專案**：`routes/auth.py` 的 refresh／logout-all、`rate_limit.py`、`client.ts` 的跨分頁鎖、`origin_secret.py`（只收經過 Vercel 的請求）；搬的時候把換證與撤銷抽成 `auth/service.py`（C4） | 1.5 |
@@ -60,18 +60,23 @@
 | 11 | **系統設計基礎**（2026-12-09 加）：伺服器為什麼要「不記狀態」（接第 1 課延伸的 session 與 JWT）、資料庫為什麼常是瓶頸（索引、連線池、讀寫分離）、快取、佇列、限流。最後一題設計練習（例如縮網址服務或通知系統）：學習者先畫方塊和箭頭、說每個選擇換到什麼付出什麼，家教再對照 | **讀懂**：`docs/ARCHITECTURE.md` 第 1 節（四條路徑）、第 7 節（被大量請求打時的六層防護）；設計題本 repo 沒有，家教在對話裡出 | 1 |
 | 結業 | **登入的獨立檢查**：在自己的新專案加「改密碼」（後端＋前端＋測試），3 小時內。可以查文件、問 AI 名詞；不能叫 AI 寫程式、不能看本 repo 的 change-password。**及格**：舊密碼錯回 400；成功後舊的通行證失效；測試全綠；表單有錯誤訊息 | — | 0.5 |
 
-**第 1～4 課試做時發現、家教要先知道的事**（2026-12-09 在雲端容器照這份做過兩次，第二次在上第 1 課前，結果相同；FastAPI 0.166、SQLModel 0.0.50、pytest-asyncio 1.5、Postgres 16）
+**第 1～5 課試做時發現、家教要先知道的事**（2026-12-09 在雲端容器照這份做過三次：上第 1 課前兩次（第 1～4 課）、上第 2 課前一次（第 2～5 課），第 2～4 課三次結果相同；FastAPI 0.166、SQLModel 0.0.50、pytest-asyncio 1.5、pwdlib 0.4.2、Postgres 16；React 19.3、zod 4.6、axios 1.21）
 - 第 1 課（上課時發現）：不要在對話裡給學習者長的 token、密鑰叫他複製：聊天畫面可能把它遮成 `•••`（U+2022），貼進 Console 變成一串圓點。要他從自己的瀏覽器複製；DevTools 的 Response 裡連點兩下選 token 會在第一個 `.` 斷開（只選到 header），用請求列的右鍵 → Copy → Copy response。看 cookie 的屬性用 Application → Cookies；`document.cookie` 印空字串有 HttpOnly 和 Path 兩個原因，真正擋 XSS 的是 HttpOnly。
 - 第 2 課：照附錄 A 搬完、寫完兩個測試，`scripts/check.sh` 十項全過；用正式環境的設定跑啟動指令，`/api/health` 回 `{"status":"ok","db":"ok","migration":"0001",...}`，`/docs` 回 404。原本那份清單照搬會起不來（少了 `models.py`、`package-lock.json`、`index.html`、`vitest.config.ts`、`pytest.ini`，`main.tsx` 和 `setup.ts` 會 import 還沒有的登入程式），也沒有 `.gitignore`（`.env` 會被推上去），已經改成附錄 A。
 - 第 3 課：在 `get_session` 的 `yield` 前後、middleware 進出、`/api/health` 函式開頭各加一行 log，用 `uvicorn` 跑、`curl /api/health`，順序是：middleware 進 → `yield` 之前 → 路由函式 → middleware 出 → request 那行 log → **`yield` 之後**。`yield` 之後的收尾在回應送出後才跑（FastAPI 的 `Depends` 預設 `scope="request"`；要在回應前收尾用 `Depends(scope="function")`）。這是「先猜再跑」的好題目，多數人會猜在 middleware 出之前。
 - 第 3 課：`pytest --setup-show` 要加 `-s` 才看得到 log 夾在中間；會多出 `event_loop_policy`、`_asyncio_loop_factory`、`_function_scoped_runner` 這些 pytest-asyncio 自己的 fixture，先說可以略過，看 `clean_database`、`client` 就好。跑 `test_health.py`：看得到路由函式那行，卻看不到 `get_session` 的兩行 log，因為被換成 `get_test_session` 了，正好證明 `dependency_overrides`。只跑 `test_ping.py` 的話本來就不會經過 `get_session`，證明不了（第二次試做發現，所以第 3 課加了 `test_health.py`）。測試裡 `/api/health` 的 `migration` 是 `"unknown"`（測試資料庫用 `create_all` 建表，沒有 `alembic_version`），可以當「先猜再跑」。
 - 第 4 課：`user` 是 Postgres 的保留字，兩個地方會出事、一個不用擔心：
-  - conftest 寫 `TRUNCATE TABLE user ...` 是語法錯誤，要寫 `TRUNCATE TABLE "user" ...`（conftest 也要 `from sqlalchemy import text`）
+  - conftest 寫 `TRUNCATE TABLE user ...` 是語法錯誤，要寫 `TRUNCATE TABLE "user" ...`（conftest 也要 `from sqlalchemy import text`）。字串裡有雙引號，寫成 `"TRUNCATE TABLE \"user\" ..."` 的話 `ruff format` 會自己改成單引號包住（`'TRUNCATE TABLE "user" ...'`），CI 的格式檢查看的是改完的樣子
   - 在 SQL 編輯器打 `SELECT * FROM user;` **不會報錯**，回的是目前登入資料庫的帳號名（Neon 上是 `neondb_owner` 這類），不是資料表；要寫 `"user"`。適合當「先猜再跑」
   - `alembic revision --autogenerate` 會自己加引號，遷移檔沒問題
-- 第 4 課：手寫的 `INSERT` 失敗（例如上面的 not-null）也會用掉一個 id：接著成功的那筆 id 是 2 不是 1。可以順勢講「id 不保證連續，不要拿它算筆數」。
+- 第 4 課：手寫的 `INSERT` 失敗（例如上面的 not-null，或 email 重複）也會用掉一個 id：接著成功的那筆 id 是 2 不是 1。可以順勢講「id 不保證連續，不要拿它算筆數」。
+- 第 4 課：email 重複的錯誤訊息是 `duplicate key value violates unique constraint "ix_user_email"`。這個名字是 `Field(unique=True, index=True)` 讓 SQLAlchemy 照「`ix_` + 表名 + 欄位」取的，遷移檔的 `op.f('ix_user_email')`、`\d "user"` 的 Indexes 都看得到（學習者以前卡過「索引名字從哪來」，`HANDOFF.md` 第 1 節）。
 - 第 4 課：`created_at` 用 `default_factory` 的話，預設值只在 Python 這邊產生，資料庫沒有預設值。在 SQL 編輯器手寫 `INSERT` 不給 `created_at` 會失敗（not-null）：要嘛自己給 `now()`，要嘛順勢講「程式端預設」和「資料庫端預設（`server_default`）」的差別。`docs/labs/18-sql.sql` 的 `INSERT` 有給，可以當語法參考。
-- 第 5 課先看了一項：`pwdlib[argon2]` 在 Windows、Mac 都有現成的安裝檔，裝得起來，雜湊與驗證正常。
+- 第 5 課：`pwdlib[argon2]` 在 Windows、Mac 都有現成的安裝檔，裝得起來，雜湊與驗證正常。要一起 `uv add "pwdlib[argon2]" email-validator`：`EmailStr` 要 `email-validator`，沒裝的話載入 `schemas.py` 就報錯。
+- 第 5 課：`PasswordHash.recommended()` 是 Argon2id，參數 `m=65536,t=3,p=4`（存下來的字串開頭寫著），每次雜湊用 64 MiB 記憶體，雲端容器 4 核約 50 毫秒。Render 免費方案 512 MB、CPU 很少，同時幾個人註冊或登入記憶體就吃緊：適合當這課的系統設計延伸（OWASP 的最低建議是 19 MiB、`t=2`、`p=1`；參數改了之後，舊的雜湊在登入成功時用 pwdlib 的 `verify_and_update` 換成新參數，就是 C2 的「重新雜湊」）。和 bcrypt 一樣要 `asyncio.to_thread`，不然卡住 event loop。
+- 第 5 課錯誤格式：讓 `detail` 保持字串、另外加 `code`（例如 `{"detail": "這個 Email 已經註冊過", "code": "EMAIL_TAKEN"}`，一個自訂例外加一個 exception handler），前端的 `getErrorMessage` 不用改。`detail` 改成物件的話表單只會顯示「發生未知錯誤」（`formatDetail` 只認字串和陣列），可以當「先猜再跑」。業界另一種是 RFC 9457 的 problem details（`type`、`title`、`status`、`detail`），講一句就好。
+- 第 5 課前端：`RegisterForm.tsx` import 了 `api/auth` 和 `api/client`，整個搬會帶進 `authStore` 和攔截器（第 7 課自己寫）。所以 `api/client.ts` 只搬 `API_URL`、`publicApi`、`getErrorMessage`、`formatDetail`，逾時直接寫 `AUTH_REQUEST_TIMEOUT_MS = 130_000`（為什麼是 130 秒，看本 repo `client.ts` 那段註解）；`api/auth.ts` 只寫 `User` 型別（照自己的 `UserRead`）和 `register`。`schemas/zodConfig.ts` 搬回來、放 `main.tsx` 第一行 import（第 2 課拿掉的；沒有它，正式環境的 CSP 會讓 Console 出現紅字）。本 repo 的 `RegisterPage.tsx` 成功後導到 `/login`，這時還沒有登入頁，先改成顯示「註冊成功」；router 加 `/register`。`RegisterForm.test.tsx` 只測表單檢查、不打 API，不用 MSW。照這樣做完 lint、typecheck、build 和 11 個測試都過；用瀏覽器（Vite 代理到本機後端）註冊同一個 email 兩次，第一次成功、第二次顯示「註冊失敗：這個 Email 已經註冊過」。
+- 第 5 課測試：要在測試裡看資料庫那一列（例如確認存的是 `$argon2id$` 開頭），把本 repo conftest 的 `db` fixture 搬回來（附錄 A 拿掉的）。
 
 ## 4. 第二段：練習專案的功能（約 24～30 天，約 5～6 週）
 
@@ -140,7 +145,7 @@
 
 ## 附錄 A：第 2 課的骨架（搬，搬的時候講它是什麼）
 
-2026-12-09 照這份做過兩次：本機跑完 `scripts/check.sh` 十項全過、hook 的測試 46 個全過、正式環境的設定起得來。jwt-auth-demo 之後改了這些檔案，上第 2 課前再試做一次（第 0 節第 6 條）。路徑都是相對於 jwt-auth-demo 的根目錄；新 repo 用一樣的資料夾結構。
+2026-12-09 照這份做過三次：本機跑完 `scripts/check.sh` 十項全過、hook 的測試 46 個全過、正式環境的設定起得來。jwt-auth-demo 之後改了這些檔案，上第 2 課前再試做一次（第 0 節第 6 條）。路徑都是相對於 jwt-auth-demo 的根目錄；新 repo 用一樣的資料夾結構。
 
 **後端（`backend/`）**
 - 原樣搬：`alembic.ini`、`migrations/env.py`、`migrations/script.py.mako`、`database.py`、`logging_config.py`、`security_headers.py`、`Dockerfile`、`.dockerignore`、`.python-version`、`pytest.ini`
@@ -188,3 +193,4 @@
 - v5（2026-12-09）：學習者要求上課前先確認這課和後面 2～3 課跑得通。家教照這份把第 1～4 課實際做了一次：原本的骨架清單照搬會起不來，改成附錄 A（每個檔案留什麼、拿掉什麼）；第 3、4 課會看到的結果和 `"user"` 保留字的坑寫在第 3 節表格下面；第 0 節加第 6 條「上課前先試做」。
 - v6（2026-12-09）：上第 1 課前在新的容器把第 1～4 課再做一次，結果和 v5 相同。補了三處：第 3 課自己多寫 `test_health.py`（只有 `test_ping.py` 證明不了 `dependency_overrides`）；第 1 課還沒有練習 repo，沒過的題目先記在 `HANDOFF.md`；附錄 A 改成只有 `setup.ps1` 的註解要換（連資料夾名；`setup.sh` 沒寫死 repo）。第 4 課多記一個先猜再跑的題目（失敗的 `INSERT` 也用掉 id）。
 - v7（2026-12-09）：第 1 課上完，學習者要求這個課程偏重後端與系統設計（前端是強項，自己的 App 用 React Native＋Python，不在這裡管）。前端改成「看得懂、改得動」：第 5、6 課的表單、`authStore`、`useMe`、守門員改成搬過來讀懂（各省 0.5 天），第 7 課的攔截器和 `initializeAuth` 照樣自己寫；功能階段的前端一律 AI 做、學習者 review。系統設計：每課延伸固定一題、新增第 11 課「系統設計基礎」（1 天）、功能 2、3、7、10 各配讀物、求職線加初階系統設計題。登入那段持平（14.5 天），功能那段約省 4～5 天。另外記下第 1 課發現的兩個複製陷阱。
+- v8（2026-12-09）：上第 2 課前在新的容器把第 2～5 課做一次，第 2～4 課結果和 v6 相同。第 5 課照原本的寫法搬不起來：`RegisterForm.tsx` 要 `api/auth`、`api/client`，整個搬會帶進第 7 課才寫的攔截器，改成寫明只搬哪幾段、`zodConfig.ts` 搬回來、`RegisterPage` 先不導到登入頁。另外記下 Argon2id 的預設參數吃 64 MiB（第 5 課的系統設計延伸）、錯誤格式讓 `detail` 保持字串、`email-validator` 要一起裝、索引名字從哪來、`ruff format` 會把 `\"user\"` 改成單引號。
