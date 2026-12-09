@@ -1,8 +1,8 @@
 # PLAN-FULLSTACK.md：轉全端的最小路線、差距清單、和 AI 合作的循環
 
-> 狀態：v2.2（2026-11-05）。**2026-12-07 練習專案重開**：改用學法 C（骨架搬、核心自己寫）、切成區塊一塊一塊帶，舊的 `ledger` 已在 12-08 刪除；現在的進度與做法看 `HANDOFF.md` 第 2 節「2026-12 重新開始」。下面第 1 節第 2 步「搬模板」、第 5 節的 `ledger` 進度是那之前的計畫與紀錄。接在 `PLAN.md`（關卡 0～20）、`PLAN-INFRA.md`（關卡 21～25）之後的第三份計畫。
+> 狀態：v2.2（2026-11-05）。**2026-12-07 練習專案重開**：改用學法 C（骨架搬、核心自己寫），2026-12-09 起一課一課帶；舊的練習專案 `ledger` 已在 12-08 刪除。現在的進度與做法看 `HANDOFF.md` 第 2 節「2026-12 重新開始」。下面第 1 節第 2 步「搬模板」是那之前的計畫。接在 `PLAN.md`（關卡 0～20）、`PLAN-INFRA.md`（關卡 21～25）之後的第三份計畫。
 > v1 把 26 項差距全部列出來，學習者看了覺得太多太雜。v2 的改法：**第 1 節先講只有哪幾步是必須先走的（含時間估計）**，第 2 節的清單只是目錄，每一列標「先走／可晚／選配」；「必須但可以晚走」的東西不另開關卡，直接當練習專案的功能做。
-> 讀法：第 1 節五分鐘；第 2 節是目錄，查用；第 3 節是帶每一項的規矩；第 4 節是和 AI 合作的固定循環（學習者的最終目標）；第 5 節是進度；第 6 節是題目與功能 1～3 的使用者故事草稿。
+> 讀法：第 1 節五分鐘；第 2 節是目錄，查用；第 3 節是帶每一項的規矩；第 4 節是和 AI 合作的固定循環（學習者的最終目標）；第 5 節是大方向的進度（練習專案走到哪記在 `HANDOFF.md` 第 2 節）；第 6 節是題目與功能 1～3 的使用者故事草稿。
 > 這份文件不取代 `HANDOFF.md`：學習者是誰、帶法、已經定的事都在那裡。這裡只管「接下來做什麼、為什麼、照什麼順序、要多久」。
 
 ## 0. 排法的前提
@@ -117,7 +117,7 @@
 >
 > 卡住：用 `HANDOFF.md` 第 8 節「壞掉了」那則（先查 `DEBUGGING.md`、分段確認、先講根本原因再修、修好加進 `DEBUGGING.md`），不另寫一份。
 
-**他一定要自己做、不能交給 AI 的事**：寫需求、看懂計畫、review、寫 commit 訊息並 commit、驗收、決定取捨、決定付費、按下合併。這八件事就是「能自己規劃並與 AI 合作完成新專案」的定義。
+**他一定要自己做、不能交給 AI 的事**：寫需求、看懂計畫、review、commit（訊息 2026-11-05 起由帶的人給，`HANDOFF.md` 第 5 節第 14 條）、驗收、決定取捨、決定付費、按下合併。這八件事就是「能自己規劃並與 AI 合作完成新專案」的定義。
 
 ## 5. 進度（每做完一步就改）
 
@@ -125,62 +125,11 @@
 | --- | --- | --- | --- |
 | 1 重帶剩下的關卡 | **已做**（2026-11-05） | | 關卡 0～20 帶完；21～24 留到第 5 步 |
 | 1' 備份還原演練 | **已做**（2026-10-28） | | 照 `RUNBOOK.md` 第 6 節做完九步：還原成功、Render 沒動；清演練帳號要先「登出所有裝置」（第 9 步已補） |
-| 2 練習專案 v1 環 1～6 | **重開**（2026-11-05 開始；2026-12-07 決定重開，舊 repo 12-08 刪除） | | 新的進度看 `HANDOFF.md` 第 2 節「2026-12 重新開始」。下面是舊 repo `shiunlin26-web/ledger`（已刪除）的紀錄：環 1 和環 2 合併成「一塊一塊搬模板」，八塊的表和走到哪在下面 5.1 |
+| 2 練習專案 v1 環 1～6 | **重開**（2026-11-05 開始；2026-12-07 決定重開，舊 repo 12-08 刪除） | | 新的進度看 `HANDOFF.md` 第 2 節「2026-12 重新開始」。舊的搬模板紀錄 2026-12-09 從這份文件刪掉了，還有用的坑搬進 `DEBUGGING.md`、`HANDOFF.md` 第 5 節第 14 條；原文在 git 歷史（PR #153 合併時的版本） |
 | 3 練習專案 v1 功能 1～3 | 待做 | | 功能 2 起 AI 當 reviewer |
 | 4 練習專案 v2 功能 4～8 | 待做 | | 角色 → 忘記密碼 → OAuth → 上傳 → Redis；⚠️ 的先講 |
 | 5 關卡 21～24 VM 路線 | 待做 | | 半天 |
 | 之後：雲、22-C、Mac 動手 | 待做 | | 看需要 |
-
-### 5.1 搬模板的八塊（環 1 + 環 2，2026-11-05 學習者決定的帶法）
-
-> 這一節是已刪除的 `ledger` 的紀錄，留作歷史（踩過的坑仍然有用）。2026-12 起的新練習專案照 `HANDOFF.md` 第 2 節的學法 C 和區塊做，不照這張表。
-
-學習者的要求：**新專案是獨立的，模板一塊一塊搬，每塊搬完跑一個指令證明它會動、講那塊是什麼，再搬下一塊**；不是 AI 一次倒六十個檔案。每塊一個 commit，**commit 訊息由帶的人給完整指令，學習者自己 commit 和 push**（他 2026-11-05 明說「你幫我想訊息，不要給我想」，這條蓋過第 4 節「他寫 commit 訊息」）。複製用 PowerShell 的 `Copy-Item`，來源是 VM 上的 `C:\Users\sandbox\Desktop\jwt-auth-demo`，`ledger` 在 `C:\Users\sandbox\Desktop\ledger`。**jwt-auth-demo 只在搬家這幾天需要在 VM 上**，第 7 塊搬完之後每次開機只 clone `ledger`。`scripts/` 2026-11-06 從第 7 塊提前到第 5 塊之後（5'）：`setup.ps1` 第 1 步讀 `frontend/.nvmrc`、第 5 步 `npm ci`，前端搬完才跑得動。在 5' 之前，新 VM 由帶的人給一段手動指令（沒有 uv 才裝、git 身分、`uv sync`、建 `.env`：只問 `DATABASE_URL`，`TEST_DATABASE_URL` 由它把資料庫名換成 `ledger_test`；印 `.env` 時遮密碼，最後 `uv run alembic current` 要是 `0001 (head)`）。**提醒他不要貼 `Read-Host` 那一行**，那行會顯示原始網址含密碼。搬的內容照 `CHAIN.md` 附錄 A，一個檔案都不改（要改的只有附錄 A 標出來的那幾處）。帶做時每塊先說檔案是什麼、搬過來改什麼，複製完先講再往下，學習者要求「看完再往下」。
-
-| 塊 | 搬什麼 | 證明它會動 | 狀態 |
-| --- | --- | --- | --- |
-| 0 | Neon 專案 `ledger`（Singapore、pooler 連線字串）+ SQL Editor `CREATE DATABASE ledger_test` | 拿到連線字串 | ✅ 2026-11-05 |
-| 1 | `backend/pyproject.toml`（`name` 改 `ledger-backend`、`description` 改）、`uv.lock`、`.python-version`、根目錄 `.gitignore` | `uv sync` → `Installed 71 packages` | ✅ commit 9e39d36 |
-| 2 | 後端程式本體 16 個檔：`config.py`、`database.py`、`logging_config.py`、`.env.example`、`models.py`、`schemas.py`、`security.py`、`dependencies.py`、`rate_limit.py`、`main.py`、`metrics.py`、`tracing.py`、`outbox.py`、`routes/` 三個；`backend/.env` 填 `DATABASE_URL`、`JWT_SECRET`、`TEST_DATABASE_URL`（`ledger_test`） | `uv run uvicorn main:app --reload --port 8000`；`curl.exe` 打 `/api/ping` 回 `{"message":"pong"}`、`/api/health` 回 `db: ok`、`migration: unknown`；`git status` 看不到 `.env` | ✅ commit 281fde6；修正 commit afc6986（VM 上的 jwt-auth-demo 比 main 舊、少 PR #115，`schemas.py`、`dependencies.py`、`main.py`、`routes/auth.py` 四個 `git pull` 後重抄） |
-| 3 | `alembic.ini`、`migrations/env.py`、`migrations/script.py.mako`（**不搬** `versions/`） | `uv run alembic revision --autogenerate --rev-id 0001 -m "init"`（Detected added table 四次、added index 五次，`versions/` 由 Alembic 自己建）→ `upgrade head` → `alembic check`（前面多兩行 `Detected sequence ... assuming SERIAL and omitting` 不是錯，最後一行 `No new upgrade operations detected.`）→ `/api/health` 的 `migration` 變 `0001` | ✅ commit 7ba2ab3（訊息開頭標 `環 2：`，遷移是環 2 的驗收） |
-| 4 | `tests/` 整個資料夾、`pytest.ini` | `uv run pytest -q` → `70 passed`（PR #115 加了 3 個；連 Neon 約 5 分鐘） | ✅ commit cfffacd（2026-11-06 第一次跑出 70 passed 但沒 commit 就換 VM、檔案遺失；11-09 重抄，11 個檔與模板逐字相同，沒重跑測試） |
-| 5 | `frontend/`：`package.json`（`name` 改）、lock、`.nvmrc`、設定檔、`index.html`（`<title>`）、`src/` 全部、`public/`、`vercel.json`（`destination` 改成 `ledger-backend.onrender.com`，第 7 塊 `render.yaml` 的 `name` 要對上） | `npm ci`（`added 371 packages`；`10 moderate` 全在 eslint 工具鏈，`npm audit --omit=dev` 是 0，**不要** `audit fix --force`）；`npm run dev`；瀏覽器開 `localhost:5173/api/health` 看到 `"migration":"0001"`（模板沒有打 health 的按鈕）；畫面註冊、登入，Network 依序 `refresh 401`（還沒登入，正常）、`register 201`、`login 200`、`me 200`，`login` 的 Request Headers 有 `host: localhost:5173`、`sec-fetch-site: same-origin` | ✅ commit 0d9fae9（39 個檔；另把 `src/app/AppLayout.tsx` 第 38 行導覽列標題改成 `Ledger`，學習者要求，附錄 A 沒列、沒有測試依賴這段字） |
-| 5' | `scripts/`（`setup.ps1` 第 8～9 行 clone 網址與資料夾名改 `ledger`）、`.gitattributes`（讓 `*.ps1`、`*.sh` 存成 LF）、`.vscode/settings.json`（VS Code 新終端機的 PATH，2026-11-09 補：附錄 A 原本漏列）。2026-11-06 從第 7 塊提前。改 `setup.ps1` 要保留 UTF-8 BOM（`WriteAllText` 第三個參數 `New-Object System.Text.UTF8Encoding $true`），不然 PowerShell 5.1 讀中文會亂碼 | 新 VM：clone `ledger` → `powershell -ExecutionPolicy Bypass -File ...\ledger\scripts\setup.ps1 -SkipTests` 跑到印出「完成」 | ✅ commit b186261。第一次跑在 PATH 太舊的視窗（系統 PATH 有 `Program Files\Git\cmd`、視窗沒有），`setup.ps1` 找不到 git 就下載 MinGit 到 `.local\git`，接著 `git pull` 回 1；git 自己的錯誤訊息沒留下，之後兩份 git 都重現不出（`git pull` 在 fetch 失敗時回 1，推測是那次下載沒成功）。把終端機程式整個關掉重開後跑到「完成」。**跑 `setup.ps1` 前先確認 `(Get-Command git).Source` 有東西** |
-| 6 | `src/test/`、三個 `*.test.ts(x)` | `npm test` → `11 passed`（MSW 假後端、不連網路，VM 約 10 秒，`environment 60%` 是在建 jsdom） | ✅ commit 2dcb2eb。**commit 訊息被弄髒**：git 收到的訊息後面多了 `"; git push } else { "STOP: ...` 這段指令原文（push 本身有跑）。ledger 前面 281fde6、afc6986、cfffacd 也有多出 `"` 的情形，7ba2ab3、0d9fae9、b186261 正常，原因沒查到；之後給 commit 指令改成先 `$m = '訊息'`（單引號、自己一行）再 `git commit -m $m`，讓訊息只當一個變數傳進去 |
-| 7 | `.github/workflows/ci.yml`、`dependabot.yml`、`codeql.yml`、`audit.yml`、`.editorconfig`、`backend/Dockerfile`、`.dockerignore`、`render.yaml`（`name` 改 `ledger-backend`）、`docs/DEBUGGING.md`、`docs/RUNBOOK.md`、`README.md`（自己寫，含「每次開機」兩行） | push 後 Actions 的 CI 綠 | ✅ 分兩半：**7a** 設定檔 commit 6754383（另把 `ci.yml` 的 `jwtdemo_test`、`jwt-backend` 改成 `ledger_test`、`ledger-backend`，學習者要 ledger 像獨立專案），CI #14 起 backend、frontend 綠；**7b** `DEBUGGING.md`、`RUNBOOK.md` 由帶的人精簡成 ledger 版（拿掉關卡欄、jwt-auth-demo 網址、基礎設施、教學演練表，加上 ledger 踩到的坑），學習者看過貼上，commit e6decac。README 提前在 11-10 做（6085901、32d391c），同樣由帶的人起草、精簡、以獨立專案角度寫。`deploy.yml`、`infra.yml` 沒搬。dependabot.yml 一推上去 Dependabot 就開了 6 個 PR（#1～#6，#6 TypeScript 7 的 frontend 紅），**刻意先不合**，排在驗收之後另外處理 |
-| 驗收 | 環 1 的四條 + 環 2 的五條（`CHAIN.md`）一起驗。注意：模板的 `/api/ping` 不查資料庫，查的是 `/api/health`，環 1 第 1 條看 `health`；環 1 第 4 條「連線字串改錯啟動就失敗」在模板只對**缺** `DATABASE_URL` 成立（pydantic 驗必填），密碼錯要到 `/api/health` 才看得到 `db: error` | 當場驗：環 1-1（`5173/api/health` 的 `db: ok`）、環 1-2（`host: localhost:5173`、`same-origin`）、環 1-3（`git check-ignore`）、環 2-4（`70 passed`、`alembic check`、CI 綠）| ✅ 2026-11-10。環 1-4、環 2-1、2-2、2-3、2-5 學習者選擇跳過：程式與模板逐字相同、jwt-auth-demo 關卡 1、2、7、8、19 練過、各有自動測試（`test_auth.py`、`RequireAuth.test.tsx`、`client.test.ts`）；環 1-4 帶的人用 ledger 的程式模擬過（`database_url  Field required`）。（`ledger` 停在這裡，2026-12-08 刪除） |
-
-**5' 之前，新 VM 的手動建置**（2026-11-09 定稿；**5' 已完成，之後新 VM 改用 ledger 的 `scripts\setup.ps1`，這段留作紀錄**；學習者要「直接給指令」，不用一步一步帶）。前提：桌面已經 clone 好 `ledger` 和 `jwt-auth-demo`。整段一次貼進 PowerShell；程式碼全英文，因為 PowerShell 指令列的中文會變 `?`。會問 git 身分（沒設才問）和一次 Neon 網址（原始格式即可）：
-
-```powershell
-$env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
-if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-}
-if (-not (git config user.email)) {
-    git config --global user.name (Read-Host "git user.name")
-    git config --global user.email (Read-Host "git user.email (same as GitHub)")
-}
-Set-Location C:\Users\sandbox\Desktop\ledger\backend
-uv sync
-if (-not (Test-Path .env)) {
-    $db = (Read-Host "Paste ledger DATABASE_URL from Neon").Trim() -replace '^postgres(ql)?://', 'postgresql+asyncpg://' -replace 'sslmode=require', 'ssl=require' -replace '[&?]channel_binding=require', ''
-    $test = $db -replace '/[^/?]+\?', '/ledger_test?'
-    if ($test -eq $db) { throw "TEST_DATABASE_URL must differ from DATABASE_URL" }
-    $secret = uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
-    Set-Content .env -Encoding ascii -Value "DATABASE_URL=$db", "JWT_SECRET=$secret", "TEST_DATABASE_URL=$test"
-}
-Get-Content .env | ForEach-Object { $_ -replace ':[^:@/]+@', ':***@' -replace '^JWT_SECRET=.*', 'JWT_SECRET=(hidden)' }
-uv run alembic current
-```
-
-- 預期：三行 `.env`（密碼與 `JWT_SECRET` 遮掉，`TEST_DATABASE_URL` 的資料庫名是 `ledger_test`），最後一行 `0001 (head)`（之後的塊加了遷移就是最新那號）
-- 叫他**從 `DATABASE_URL=` 那行開始貼**，`Read-Host` 那行會顯示含密碼的原始網址
-- 第一行只修這個視窗的 PATH；換視窗跑 `uv` 出現 `not recognized` 就再貼第一行（`DEBUGGING.md` 第 18 行）
-- 第 5 塊起還要 Node：VM 可能預裝 Node（2026-11-09 那台是 v26，`engines` 是 `>=22.22`，可以用）；沒有或太舊就照 `setup.ps1` 的 `Install-Node` 從 nodejs.org 下載 22 的 zip 解到 `$HOME\.local\node`。npm 在 Windows 是 `.ps1`，新視窗先 `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force`；PATH 要加 `$env:USERPROFILE\.local\node`
-- **每塊證明會動就馬上 commit + push 再做別的**：2026-11-06 第 4 塊跑出 `70 passed` 還沒 commit 就換 VM，`tests/` 跟著舊 VM 消失，要重抄
-
-八塊都綠之後，環 3～6（容器、上線、CI、維護）照 `CHAIN.md` 原本的分法走，外部步驟照附錄 A「搬家後第一次要做的外部步驟」。
 
 ## 6. 練習專案：記帳本，功能 1～3 的使用者故事（草稿，他要用自己的話重寫）
 
