@@ -11,7 +11,7 @@
 3. **第 1 課開頭先聊 11 月為什麼停**，找出會讓這次再停的原因，先處理。
 4. **複習清單放在練習 repo 的 `QUESTIONS.md`**（VM 每次開機會清空，放 repo 才留得住）。第 1 課時還沒有練習 repo：沒過的題目先記在 `HANDOFF.md` 第 2 節「走到哪」那句後面，第 2 課開 repo 時放進去。
 5. **「改壞再修」怎麼做**：家教在對話裡給一段 patch（帶的人只讀、不推，`HANDOFF.md` 第 5 節第 14 條）。學習者在練習 repo 開 `drill/課號` 分支，不先看內容直接 `git apply`，只靠錯誤訊息、log、測試找原因、修好，最後刪掉分支。
-6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把這課和後面 2～3 課在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現。**已經試做過、之後沒有異動的課不用重做**（學習者 2026-12-09 補充）：只做還沒試過的課，和上次試做之後「課表裡那一課的內容」或「那一課要搬、要參考的本 repo 檔案」有改過的課。判斷方法：`git log <上次試做時的 main>..origin/main -- docs/COURSE.md <那幾課用到的檔案>`，沒有輸出就不用重做。**最近一次試做：第 2～5 課，對照 main 的 `ac954c6`**（每次試做完改這句）。第 1～5 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
+6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把這課和後面 2～3 課在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現。**已經試做過、之後沒有異動的課不用重做**（學習者 2026-12-09 補充）：只做還沒試過的課，和上次試做之後「課表裡那一課的內容」或「那一課要搬、要參考的本 repo 檔案」有改過的課。判斷方法：`git log <上次試做時的 main>..origin/main -- docs/COURSE.md <那幾課用到的檔案>`，沒有輸出就不用重做。**最近一次試做：第 2～5 課，對照 main 的 `ac954c6`**（每次試做完改這句）。v10、v11 只改帶法（怎麼講、給不給範例），沒改步驟和要搬的檔案，不算異動。第 1～5 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
 
 ## 1. 每一課的流程
 
@@ -22,8 +22,14 @@
 5. **動手做**：
    - 有前後端的課一起做（垂直切片），做完能在自己的網址上看到
    - 核心自己寫；「先猜再跑」只用在有觀念的輸出（狀態碼、SQL 結果、log 順序）
-   - 卡住的提示分三階：觀念提示 → 留空格的骨架 → 完整範例；卡超過 15 分鐘才給
-   - 寫完、測試綠了，才和參考程式比對，只比這課的核心 20 行
+   - **自己寫的部分，每種新寫法走四步**（學習者 2026-12-10 定：他很少手寫 Python，只給目標寫不出來）。「寫法」是一種程式的樣子，例如 API 測試、路由函式、資料表定義、遷移
+     1. **看範例**：家教給一份完整、跑得起來的範例，寫法一樣、對象不同（不是這課的答案），**逐行用白話講**這行做什麼、為什麼；第一次出現的 Python 語法在這裡講。學習者貼上、跑、看到綠
+     2. **改範例**：先猜再改一個值得弄壞的地方（例如預期的狀態碼），看紅的輸出、學怎麼讀，再改回來
+     3. **寫自己的**：照範例寫這課的目標，可以複製範例來改，改哪裡、改成什麼由學習者決定。測試綠了家教驗收，再和本 repo 比對（只比核心 20 行）
+     4. **同一種寫法的第二次起**：只給目標，學習者自己寫過的那份就是範本；卡住隨時可以要提示，先給留空格的骨架、再給範例
+   - 範例從哪來：測試、簡單路由這類小東西，家教在對話裡寫「同寫法、不同對象」的；登入的核心（第 5～7 課）拿本 repo 的對應程式當範例逐段講，pilipala 的版本有刻意不同的地方（Argon2id、錯誤碼），不能整段照抄
+   - 為什麼：新手先看完整的解法，比自己摸索學得快、學得穩（範例學習）；熟了之後要拿掉範例，不然反而變慢（專業反轉效應）。所以只在第一次給完整範例
+   - **講解不用別的語言對照**（例如「對照 Vitest」「對照 JS」）：學習者 2026-12-10 說會混亂。直接用白話和這個專案裡看得到的例子講；他問或要求時才對照
    - **搬骨架時**（學習者 2026-12-09 第 2 課要求）：原樣搬的檔案每組合成一個指令、說明一行；要刪減的直接給內容貼上，只講拿掉什麼、什麼時候加回來；省下的時間留給這課真正要學的地方。該細講的地方要講仔細，或明說「這裡停下來」「第 N 課細講」，不要讓他只是一直貼上、驗證
 6. **確認懂了**：改壞再修（第 0 節第 5 條）＋1～2 題（第 1 課沒有程式，只問答）。沒過就補講、重考**一次**；還沒過就記進 `QUESTIONS.md`，照樣往下
 7. **延伸：系統設計**（10 分鐘內，可跳）：固定一題，這課的做法在「1 台變 10 台、資料量變 100 倍」時會怎樣？換到什麼、付出什麼？（學習者 2026-12-09 要求偏重後端與系統設計）
@@ -32,25 +38,35 @@
 
 講法照 `HANDOFF.md` 第 1 節的「程度校準」：白話、名詞第一次出現先解釋、給看得到的證據；一次一個指令，他貼輸出，從輸出講（`COACHING.md` 第 1 節）。
 
-## 2. 家教的協助怎麼減少（看領域，不看課號）
+## 2. 家教的協助怎麼減少（看寫法是第幾次，不看課號）
+
+後端每種新寫法第一次走完第 1 節第 5 步的四步，第二次起只給目標（2026-12-10 起，取代原本「第 2～7 課家教帶、第 8 課起只給目標」）。例如：
+
+| 寫法 | 第一次（四步） | 第二次起（只給目標） |
+|---|---|---|
+| API 測試 | 第 2 課 `test_ping.py` | 第 3 課 `test_health.py` 起 |
+| 資料表＋遷移 | 第 4 課 `User` | 第 7 課換證票表 |
+| 路由函式 | 第 5 課註冊 | 第 6 課登入起 |
+
+指令、設定、部署這類不是「寫法」的，照舊一次一個指令帶。
 
 | 領域 | 家教帶（一次一個指令） | 只給目標和驗收，學習者先自己試 |
 |---|---|---|
-| 後端（Python、FastAPI、資料庫） | 第 2～7 課 | 第 8 課起 |
+| 後端（Python、FastAPI、資料庫） | 每種新寫法第一次（四步） | 同一種寫法第二次起 |
 | 前端（學習者的強項；2026-12-09 起偏重後端，前端要求「看得懂、改得動」） | 第 2 課 | 第 5 課起：表單、`authStore`、`useMe`、守門員從本 repo 搬過來、讀懂、接上自己的 API |
 | 第 7 課的攔截器（全課最難之一） | 不放手 | — |
-| 功能階段的後端 | 每種新觀念第一次：學習者寫，AI 只給提示 | 同類的第二次起：AI 做、學習者 review；家教給一段 patch 套在 AI 的改動上，埋 bug 讓他找 |
+| 功能階段的後端 | 每種新寫法第一次：走四步（家教給範例），學習者寫 | 同類的第二次起：AI 做、學習者 review；家教給一段 patch 套在 AI 的改動上，埋 bug 讓他找 |
 | 功能階段的前端 | — | 一律 AI 做，學習者 review 和驗收（第 4 節的完成條件照樣要達到） |
 
-**AI 護欄**：上課期間核心程式學習者自己寫；AI（包括家教）預設只照三階給提示；觀念和「為什麼」隨時可以問。根據：用 AI 把程式整個交出去的人，事後測驗最低、差最多的是除錯（Anthropic 2026 的隨機試驗）；沒有護欄的 AI 拿掉後考試變差，有護欄的家教版不會（Bastani 等，PNAS 2025）。
+**AI 護欄**：上課期間核心程式學習者自己寫；AI（包括家教）不替學習者寫這課的答案：第一次給的範例是同寫法、不同對象，之後只給骨架和提示；觀念和「為什麼」隨時可以問。根據：用 AI 把程式整個交出去的人，事後測驗最低、差最多的是除錯（Anthropic 2026 的隨機試驗）；沒有護欄的 AI 拿掉後考試變差，有護欄的家教版不會（Bastani 等，PNAS 2025）。
 
-## 3. 第一段：登入與上線（約 14.5 天，約 3 週；登入本身是第 5～8 課，約 6 天）
+## 3. 第一段：登入與上線（約 14.5 天，約 3 週；登入本身是第 5～8 課，約 6 天。v11 起每種寫法第一次走四步，估計多 1～2 天，第 3 課上完對照實際再調）
 
 | 課 | 內容 | 怎麼參考 jwt-auth-demo | 天 |
 |---|---|---|---|
 | 1 | **網站怎麼記得你是誰**（觀念總覽，不寫程式）：session＋cookie、token／JWT、第三方登入、無密碼；我們選「短效通行證＋cookie 裡的換證票」 | `docs/PLAIN.md` 開頭的比喻（會員制的店）、`docs/ARCHITECTURE.md` 1.1 的請求路徑圖。這兩份只講我們選的做法；session＋cookie、第三方登入、無密碼在 repo 裡沒有教材，家教在對話裡用白話講 | 0.5 |
 | 2 | **骨架上線**：開新 repo、建 Neon 資料庫、打通 Render＋Vercel，這課結束就有自己的網址。後端只有 `/api/ping`、`/api/health`（會確認資料庫連得上），前端一頁。講「為什麼前後端要看起來像同一個網站」。CI 紅了怎麼看 Actions 的 log 修 | **搬**：附錄 A（每個檔案留什麼、拿掉什麼；不是 `CHAIN.md` 附錄 A，那份是整套搬）。**自己寫**：一個空的初始遷移、後端一個測試（`/api/ping` 回 200）、前端一個測試（首頁有標題）。沒有測試的話，`pytest` 和 `vitest` 會失敗、CI 會紅，Render 就不會部署。**部署**：照 `docs/LEARNING.md` 關卡 10「開始前（一次性）：把它部署上去」第 1～5 步，不同的地方在附錄 A 最後；同站的道理是同一關的觀念 1 | 2 |
-| 3 | **給 JS/TS 的人的 Python＋FastAPI 的請求怎麼走**：Python 速查；在新專案用 `uvicorn` 跑起來、`curl` 打，看 `Depends` 和 `yield` 的執行順序（在 `get_session` 的 `yield` 前後、middleware 進出各印一行 log）；`pytest --setup-show` 看測試的準備順序。測試時 `get_session` 會被換成測試用的版本，所以看 `Depends` 要用 `uvicorn`＋`curl`，不是 pytest | `docs/LEARNING.md` 最後面的「Python 速查」（約第 4720 行）；**自己寫**：`tests/test_health.py`（打 `/api/health`，`db` 是 `ok`。`/api/ping` 沒用到 `get_session`，只有它看不出 `dependency_overrides`）；**讀懂**：`backend/database.py`、`backend/main.py` 的 middleware、`backend/tests/conftest.py` 的 `dependency_overrides` | 1 |
+| 3 | **Python 基礎＋FastAPI 的請求怎麼走**：Python 基礎在讀、寫的程式裡直接講，不對照別的語言（2026-12-10）；在新專案用 `uvicorn` 跑起來、`curl` 打，看 `Depends` 和 `yield` 的執行順序（在 `get_session` 的 `yield` 前後、middleware 進出各印一行 log）；`pytest --setup-show` 看測試的準備順序。測試時 `get_session` 會被換成測試用的版本，所以看 `Depends` 要用 `uvicorn`＋`curl`，不是 pytest | `docs/LEARNING.md` 最後面的「Python 速查」是用 JS/TS 對照寫的，學習者要求才用；**自己寫**（API 測試的第二次，只給目標）：`tests/test_health.py`（打 `/api/health`，`db` 是 `ok`。`/api/ping` 沒用到 `get_session`，只有它看不出 `dependency_overrides`）；**讀懂**：`backend/database.py`、`backend/main.py` 的 middleware、`backend/tests/conftest.py` 的 `dependency_overrides` | 1 |
 | 4 | **把資料存起來**：資料表、Alembic 遷移；在 Neon 的 SQL 編輯器塞幾筆資料、手寫 `SELECT`、`WHERE`。`EXPLAIN` 在功能 2（要先灌大量資料才看得到索引） | **自己寫**：`models.py` 的 `User`、遷移；conftest 加回 TRUNCATE（要寫 `"user"`，見表格下面）；**參考寫法**：`docs/labs/18-sql.sql`（它用的是本 repo 的表，只看語法） | 1 |
 | 5 | **註冊（前後端一起）**：密碼雜湊（新專案直接用 Argon2id，和本 repo 的 bcrypt 比較；`HANDOFF.md` 第 2 節的 C2）、輸入檢查、固定格式的錯誤碼（C3 的一半）；前端註冊表單（搬過來接上） | **自己寫**：register 端點、雜湊、`schemas.py`、後端測試；**參考**：`backend/routes/auth.py` 的 register、`backend/security.py`；**搬＋讀懂、接上自己的 API**：`RegisterForm.tsx`、`schemas/auth.ts`、`schemas/zodConfig.ts`、它們的測試；`api/client.ts` 只搬幾段、`api/auth.ts` 只寫 `register`（見表格下面） | 1 |
 | 6 | **登入與受保護頁面（前後端一起）**：確認密碼、發短效通行證（JWT）、`/api/me`；前端存通行證、用 TanStack Query 拿 `/me`、守門員（前端搬過來讀懂）。**先只用短效通行證：重新整理就會被登出，這是預期的，第 7 課解決** | **自己寫**：login、`create_access_token`、`dependencies.py` 的 `get_current_user`、`routes/users.py`、後端測試；**搬＋讀懂**：`authStore.ts`、`useMe.ts`、`LoginForm.tsx`、`RequireAuth.tsx` | 1 |
@@ -71,6 +87,7 @@
   - `config.py` 沒有 `.env` 時的先猜再跑：`ValidationError` … `database_url` `Field required [type=missing]`，不印輸入值（`hide_input_in_errors`）。順便教讀 traceback：Python 錯誤在最下面（和瀏覽器 Console 相反），往上找最後一個自己的檔案
   - `uv lock` 是 `Resolved 42 packages`，Windows 上 `uv sync` 裝 40 個（42 含專案本身與只在某些系統裝的套件，例如 `uvloop`）。學習者 VM 的 Node 是 26（CI 是 22，`setup.ps1` 只在比 22 舊時重裝）
   - 給的 `config.py`、`main.py`、`models.py` 保留了 jwt-auth-demo 說「為什麼」的註解（刪減版在家教的對話裡，照附錄 A 刪），`ruff`、`pyright`、`pytest`、`alembic check` 都過
+  - （2026-12-10）`test_ping.py` 是第一個手寫的 Python，照第 1 節第 5 步走四步。第 1 步的範例用 `tests/test_not_found.py`（打不存在的 `/api/nope`，預期 404 和 `{"detail": "Not Found"}`；FastAPI 對沒有的路徑自己回這個），留在專案裡當一個正常的測試。要講的語法：`from ... import`、`async def`、參數名字 `client` 就是向 conftest 要那個 fixture、`await`、`assert`、`==`、型別標註 `client: AsyncClient` 和 `-> None`。第 2 步把 `404` 改成 `200`，紅的輸出是 `assert 404 == 200`、`where 404 = <Response [404 Not Found]>.status_code`，下面的 `Captured stdout call` 有那次請求的 log（`path=/api/nope status=404`），`FAILED tests/test_not_found.py::...` 那行說哪個檔、哪個函式。在容器試過：範例、改壞、`pyright` 都如上
 - 第 2 課：照附錄 A 搬完、寫完兩個測試，`scripts/check.sh` 十項全過；用正式環境的設定跑啟動指令，`/api/health` 回 `{"status":"ok","db":"ok","migration":"0001",...}`，`/docs` 回 404。原本那份清單照搬會起不來（少了 `models.py`、`package-lock.json`、`index.html`、`vitest.config.ts`、`pytest.ini`，`main.tsx` 和 `setup.ts` 會 import 還沒有的登入程式），也沒有 `.gitignore`（`.env` 會被推上去），已經改成附錄 A。
 - 第 3 課：在 `get_session` 的 `yield` 前後、middleware 進出、`/api/health` 函式開頭各加一行 log，用 `uvicorn` 跑、`curl /api/health`，順序是：middleware 進 → `yield` 之前 → 路由函式 → middleware 出 → request 那行 log → **`yield` 之後**。`yield` 之後的收尾在回應送出後才跑（FastAPI 的 `Depends` 預設 `scope="request"`；要在回應前收尾用 `Depends(scope="function")`）。這是「先猜再跑」的好題目，多數人會猜在 middleware 出之前。
 - 第 3 課：`pytest --setup-show` 要加 `-s` 才看得到 log 夾在中間；會多出 `event_loop_policy`、`_asyncio_loop_factory`、`_function_scoped_runner` 這些 pytest-asyncio 自己的 fixture，先說可以略過，看 `clean_database`、`client` 就好。跑 `test_health.py`：看得到路由函式那行，卻看不到 `get_session` 的兩行 log，因為被換成 `get_test_session` 了，正好證明 `dependency_overrides`。只跑 `test_ping.py` 的話本來就不會經過 `get_session`，證明不了（第二次試做發現，所以第 3 課加了 `test_health.py`）。測試裡 `/api/health` 的 `migration` 是 `"unknown"`（測試資料庫用 `create_all` 建表，沒有 `alembic_version`），可以當「先猜再跑」。
@@ -146,11 +163,11 @@
 - 從本 repo 搬檔案前先 `git pull`（`HANDOFF.md` 第 5 節第 14 條）
 
 **各課的搬、自己寫、讀懂**：寫在第 3 節每一課的「怎麼參考」欄。原則：
-- **自己寫**（先不看參考）：資料表、遷移、路由、密碼雜湊與通行證、schema、基本攔截器、`initializeAuth`、後端測試
+- **自己寫**（第一次照第 1 節第 5 步看範例，範例不是這課的答案）：資料表、遷移、路由、密碼雜湊與通行證、schema、基本攔截器、`initializeAuth`、後端測試
 - **搬＋讀懂、接上自己的 API**（2026-12-09 起偏重後端）：前端的表單、`authStore`、`useMe`、守門員和它們的測試
 - **讀懂後搬進新專案**（第 8 課最後）：輪換與重用偵測、限制登入次數、跨分頁鎖、`origin_secret.py`。這樣功能 10 才有限流可以改
 - **不搬**：`infra/`、`outbox.py`／`worker.py`／`consumer.py`、`metrics.py`、`tracing.py`（關卡 21～24 那條，之後看需要）
-- **什麼時候看參考**：自己寫完、測試綠了以後，只比這課的核心 20 行
+- **什麼時候看參考**：自己寫完、測試綠了以後，只比這課的核心 20 行；例外是登入的核心（第 5～7 課），本 repo 的對應程式就是第 1 步的範例
 
 ## 附錄 A：第 2 課的骨架（搬，搬的時候講它是什麼）
 
@@ -205,3 +222,4 @@
 - v8（2026-12-09）：上第 2 課前在新的容器把第 2～5 課做一次，第 2～4 課結果和 v6 相同。第 5 課照原本的寫法搬不起來：`RegisterForm.tsx` 要 `api/auth`、`api/client`，整個搬會帶進第 7 課才寫的攔截器，改成寫明只搬哪幾段、`zodConfig.ts` 搬回來、`RegisterPage` 先不導到登入頁。另外記下 Argon2id 的預設參數吃 64 MiB（第 5 課的系統設計延伸）、錯誤格式讓 `detail` 保持字串、`email-validator` 要一起裝、索引名字從哪來、`ruff format` 會把 `\"user\"` 改成單引號。
 - v9（2026-12-09）：學習者補充第 0 節第 6 條：試做過、課表內容和要搬的檔案都沒改的課，下一課開始前不用再做一次。第 0 節第 6 條加了怎麼判斷和「最近一次試做」那句。
 - v10（2026-12-09）：第 2 課上到一半，學習者說一直在貼上、驗證。第 1 節第 5 步加一條搬骨架的帶法：原樣搬的每組一個指令、刪減的直接給內容，時間留給要學的地方，該細講的要明說在哪裡講；第 3 節記下上課時發現的坑（貼上的檔案少最後的換行、在錯的資料夾跑 `uv`、檔案位置）。
+- v11（2026-12-10）：第 2 課寫第一個測試前，學習者說很少手寫 Python、只給目標寫不出來，也不要用 Vitest 這類對照講解。第 1 節第 5 步把「三階提示、卡 15 分鐘才給」換成每種新寫法第一次走四步（看範例、改範例、寫自己的、第二次起只給目標）；第 2 節的協助改成看寫法第幾次；第 3 課改名、不用 JS/TS 對照；登入那段估計多 1～2 天。
