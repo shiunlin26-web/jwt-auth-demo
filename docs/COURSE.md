@@ -66,6 +66,7 @@
 - 第 2 課（上課時發現，2026-12-09）：
   - 學習者 VM 上 jwt-auth-demo 在**桌面**（`$HOME\Desktop\jwt-auth-demo`），pilipala 也放桌面；搬檔指令用 `$J`、`$P` 兩個變數，每段開頭重設（換視窗就會不見）。學習者沒有 USB，setup 每次問 Neon 的連線字串
   - 從對話框貼進 VS Code 的檔案，最後一行後面沒有換行：`ruff format --check` 說 would be reformatted、`ruff check` 報 `W292`。先跑 `uv run ruff format .`（前端 `npm run format`）再檢查；正好講「本機用 format 修、CI 用 `--check` 只檢查」
+  - `backend/tests/`、`migrations/versions/` 搬的時候是空資料夾，git 不記錄空資料夾：push 之後換一台 VM 重新 clone，這兩個資料夾就不見了，要先建回來（或 VS Code 新增檔案時直接打 `tests/conftest.py`）。換 VM 接著上課前先想到這件事
   - 學習者 `cd ..` 回根目錄跑 `uv run python -c "from config import settings"`，結果 `No module named 'config'`，也沒有建 `.venv`（根目錄沒有 `pyproject.toml`）：每個後端指令都要寫明「在 `backend\` 裡跑」
   - `config.py` 沒有 `.env` 時的先猜再跑：`ValidationError` … `database_url` `Field required [type=missing]`，不印輸入值（`hide_input_in_errors`）。順便教讀 traceback：Python 錯誤在最下面（和瀏覽器 Console 相反），往上找最後一個自己的檔案
   - `uv lock` 是 `Resolved 42 packages`，Windows 上 `uv sync` 裝 40 個（42 含專案本身與只在某些系統裝的套件，例如 `uvloop`）。學習者 VM 的 Node 是 26（CI 是 22，`setup.ps1` 只在比 22 舊時重裝）
