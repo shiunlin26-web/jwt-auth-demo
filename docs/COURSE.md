@@ -1,6 +1,6 @@
 # COURSE.md：新練習專案的課表
 
-> 狀態：v7（2026-12-09）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
+> 狀態：v12（2026-12-11）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
 > 走到哪記在 `HANDOFF.md` 第 2 節的「走到哪」，不記在這裡。
 > 時間都用「天」算，一天 = 4 小時；週數以一週上 5 天換算。
 
@@ -11,7 +11,7 @@
 3. **第 1 課開頭先聊 11 月為什麼停**，找出會讓這次再停的原因，先處理。
 4. **複習清單放在練習 repo 的 `QUESTIONS.md`**（VM 每次開機會清空，放 repo 才留得住）。第 1 課時還沒有練習 repo：沒過的題目先記在 `HANDOFF.md` 第 2 節「走到哪」那句後面，第 2 課開 repo 時放進去。
 5. **「改壞再修」怎麼做**：家教在對話裡給一段 patch（帶的人只讀、不推，`HANDOFF.md` 第 5 節第 14 條）。學習者在練習 repo 開 `drill/課號` 分支，不先看內容直接 `git apply`，只靠錯誤訊息、log、測試找原因、修好，最後刪掉分支。
-6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把這課和後面 2～3 課在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現。**已經試做過、之後沒有異動的課不用重做**（學習者 2026-12-09 補充）：只做還沒試過的課，和上次試做之後「課表裡那一課的內容」或「那一課要搬、要參考的本 repo 檔案」有改過的課。判斷方法：`git log <上次試做時的 main>..origin/main -- docs/COURSE.md <那幾課用到的檔案>`，沒有輸出就不用重做。**最近一次試做：第 2～5 課，對照 main 的 `ac954c6`**（每次試做完改這句）。v10、v11 只改帶法（怎麼講、給不給範例），沒改步驟和要搬的檔案，不算異動。第 1～5 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
+6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把這課和後面 2～3 課在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現。**已經試做過、之後沒有異動的課不用重做**（學習者 2026-12-09 補充）：只做還沒試過的課，和上次試做之後「課表裡那一課的內容」或「那一課要搬、要參考的本 repo 檔案」有改過的課。判斷方法：`git log <上次試做時的 main>..origin/main -- docs/COURSE.md <那幾課用到的檔案>`，沒有輸出就不用重做。**最近一次試做：第 2～5 課，對照 main 的 `ac954c6`**（每次試做完改這句）。2026-12-11 換對話前確認到 `8456be5` 為止程式和要搬的檔案都沒有異動，不用重做；第 2 課的範例、前端、CI 那一組在新容器又跑過一次，結果記在第 3 節「第 2 課（上課時發現）」。v10、v11 只改帶法（怎麼講、給不給範例），沒改步驟和要搬的檔案，不算異動。第 1～5 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
 
 ## 1. 每一課的流程
 
@@ -47,6 +47,7 @@
 | API 測試 | 第 2 課 `test_ping.py` | 第 3 課 `test_health.py` 起 |
 | 資料表＋遷移 | 第 4 課 `User` | 第 7 課換證票表 |
 | 路由函式 | 第 5 課註冊 | 第 6 課登入起 |
+| 前端元件測試（2026-12-11 學習者要範例，前端第一次也走四步） | 第 2 課 `HomePage.test.tsx`（範例 `ui.test.tsx`） | 第 5 課起搬來的測試照著讀、要補的自己寫 |
 
 指令、設定、部署這類不是「寫法」的，照舊一次一個指令帶。
 
@@ -82,12 +83,31 @@
 - 第 2 課（上課時發現，2026-12-09）：
   - 學習者 VM 上 jwt-auth-demo 在**桌面**（`$HOME\Desktop\jwt-auth-demo`），pilipala 也放桌面；搬檔指令用 `$J`、`$P` 兩個變數，每段開頭重設（換視窗就會不見）。學習者沒有 USB，setup 每次問 Neon 的連線字串
   - 從對話框貼進 VS Code 的檔案，最後一行後面沒有換行：`ruff format --check` 說 would be reformatted、`ruff check` 報 `W292`。先跑 `uv run ruff format .`（前端 `npm run format`）再檢查；正好講「本機用 format 修、CI 用 `--check` 只檢查」
-  - `backend/tests/`、`migrations/versions/` 搬的時候是空資料夾，git 不記錄空資料夾：push 之後換一台 VM 重新 clone，這兩個資料夾就不見了，要先建回來（或 VS Code 新增檔案時直接打 `tests/conftest.py`）。換 VM 接著上課前先想到這件事
+  - `backend/tests/`、`migrations/versions/` 搬的時候是空資料夾，git 不記錄空資料夾：push 之後換一台 VM 重新 clone，這兩個資料夾就不見了，要先建回來（或 VS Code 新增檔案時直接打 `tests/conftest.py`）。換 VM 接著上課前先想到這件事。前端的 `src/pages/` 也一樣（2026-12-11 換 VM 後不見，VS Code 新增檔案時直接打 `src/pages/HomePage.tsx` 就會建）
   - 學習者 `cd ..` 回根目錄跑 `uv run python -c "from config import settings"`，結果 `No module named 'config'`，也沒有建 `.venv`（根目錄沒有 `pyproject.toml`）：每個後端指令都要寫明「在 `backend\` 裡跑」
   - `config.py` 沒有 `.env` 時的先猜再跑：`ValidationError` … `database_url` `Field required [type=missing]`，不印輸入值（`hide_input_in_errors`）。順便教讀 traceback：Python 錯誤在最下面（和瀏覽器 Console 相反），往上找最後一個自己的檔案
   - `uv lock` 是 `Resolved 42 packages`，Windows 上 `uv sync` 裝 40 個（42 含專案本身與只在某些系統裝的套件，例如 `uvloop`）。學習者 VM 的 Node 是 26（CI 是 22，`setup.ps1` 只在比 22 舊時重裝）
   - 給的 `config.py`、`main.py`、`models.py` 保留了 jwt-auth-demo 說「為什麼」的註解（刪減版在家教的對話裡，照附錄 A 刪），`ruff`、`pyright`、`pytest`、`alembic check` 都過
   - （2026-12-10）`test_ping.py` 是第一個手寫的 Python，照第 1 節第 5 步走四步。第 1 步的範例用 `tests/test_not_found.py`（打不存在的 `/api/nope`，預期 404 和 `{"detail": "Not Found"}`；FastAPI 對沒有的路徑自己回這個），留在專案裡當一個正常的測試。要講的語法：`from ... import`、`async def`、參數名字 `client` 就是向 conftest 要那個 fixture、`await`、`assert`、`==`、型別標註 `client: AsyncClient` 和 `-> None`。第 2 步把 `404` 改成 `200`，紅的輸出是 `assert 404 == 200`、`where 404 = <Response [404 Not Found]>.status_code`，下面的 `Captured stdout call` 有那次請求的 log（`path=/api/nope status=404`），`FAILED tests/test_not_found.py::...` 那行說哪個檔、哪個函式。在容器試過：範例、改壞、`pyright` 都如上
+  - （2026-12-11）第 3 步寫 `test_ping.py` 前，學習者不知道預期值從哪來（「ping 會回什麼、狀態碼多少」）。第 1 步講範例時順便教怎麼讀路由函式：`main.py` 的 `api = APIRouter(prefix="/api")`、`@api.get("/ping")` 是 decorator、`return {"message": "pong"}` 會變成 JSON 本文、沒寫狀態碼就是 200。學習者寫出的 `test_ping_return_pong_200` 和本 repo `test_health.py` 的 ping 測試核心一樣
+  - （2026-12-11）`-> None` 第一次講（「拿到 response 不等於回傳」）他沒懂。改用兩個小函式講函式的「進」和「出」：`add(a, b) -> int` 有 `return`，`show_sum(a, b) -> None` 拿到 3、印出來、沒有 `return`；再對回測試，問「`y = show_sum(1, 2)` 的 `y` 是什麼」就過了。測試最後多寫 `return response` 的話，pytest 照樣綠（pytest-asyncio 不警告），`pyright` 報 `Type "Response" is not assignable to return type "None"`
+  - （2026-12-11）確認學習者推上去的東西：先 `git ls-remote` 看遠端的 commit（剛推完時 `git fetch` 拿到過舊的），再看 `git show --stat` 的檔案清單，再跑 `ruff format --check`／`prettier --check`。家教曾經把 `cat -A` 的最後一行看錯，說「有換行」其實沒有；學習者跑 `ruff format` 修好的 `test_not_found.py`，第一次 commit 沒被帶上，第二次才推上去。學習者自己寫過一次 commit 訊息「改名字」，commit 訊息照樣由家教給
+  - （2026-12-11）前端：`vite.config.ts` 一載入就讀 `vercel.json` 的 `headers`，所以 `vercel.json`、`vercel.test.ts` 要和前端骨架一起搬，不然 dev、測試、build 都起不來。先原樣搬（原樣的 `vercel.test.ts` 8 個測試都過），講同站、建好 Render 之後再照附錄 A 改。`main.tsx`、`router.tsx`、`test/setup.ts` 刪減版直接給內容，各自寫明哪一課加回什麼。`npm ci` 裝 369 個套件（學習者 VM 約 2 分鐘）
+  - （2026-12-11）前端元件測試學習者也要範例，照四步走。第 1 步範例是 `src/components/ui.test.tsx`：測已經搬來的 `Button`（`render(<Button>送出</Button>)`、`getByRole("button", { name: "送出" })`），留在專案裡；元件本身給一段只看不存的 `AboutPage`（一個 `<h1>`）。第 2 步改名稱，紅的輸出有 `Here are the accessible roles:`，列出畫面上**實際有的**角色和名稱，這是要教的重點：拿「要找什麼」和「實際有什麼」對照，`node_modules` 開頭的行跳過。第 3 步學習者寫成 `getByRole("h1", ...)`，自己從那段輸出看出角色是 `heading`。另外他多包了一層 `<>...</>`、`describe("h1")`，指出後他自己改成 `render(<HomePage />)`、`describe("HomePage")`。他問為什麼不能 `export default`：`router.tsx` 寫 `{ HomePage }`，改 default 會得到 `TS2614 ... has no exported member 'HomePage'. Did you mean to use 'import HomePage from ...'`；專案統一具名 export（名字固定、好搜尋；一個檔多個 export 時寫法一致；`vite.config.ts` 這類是工具規定要 default）。做完是 3 個測試檔、10 個測試
+  - （2026-12-11）新 VM：git（2.56）、Node（26）已經有，uv 沒有。改成把 `scripts/setup.ps1`、`setup.sh` 提早搬進 pilipala，用 pilipala 自己的 setup 建置：只問 pilipala 的兩個連線字串、自動轉成 asyncpg 格式；它寫進 `.env` 的 `JWT_SECRET` 現在用不到，`config.py` 有 `extra="ignore"` 不會報錯。`setup.ps1` 開頭第 8、9 行的網址和資料夾改成 `$HOME\Desktop\pilipala`。跑完要用 VS Code 開 pilipala 並信任，新開的終端機才找得到 uv。學習者有一次在 cmd（提示字元前面沒有 `PS`）貼 PowerShell 指令，看到就提醒
+  - （2026-12-11）CI 這一組在容器試過。學習者 VM 上的搬法（VS Code 的終端機，最後一行直接跑本機檢查）：
+
+    ```powershell
+    $J = "$HOME\Desktop\jwt-auth-demo"; $P = "$HOME\Desktop\pilipala"
+    git -C $J pull
+    Copy-Item -Recurse "$J\.claude" "$P\"
+    New-Item -ItemType Directory -Force "$P\.github\workflows" | Out-Null
+    Copy-Item "$J\.github\workflows\ci.yml" "$P\.github\workflows\"
+    Copy-Item "$J\scripts\check.ps1", "$J\scripts\check.sh" "$P\scripts\"
+    powershell -ExecutionPolicy Bypass -File "$P\scripts\check.ps1"
+    ```
+
+    `guard-files.test.mjs` **先不改**的話，hook 的測試有一項紅：`not ok 7 - 遷移：這個 repo 真的遷移檔也擋`、`assert.ok(fs.existsSync(file))`（第 111 行），因為第 110 行寫死 `0001_create_user_and_refreshtoken_tables.py`。讓學習者在 `check.ps1` 的表看到「沒過」、自己讀輸出找到第 110 行，改成 `0001_initial.py`（讀紅字的方法他前端、後端都練過）。改完 46 個全過、`check.sh` 十項全過；空的資料庫上 `alembic upgrade head` 加 `alembic check` 是 `No new upgrade operations detected.`。容器沒有 Docker，CI 的 Docker 那段沒試（Dockerfile 和本 repo 一字不差）
 - 第 2 課：照附錄 A 搬完、寫完兩個測試，`scripts/check.sh` 十項全過；用正式環境的設定跑啟動指令，`/api/health` 回 `{"status":"ok","db":"ok","migration":"0001",...}`，`/docs` 回 404。原本那份清單照搬會起不來（少了 `models.py`、`package-lock.json`、`index.html`、`vitest.config.ts`、`pytest.ini`，`main.tsx` 和 `setup.ts` 會 import 還沒有的登入程式），也沒有 `.gitignore`（`.env` 會被推上去），已經改成附錄 A。
 - 第 3 課：在 `get_session` 的 `yield` 前後、middleware 進出、`/api/health` 函式開頭各加一行 log，用 `uvicorn` 跑、`curl /api/health`，順序是：middleware 進 → `yield` 之前 → 路由函式 → middleware 出 → request 那行 log → **`yield` 之後**。`yield` 之後的收尾在回應送出後才跑（FastAPI 的 `Depends` 預設 `scope="request"`；要在回應前收尾用 `Depends(scope="function")`）。這是「先猜再跑」的好題目，多數人會猜在 middleware 出之前。
 - 第 3 課：`pytest --setup-show` 要加 `-s` 才看得到 log 夾在中間；會多出 `event_loop_policy`、`_asyncio_loop_factory`、`_function_scoped_runner` 這些 pytest-asyncio 自己的 fixture，先說可以略過，看 `clean_database`、`client` 就好。跑 `test_health.py`：看得到路由函式那行，卻看不到 `get_session` 的兩行 log，因為被換成 `get_test_session` 了，正好證明 `dependency_overrides`。只跑 `test_ping.py` 的話本來就不會經過 `get_session`，證明不了（第二次試做發現，所以第 3 課加了 `test_health.py`）。測試裡 `/api/health` 的 `migration` 是 `"unknown"`（測試資料庫用 `create_all` 建表，沒有 `alembic_version`），可以當「先猜再跑」。
@@ -188,14 +208,14 @@
 - `src/main.tsx`：只留 `StrictMode`、`RouterProvider`、`import "./index.css"`。拿掉 `zodConfig`、`QueryClientProvider`、devtools、`initializeAuth`（第 5～7 課）
 - `src/app/router.tsx`：只有 `{ path: "/", element: <HomePage /> }`
 - `src/test/setup.ts`：只留 jest-dom 和 `afterEach(cleanup)`。MSW、`queryClient`、`authStore` 到用到的那課再加
-- `vercel.json`：`routes` 的 `dest` 換成自己的 Render 網址（結尾保留 `/api/$1`）；`transforms`（`x-origin-secret`）先拿掉，第 8 課搬 `origin_secret.py` 時加回。`rewrites`、`headers` 照搬
+- `vercel.json`：`vite.config.ts` 會讀它，要和前端一起搬；可以先原樣搬，講同站、建好 Render 後再改（2026-12-11）。`routes` 的 `dest` 換成自己的 Render 網址（結尾保留 `/api/$1`）；`transforms`（`x-origin-secret`）先拿掉，第 8 課搬 `origin_secret.py` 時加回。`rewrites`、`headers` 照搬
 - `vercel.test.ts`：網址的正規表示式換成自己的；「用 set 加 x-origin-secret」那個測試先拿掉，第 8 課加回
-- 自己寫：`src/pages/HomePage.tsx`（一個標題）、`src/pages/HomePage.test.tsx`
+- 自己寫：`src/pages/HomePage.tsx`（一個標題）、`src/pages/HomePage.test.tsx`；元件測試的範例 `src/components/ui.test.tsx`（測 `Button`，家教給，留在專案）
 
 **根目錄**
 - 原樣搬：`.gitignore`（**沒搬就會把 `.env`、`node_modules` 推上去**）、`.gitattributes`、`.editorconfig`、`.vscode/settings.json`、`.claude/`、`scripts/setup.*`、`scripts/check.*`、`.github/workflows/ci.yml`
 - `.claude/hooks/tests/guard-files.test.mjs`：「這個 repo 真的遷移檔也擋」寫死了 `0001_create_user_and_refreshtoken_tables.py`，改成 `0001_initial.py`，不然 CI 的 hooks job 會紅
-- `scripts/setup.ps1`：開頭註解裡的 clone 網址和資料夾 `$HOME\jwt-auth-demo` 換成新 repo 的（指令本身不用改）。`setup.sh` 沒有寫死 repo，不用改
+- `scripts/setup.ps1`：開頭註解裡的 clone 網址和資料夾 `$HOME\jwt-auth-demo` 換成新 repo 的（指令本身不用改；學習者的 repo 在桌面，寫 `$HOME\Desktop\pilipala`）。換 VM 時可以先搬 `setup.*`，用它建置新專案（2026-12-11 這樣做）。`setup.sh` 沒有寫死 repo，不用改
 - `render.yaml`：`name` 改掉；`envVars` 只留 `DATABASE_URL`（`sync: false`）、`ENVIRONMENT=production`、`LOG_JSON=true`
 - 不搬：`dependabot.yml`（一推就開一批 PR）、`codeql.yml`、`audit.yml`、`infra.yml`、`live-version.yml`、`deploy.yml`、`docs/`、`infra/`
 
@@ -223,3 +243,4 @@
 - v9（2026-12-09）：學習者補充第 0 節第 6 條：試做過、課表內容和要搬的檔案都沒改的課，下一課開始前不用再做一次。第 0 節第 6 條加了怎麼判斷和「最近一次試做」那句。
 - v10（2026-12-09）：第 2 課上到一半，學習者說一直在貼上、驗證。第 1 節第 5 步加一條搬骨架的帶法：原樣搬的每組一個指令、刪減的直接給內容，時間留給要學的地方，該細講的要明說在哪裡講；第 3 節記下上課時發現的坑（貼上的檔案少最後的換行、在錯的資料夾跑 `uv`、檔案位置）。
 - v11（2026-12-10）：第 2 課寫第一個測試前，學習者說很少手寫 Python、只給目標寫不出來，也不要用 Vitest 這類對照講解。第 1 節第 5 步把「三階提示、卡 15 分鐘才給」換成每種新寫法第一次走四步（看範例、改範例、寫自己的、第二次起只給目標）；第 2 節的協助改成看寫法第幾次；第 3 課改名、不用 JS/TS 對照；登入那段估計多 1～2 天。
+- v12（2026-12-11）：第 2 課上到一半換對話。換新 VM 時把 `setup.*` 提早搬進新專案、用它建置（只填新專案的兩個連線字串）；前端元件測試學習者也要範例，第 2 節表格加一列；`vercel.json` 要和前端一起搬（`vite.config.ts` 會讀它）；第 3 節記下讀路由函式、`-> None` 的講法、確認推上去的檔案要看檔案清單，和 CI 那一組在容器試做的結果（本機會有一項 hook 測試紅，當讀紅字的練習）。
