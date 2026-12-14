@@ -11,7 +11,7 @@
 3. **第 1 課開頭先聊 11 月為什麼停**，找出會讓這次再停的原因，先處理。
 4. **複習清單放在練習 repo 的 `QUESTIONS.md`**（VM 每次開機會清空，放 repo 才留得住）。第 1 課時還沒有練習 repo：沒過的題目先記在 `HANDOFF.md` 第 2 節「走到哪」那句後面，第 2 課開 repo 時放進去。
 5. **「改壞再修」怎麼做**：家教在對話裡給一段 patch（帶的人只讀、不推，`HANDOFF.md` 第 5 節第 14 條）。學習者在練習 repo 開 `drill/課號` 分支，不先看內容直接 `git apply`，只靠錯誤訊息、log、測試找原因、修好，最後刪掉分支。
-6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把這課和後面 2～3 課在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現。**已經試做過、之後沒有異動的課不用重做**（學習者 2026-12-09 補充）：只做還沒試過的課，和上次試做之後「課表裡那一課的內容」或「那一課要搬、要參考的本 repo 檔案」有改過的課。判斷方法：`git log <上次試做時的 main>..origin/main -- docs/COURSE.md <那幾課用到的檔案>`，沒有輸出就不用重做。**最近一次試做：第 2～5 課，對照 main 的 `ac954c6`**（每次試做完改這句）。2026-12-11 換對話前確認到 `8456be5` 為止程式和要搬的檔案都沒有異動，不用重做；第 2 課的範例、前端、CI 那一組在新容器又跑過一次，結果記在第 3 節「第 2 課（上課時發現）」。v10、v11 只改帶法（怎麼講、給不給範例），沒改步驟和要搬的檔案，不算異動。第 1～5 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
+6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把這課和後面 2～3 課在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現。**已經試做過、之後沒有異動的課不用重做**（學習者 2026-12-09 補充）：只做還沒試過的課，和上次試做之後「課表裡那一課的內容」或「那一課要搬、要參考的本 repo 檔案」有改過的課。判斷方法：`git log <上次試做時的 main>..origin/main -- docs/COURSE.md <那幾課用到的檔案>`，沒有輸出就不用重做。**最近一次試做：第 2～5 課，對照 main 的 `ac954c6`；2026-12-14 確認到 `6bca97c` 程式和要搬的檔案都沒有異動，只重試了 v13 改的第 5 課前端測試**（每次試做完改這句；結果在第 3 節「第 5 課前端測試」）。2026-12-11 換對話前確認到 `8456be5` 為止程式和要搬的檔案都沒有異動，不用重做；第 2 課的範例、前端、CI 那一組在新容器又跑過一次，結果記在第 3 節「第 2 課（上課時發現）」。v10、v11 只改帶法（怎麼講、給不給範例），沒改步驟和要搬的檔案，不算異動。第 1～5 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
 
 ## 1. 每一課的流程
 
@@ -134,6 +134,7 @@
 - 第 5 課錯誤格式：讓 `detail` 保持字串、另外加 `code`（例如 `{"detail": "這個 Email 已經註冊過", "code": "EMAIL_TAKEN"}`，一個自訂例外加一個 exception handler），前端的 `getErrorMessage` 不用改。`detail` 改成物件的話表單只會顯示「發生未知錯誤」（`formatDetail` 只認字串和陣列），可以當「先猜再跑」。業界另一種是 RFC 9457 的 problem details（`type`、`title`、`status`、`detail`），講一句就好。
 - 第 5 課前端：`RegisterForm.tsx` import 了 `api/auth` 和 `api/client`，整個搬會帶進 `authStore` 和攔截器（第 7 課自己寫）。所以 `api/client.ts` 只搬 `API_URL`、`publicApi`、`getErrorMessage`、`formatDetail`，逾時直接寫 `AUTH_REQUEST_TIMEOUT_MS = 130_000`（為什麼是 130 秒，看本 repo `client.ts` 那段註解）；`api/auth.ts` 只寫 `User` 型別（照自己的 `UserRead`）和 `register`。`schemas/zodConfig.ts` 搬回來、放 `main.tsx` 第一行 import（第 2 課拿掉的；沒有它，正式環境的 CSP 會讓 Console 出現紅字）。本 repo 的 `RegisterPage.tsx` 成功後導到 `/login`，這時還沒有登入頁，先改成顯示「註冊成功」；router 加 `/register`。`RegisterForm.test.tsx` 只測表單檢查、不打 API，不用 MSW。照這樣做完 lint、typecheck、build 和 11 個測試都過；用瀏覽器（Vite 代理到本機後端）註冊同一個 email 兩次，第一次成功、第二次顯示「註冊失敗：這個 Email 已經註冊過」。
 - 第 5 課測試：要在測試裡看資料庫那一列（例如確認存的是 `$argon2id$` 開頭），把本 repo conftest 的 `db` fixture 搬回來（附錄 A 拿掉的）。
+- 第 5 課前端測試（2026-12-14 試做；v13 起學習者自己寫，第一次的「使用者操作」寫法走四步）：第 1 步的範例測 pilipala 已經有的 `TextField`（`ui.tsx`），加在學習者第 2 課的 `ui.test.tsx` 裡、另開一個 `describe("TextField")`，留在專案。三個測試：打完字按 Tab 離開，字還在、游標移走了（`userEvent.setup()`、`await user.type(...)`、`await user.tab()`、`toHaveValue`、`not.toHaveFocus`）；沒有錯誤時念得到提示、沒有 `aria-invalid`（`toHaveAccessibleDescription`、`not.toHaveAttribute`）；有錯誤時錯誤取代提示、標成 invalid。第 2 步拿掉 `user.type` 前面的 `await`，先猜格子裡會是什麼：`Expected the element to have value: 皮皮`、`Received: 皮`（打到一半 Tab 就先跑了，連跑六次都是「皮」）；`npm run lint` 不會抓（`eslint.config.js` 用的 `tseslint.configs.recommended` 不檢查型別，沒有 `no-floating-promises`），所以要自己記得 `await`。第 3 步照範例寫 `RegisterForm.test.tsx`：Email 打 `abc` 還沒離開不標錯、按 Tab 才標；密碼太短；什麼都沒填就按「註冊」兩格都標錯。照表格上面那條只搬幾段接好，4 個測試檔、16 個測試都過，lint、typecheck、build 都過。寫完再和本 repo 的 `RegisterForm.test.tsx` 比對（它多測了「密碼欄位的說明是密碼規則」）
 
 ## 4. 第二段：練習專案的功能（約 24～30 天，約 5～6 週）
 
