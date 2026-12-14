@@ -1,6 +1,6 @@
 # COURSE.md：新練習專案的課表
 
-> 狀態：v12（2026-12-11）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
+> 狀態：v13（2026-12-14）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
 > 走到哪記在 `HANDOFF.md` 第 2 節的「走到哪」，不記在這裡。
 > 時間都用「天」算，一天 = 4 小時；週數以一週上 5 天換算。
 
@@ -47,21 +47,32 @@
 | API 測試 | 第 2 課 `test_ping.py` | 第 3 課 `test_health.py` 起 |
 | 資料表＋遷移 | 第 4 課 `User` | 第 7 課換證票表 |
 | 路由函式 | 第 5 課註冊 | 第 6 課登入起 |
-| 前端元件測試（2026-12-11 學習者要範例，前端第一次也走四步） | 第 2 課 `HomePage.test.tsx`（範例 `ui.test.tsx`） | 第 5 課起搬來的測試照著讀、要補的自己寫 |
+| 前端的測試 | 每一種測試寫法第一次，見下面「前端的測試」 | 同一種測試寫法第二次起 |
 
 指令、設定、部署這類不是「寫法」的，照舊一次一個指令帶。
+
+**前端的測試**（學習者 2026-12-14 要求：前端測試不熟，只大概知道單元測試和 Playwright，測試的部分要多帶他寫）：前端的元件照下表「搬＋讀懂」，但**測試由學習者自己寫**，不是搬過來讀。每一種測試寫法第一次走第 1 節第 5 步的四步（範例是同寫法、不同對象，家教先在容器試過），第二次起只給目標。講的時候先說「這種測試在確認什麼、用什麼假裝掉什麼」，再講寫法。
+
+| 測試寫法 | 第一次（四步） | 本 repo 的對應測試（第 3 步寫完後比對） |
+|---|---|---|
+| 畫面有沒有出現（`render`＋`getByRole`） | 第 2 課 `HomePage.test.tsx`（已做完，範例 `ui.test.tsx`） | `components/ui.test.tsx` |
+| 使用者操作（`userEvent` 打字、按按鈕、看錯誤訊息） | 第 5 課註冊表單的檢查 | `components/RegisterForm.test.tsx` |
+| 打 API 的元件（MSW 假後端回成功、回錯誤） | 第 6 課登入表單 | `components/LoginForm.test.tsx` |
+| 守門員與路由（沒登入被導走、導回原本的頁） | 第 6 課 `RequireAuth` | `auth/RequireAuth.test.tsx`、`auth/GuestOnly.test.tsx` |
+| 不是元件的程式（store、攔截器：401 → 換證 → 重送） | 第 7 課 | `api/refresh.test.ts`、`auth/authService.test.ts` |
+| 端對端（Playwright：真的瀏覽器把前後端走一遍） | **待排**：家教在第 7 課前提出放在哪一課、要多少時間，學習者決定 | `frontend/e2e/auth.spec.ts`（本 repo 在 `infra.yml` 跑） |
 
 | 領域 | 家教帶（一次一個指令） | 只給目標和驗收，學習者先自己試 |
 |---|---|---|
 | 後端（Python、FastAPI、資料庫） | 每種新寫法第一次（四步） | 同一種寫法第二次起 |
-| 前端（學習者的強項；2026-12-09 起偏重後端，前端要求「看得懂、改得動」） | 第 2 課 | 第 5 課起：表單、`authStore`、`useMe`、守門員從本 repo 搬過來、讀懂、接上自己的 API |
+| 前端（學習者的強項；2026-12-09 起偏重後端，前端要求「看得懂、改得動」） | 第 2 課；前端的**測試**照上面「前端的測試」 | 第 5 課起：表單、`authStore`、`useMe`、守門員從本 repo 搬過來、讀懂、接上自己的 API（測試自己寫） |
 | 第 7 課的攔截器（全課最難之一） | 不放手 | — |
 | 功能階段的後端 | 每種新寫法第一次：走四步（家教給範例），學習者寫 | 同類的第二次起：AI 做、學習者 review；家教給一段 patch 套在 AI 的改動上，埋 bug 讓他找 |
-| 功能階段的前端 | — | 一律 AI 做，學習者 review 和驗收（第 4 節的完成條件照樣要達到） |
+| 功能階段的前端 | 新的一種測試寫法第一次：學習者寫（四步） | 其他一律 AI 做，學習者 review 和驗收（第 4 節的完成條件照樣要達到） |
 
 **AI 護欄**：上課期間核心程式學習者自己寫；AI（包括家教）不替學習者寫這課的答案：第一次給的範例是同寫法、不同對象，之後只給骨架和提示；觀念和「為什麼」隨時可以問。根據：用 AI 把程式整個交出去的人，事後測驗最低、差最多的是除錯（Anthropic 2026 的隨機試驗）；沒有護欄的 AI 拿掉後考試變差，有護欄的家教版不會（Bastani 等，PNAS 2025）。
 
-## 3. 第一段：登入與上線（約 14.5 天，約 3 週；登入本身是第 5～8 課，約 6 天。v11 起每種寫法第一次走四步，估計多 1～2 天，第 3 課上完對照實際再調）
+## 3. 第一段：登入與上線（約 14.5 天，約 3 週；登入本身是第 5～8 課，約 6 天。v11 起每種寫法第一次走四步，估計多 1～2 天，第 3 課上完對照實際再調；v13 起前端測試自己寫，第 5～7 課估計再多約 1.5 天，第 5 課上完對照實際再調）
 
 | 課 | 內容 | 怎麼參考 jwt-auth-demo | 天 |
 |---|---|---|---|
@@ -69,8 +80,8 @@
 | 2 | **骨架上線**：開新 repo、建 Neon 資料庫、打通 Render＋Vercel，這課結束就有自己的網址。後端只有 `/api/ping`、`/api/health`（會確認資料庫連得上），前端一頁。講「為什麼前後端要看起來像同一個網站」。CI 紅了怎麼看 Actions 的 log 修 | **搬**：附錄 A（每個檔案留什麼、拿掉什麼；不是 `CHAIN.md` 附錄 A，那份是整套搬）。**自己寫**：一個空的初始遷移、後端一個測試（`/api/ping` 回 200）、前端一個測試（首頁有標題）。沒有測試的話，`pytest` 和 `vitest` 會失敗、CI 會紅，Render 就不會部署。**部署**：照 `docs/LEARNING.md` 關卡 10「開始前（一次性）：把它部署上去」第 1～5 步，不同的地方在附錄 A 最後；同站的道理是同一關的觀念 1 | 2 |
 | 3 | **Python 基礎＋FastAPI 的請求怎麼走**：Python 基礎在讀、寫的程式裡直接講，不對照別的語言（2026-12-10）；在新專案用 `uvicorn` 跑起來、`curl` 打，看 `Depends` 和 `yield` 的執行順序（在 `get_session` 的 `yield` 前後、middleware 進出各印一行 log）；`pytest --setup-show` 看測試的準備順序。測試時 `get_session` 會被換成測試用的版本，所以看 `Depends` 要用 `uvicorn`＋`curl`，不是 pytest | `docs/LEARNING.md` 最後面的「Python 速查」是用 JS/TS 對照寫的，學習者要求才用；**自己寫**（API 測試的第二次，只給目標）：`tests/test_health.py`（打 `/api/health`，`db` 是 `ok`。`/api/ping` 沒用到 `get_session`，只有它看不出 `dependency_overrides`）；**讀懂**：`backend/database.py`、`backend/main.py` 的 middleware、`backend/tests/conftest.py` 的 `dependency_overrides` | 1 |
 | 4 | **把資料存起來**：資料表、Alembic 遷移；在 Neon 的 SQL 編輯器塞幾筆資料、手寫 `SELECT`、`WHERE`。`EXPLAIN` 在功能 2（要先灌大量資料才看得到索引） | **自己寫**：`models.py` 的 `User`、遷移；conftest 加回 TRUNCATE（要寫 `"user"`，見表格下面）；**參考寫法**：`docs/labs/18-sql.sql`（它用的是本 repo 的表，只看語法） | 1 |
-| 5 | **註冊（前後端一起）**：密碼雜湊（新專案直接用 Argon2id，和本 repo 的 bcrypt 比較；`HANDOFF.md` 第 2 節的 C2）、輸入檢查、固定格式的錯誤碼（C3 的一半）；前端註冊表單（搬過來接上） | **自己寫**：register 端點、雜湊、`schemas.py`、後端測試；**參考**：`backend/routes/auth.py` 的 register、`backend/security.py`；**搬＋讀懂、接上自己的 API**：`RegisterForm.tsx`、`schemas/auth.ts`、`schemas/zodConfig.ts`、它們的測試；`api/client.ts` 只搬幾段、`api/auth.ts` 只寫 `register`（見表格下面） | 1 |
-| 6 | **登入與受保護頁面（前後端一起）**：確認密碼、發短效通行證（JWT）、`/api/me`；前端存通行證、用 TanStack Query 拿 `/me`、守門員（前端搬過來讀懂）。**先只用短效通行證：重新整理就會被登出，這是預期的，第 7 課解決** | **自己寫**：login、`create_access_token`、`dependencies.py` 的 `get_current_user`、`routes/users.py`、後端測試；**搬＋讀懂**：`authStore.ts`、`useMe.ts`、`LoginForm.tsx`、`RequireAuth.tsx` | 1 |
+| 5 | **註冊（前後端一起）**：密碼雜湊（新專案直接用 Argon2id，和本 repo 的 bcrypt 比較；`HANDOFF.md` 第 2 節的 C2）、輸入檢查、固定格式的錯誤碼（C3 的一半）；前端註冊表單（搬過來接上） | **自己寫**：register 端點、雜湊、`schemas.py`、後端測試；**參考**：`backend/routes/auth.py` 的 register、`backend/security.py`；**搬＋讀懂、接上自己的 API**：`RegisterForm.tsx`、`schemas/auth.ts`、`schemas/zodConfig.ts`；**自己寫**（第一次的測試寫法，四步）：註冊表單的測試；`api/client.ts` 只搬幾段、`api/auth.ts` 只寫 `register`（見表格下面） | 1 |
+| 6 | **登入與受保護頁面（前後端一起）**：確認密碼、發短效通行證（JWT）、`/api/me`；前端存通行證、用 TanStack Query 拿 `/me`、守門員（前端搬過來讀懂）。**先只用短效通行證：重新整理就會被登出，這是預期的，第 7 課解決** | **自己寫**：login、`create_access_token`、`dependencies.py` 的 `get_current_user`、`routes/users.py`、後端測試；**搬＋讀懂**：`authStore.ts`、`useMe.ts`、`LoginForm.tsx`、`RequireAuth.tsx`；**自己寫**（第一次的測試寫法，四步）：登入表單（MSW）和守門員的測試 | 1 |
 | 7 | **通行證過期自動換**：換證票的資料表與遷移、HttpOnly cookie、`/refresh`、前端攔截器（401 → 換證 → 重送）、App 啟動時用 cookie 換通行證（重新整理就不會登出了）、後端冷啟動時的畫面；範圍只做單一分頁 | **自己寫**：`refreshtoken` 表、`/refresh` 基本版、`client.ts` 基本攔截器、`authService.ts` 的 `initializeAuth`；**搬**：`ServerUnreachable.tsx`；**讀懂**：single-flight 和跨分頁的 `navigator.locks`（`frontend/src/api/client.ts` 第 41～101 行）、`refresh.test.ts` | 2.5 |
 | 8 | **登出與進階防護（讀懂＋跑測試＋改壞）**：登出（清 cookie、清 Query 快取）、登出所有裝置（`token_version`）、換證票輪換與重用偵測、限制登入次數。**課的最後把這些程式連同測試搬進新專案**，跨分頁鎖也一起搬，不然兩個分頁同時換證會讓整次登入作廢 | **自己寫**：logout；**讀懂、改壞、修好，再搬進新專案**：`routes/auth.py` 的 refresh／logout-all、`rate_limit.py`、`client.ts` 的跨分頁鎖、`origin_secret.py`（只收經過 Vercel 的請求）；搬的時候把換證與撤銷抽成 `auth/service.py`（C4） | 1.5 |
 | 9 | **用 GitHub 或 Google 帳號登入（OAuth，用套件）**：redirect、`state`、callback；加一個遷移讓密碼可以是空的；**只用已驗證的 email 連結既有帳號**（不然別人可以接管）；callback 要走 Vercel 的網址（直接打 Render 會被 `origin_secret` 擋成 403）；callback 發 cookie，前端靠第 7 課的 `initializeAuth` 換通行證 | 本 repo 沒有，照套件文件**自己寫**；測試裡假裝第三方的那段（準備型程式）由家教給，學習者搬 | 2 |
@@ -184,7 +195,7 @@
 
 **各課的搬、自己寫、讀懂**：寫在第 3 節每一課的「怎麼參考」欄。原則：
 - **自己寫**（第一次照第 1 節第 5 步看範例，範例不是這課的答案）：資料表、遷移、路由、密碼雜湊與通行證、schema、基本攔截器、`initializeAuth`、後端測試
-- **搬＋讀懂、接上自己的 API**（2026-12-09 起偏重後端）：前端的表單、`authStore`、`useMe`、守門員和它們的測試
+- **搬＋讀懂、接上自己的 API**（2026-12-09 起偏重後端）：前端的表單、`authStore`、`useMe`、守門員；它們的測試學習者自己寫（2026-12-14，第 2 節「前端的測試」）
 - **讀懂後搬進新專案**（第 8 課最後）：輪換與重用偵測、限制登入次數、跨分頁鎖、`origin_secret.py`。這樣功能 10 才有限流可以改
 - **不搬**：`infra/`、`outbox.py`／`worker.py`／`consumer.py`、`metrics.py`、`tracing.py`（關卡 21～24 那條，之後看需要）
 - **什麼時候看參考**：自己寫完、測試綠了以後，只比這課的核心 20 行；例外是登入的核心（第 5～7 課），本 repo 的對應程式就是第 1 步的範例
@@ -244,3 +255,4 @@
 - v10（2026-12-09）：第 2 課上到一半，學習者說一直在貼上、驗證。第 1 節第 5 步加一條搬骨架的帶法：原樣搬的每組一個指令、刪減的直接給內容，時間留給要學的地方，該細講的要明說在哪裡講；第 3 節記下上課時發現的坑（貼上的檔案少最後的換行、在錯的資料夾跑 `uv`、檔案位置）。
 - v11（2026-12-10）：第 2 課寫第一個測試前，學習者說很少手寫 Python、只給目標寫不出來，也不要用 Vitest 這類對照講解。第 1 節第 5 步把「三階提示、卡 15 分鐘才給」換成每種新寫法第一次走四步（看範例、改範例、寫自己的、第二次起只給目標）；第 2 節的協助改成看寫法第幾次；第 3 課改名、不用 JS/TS 對照；登入那段估計多 1～2 天。
 - v12（2026-12-11）：第 2 課上到一半換對話。換新 VM 時把 `setup.*` 提早搬進新專案、用它建置（只填新專案的兩個連線字串）；前端元件測試學習者也要範例，第 2 節表格加一列；`vercel.json` 要和前端一起搬（`vite.config.ts` 會讀它）；第 3 節記下讀路由函式、`-> None` 的講法、確認推上去的檔案要看檔案清單，和 CI 那一組在容器試做的結果（本機會有一項 hook 測試紅，當讀紅字的練習）。
+- v13（2026-12-14）：學習者說前端測試不熟（只大概知道單元測試和 Playwright），測試要多帶他寫。第 2 節加「前端的測試」：前端元件照樣搬＋讀懂，測試改成自己寫，每種測試寫法第一次走四步（第 5 課使用者操作、第 6 課 MSW 和守門員、第 7 課 store 與攔截器）；Playwright 待排，家教在第 7 課前提方案。第 5～7 課估計各多 0.5 天左右，上完第 5 課對照實際再調。
