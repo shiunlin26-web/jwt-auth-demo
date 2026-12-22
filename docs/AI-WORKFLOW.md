@@ -289,7 +289,7 @@ hook 是 Claude Code 在固定時間點自動執行的小程式：學習者送�
 ### 4.3 管不到的
 
 - **Cursor、Codex 等其他工具**：hook 是 Claude Code 的功能。規則的正本是 `AGENTS.md`。
-- **練習專案**（2026-12 起的新專案）：2026-12-08 決定 `.claude/` 整個資料夾一起搬（改遷移資料夾的路徑；`CHAIN.md` 附錄 A 的 `.claude/` 那列）。第 1 節的 skill 也一樣是各 repo 自己裝。
+- **練習專案**（2026-12 起的新專案）：2026-12-22 決定不搬 `.claude/`（取代 2026-12-08 的「一起搬」）：登入那段是學習者自己寫，沒有 AI 要管；功能階段開始前再決定（`COURSE.md` 第 4 節）。要搬時照 `CHAIN.md` 附錄 A 的 `.claude/` 那列。第 1 節的 skill 也一樣是各 repo 自己裝。
 - **用指令改遷移檔**（`sed -i`、`rm`、`git checkout`）：`guard-files.mjs` 只看檔案工具；指令能寫檔案的方式太多，硬擋會誤擋，靠文件和 PR 審查。
 - **子代理的回覆**：Stop 只檢查主對話；子代理的報告是給主對話看的，不是給學習者看的。
 - **不是 force 的 `git push origin main`**：GitHub 的 branch protection 會擋，不重複做。

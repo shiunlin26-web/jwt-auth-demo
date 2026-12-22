@@ -1,6 +1,6 @@
 # COURSE.md：新練習專案的課表
 
-> 狀態：v14（2026-12-16）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
+> 狀態：v15（2026-12-22）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
 > 走到哪記在 `HANDOFF.md` 第 2 節的「走到哪」，不記在這裡。
 > 時間都用「天」算，一天 = 4 小時；週數以一週上 5 天換算。
 
@@ -31,6 +31,7 @@
    - 為什麼：新手先看完整的解法，比自己摸索學得快、學得穩（範例學習）；熟了之後要拿掉範例，不然反而變慢（專業反轉效應）。所以只在第一次給完整範例
    - **講解不用別的語言對照**（例如「對照 Vitest」「對照 JS」）：學習者 2026-12-10 說會混亂。直接用白話和這個專案裡看得到的例子講；他問或要求時才對照
    - **搬骨架時**（學習者 2026-12-09 第 2 課要求）：原樣搬的檔案每組合成一個指令、說明一行；要刪減的直接給內容貼上，只講拿掉什麼、什麼時候加回來；省下的時間留給這課真正要學的地方。該細講的地方要講仔細，或明說「這裡停下來」「第 N 課細講」，不要讓他只是一直貼上、驗證
+   - **搬之前先分三種**（2026-12-22 定）：**要學的**（少了它網站會少功能，或 CI 會少擋一種錯）細講；**會用就好的**（`setup.*`、`check.*`、lint 和格式化的設定檔）講一句它做什麼、什麼時候跑；**只跟 AI 工具有關的**（`.claude/`、skill）不搬。學習者看到一大批檔案時，先說哪些不用讀
 6. **確認懂了**：改壞再修（第 0 節第 5 條）＋1～2 題（第 1 課沒有程式，只問答）。沒過就補講、重考**一次**；還沒過就記進 `QUESTIONS.md`，照樣往下
 7. **延伸：系統設計**（10 分鐘內，可跳）：固定一題，這課的做法在「1 台變 10 台、資料量變 100 倍」時會怎樣？換到什麼、付出什麼？（學習者 2026-12-09 要求偏重後端與系統設計）
 
@@ -106,19 +107,10 @@
   - （2026-12-11）前端：`vite.config.ts` 一載入就讀 `vercel.json` 的 `headers`，所以 `vercel.json`、`vercel.test.ts` 要和前端骨架一起搬，不然 dev、測試、build 都起不來。先原樣搬（原樣的 `vercel.test.ts` 8 個測試都過），講同站、建好 Render 之後再照附錄 A 改。`main.tsx`、`router.tsx`、`test/setup.ts` 刪減版直接給內容，各自寫明哪一課加回什麼。`npm ci` 裝 369 個套件（學習者 VM 約 2 分鐘）
   - （2026-12-11）前端元件測試學習者也要範例，照四步走。第 1 步範例是 `src/components/ui.test.tsx`：測已經搬來的 `Button`（`render(<Button>送出</Button>)`、`getByRole("button", { name: "送出" })`），留在專案裡；元件本身給一段只看不存的 `AboutPage`（一個 `<h1>`）。第 2 步改名稱，紅的輸出有 `Here are the accessible roles:`，列出畫面上**實際有的**角色和名稱，這是要教的重點：拿「要找什麼」和「實際有什麼」對照，`node_modules` 開頭的行跳過。第 3 步學習者寫成 `getByRole("h1", ...)`，自己從那段輸出看出角色是 `heading`。另外他多包了一層 `<>...</>`、`describe("h1")`，指出後他自己改成 `render(<HomePage />)`、`describe("HomePage")`。他問為什麼不能 `export default`：`router.tsx` 寫 `{ HomePage }`，改 default 會得到 `TS2614 ... has no exported member 'HomePage'. Did you mean to use 'import HomePage from ...'`；專案統一具名 export（名字固定、好搜尋；一個檔多個 export 時寫法一致；`vite.config.ts` 這類是工具規定要 default）。做完是 3 個測試檔、10 個測試
   - （2026-12-11）新 VM：git（2.56）、Node（26）已經有，uv 沒有。改成把 `scripts/setup.ps1`、`setup.sh` 提早搬進 pilipala，用 pilipala 自己的 setup 建置：只問 pilipala 的兩個連線字串、自動轉成 asyncpg 格式；它寫進 `.env` 的 `JWT_SECRET` 現在用不到，`config.py` 有 `extra="ignore"` 不會報錯。`setup.ps1` 開頭第 8、9 行的網址和資料夾改成 `$HOME\Desktop\pilipala`。跑完要用 VS Code 開 pilipala 並信任，新開的終端機才找得到 uv。學習者有一次在 cmd（提示字元前面沒有 `PS`）貼 PowerShell 指令，看到就提醒
-  - （2026-12-11）CI 這一組在容器試過。學習者 VM 上的搬法（VS Code 的終端機，最後一行直接跑本機檢查）：
-
-    ```powershell
-    $J = "$HOME\Desktop\jwt-auth-demo"; $P = "$HOME\Desktop\pilipala"
-    git -C $J pull
-    Copy-Item -Recurse "$J\.claude" "$P\"
-    New-Item -ItemType Directory -Force "$P\.github\workflows" | Out-Null
-    Copy-Item "$J\.github\workflows\ci.yml" "$P\.github\workflows\"
-    Copy-Item "$J\scripts\check.ps1", "$J\scripts\check.sh" "$P\scripts\"
-    powershell -ExecutionPolicy Bypass -File "$P\scripts\check.ps1"
-    ```
-
-    `guard-files.test.mjs` **先不改**的話，hook 的測試有一項紅：`not ok 7 - 遷移：這個 repo 真的遷移檔也擋`、`assert.ok(fs.existsSync(file))`（第 111 行），因為第 110 行寫死 `0001_create_user_and_refreshtoken_tables.py`。讓學習者在 `check.ps1` 的表看到「沒過」、自己讀輸出找到第 110 行，改成 `0001_initial.py`（讀紅字的方法他前端、後端都練過）。改完 46 個全過、`check.sh` 十項全過；空的資料庫上 `alembic upgrade head` 加 `alembic check` 是 `No new upgrade operations detected.`。容器沒有 Docker，CI 的 Docker 那段沒試（Dockerfile 和本 repo 一字不差）
+  - （2026-12-22）CI 這一組學習者已經搬完、推上去（`190fb7c`），Actions 第一次跑就全綠（backend 含 Docker 那段 48 秒、frontend 19 秒）。但推的 1,629 行裡有 1,303 行是 `.claude/`（Claude Code 的 hook），學習者看了問「這對我學這個專案有幫助嗎」：沒有，那是管 AI 的工具，不是網站的一部分。v15 起不搬，已經推上去的拿掉。**帶他拿掉，順便讀懂 `ci.yml`**（在 pilipala 根目錄做，2026-12-22 在容器試過）：
+    1. 只刪資料夾：`Remove-Item -Recurse -Force .claude`。刪完先猜再跑 `node --test ".claude/hooks/tests/*.test.mjs"`：`tests 0`、`fail 0`，**照樣算過**（Node 22、26 都一樣）。要教的重點：綠燈只代表「有跑的都過」，不代表有測到東西
+    2. 學習者自己在 `ci.yml` 找到 `hooks:` 那個 job，連上面的註解整段刪掉（`# 【工具】Claude Code hook 的測試` 上面那條分隔線到檔案結尾），開頭說明裡 `hooks：` 那行也刪、「三個 job」改成兩個。順便看懂 `jobs` 底下一個名字就是一個 job、`steps` 由上往下跑、和 `check.ps1` 是同一套檢查
+    3. `scripts/check.ps1`、`check.sh` 各刪掉 `hook 的測試` 那一行；`check.ps1` 剩九項、全過，推上去後 Actions 只剩 backend、frontend 兩個 job
 - 第 2 課：照附錄 A 搬完、寫完兩個測試，`scripts/check.sh` 十項全過；用正式環境的設定跑啟動指令，`/api/health` 回 `{"status":"ok","db":"ok","migration":"0001",...}`，`/docs` 回 404。原本那份清單照搬會起不來（少了 `models.py`、`package-lock.json`、`index.html`、`vitest.config.ts`、`pytest.ini`，`main.tsx` 和 `setup.ts` 會 import 還沒有的登入程式），也沒有 `.gitignore`（`.env` 會被推上去），已經改成附錄 A。
 - 第 3 課：在 `get_session` 的 `yield` 前後、middleware 進出、`/api/health` 函式開頭各加一行 log，用 `uvicorn` 跑、`curl /api/health`，順序是：middleware 進 → `yield` 之前 → 路由函式 → middleware 出 → request 那行 log → **`yield` 之後**。`yield` 之後的收尾在回應送出後才跑（FastAPI 的 `Depends` 預設 `scope="request"`；要在回應前收尾用 `Depends(scope="function")`）。這是「先猜再跑」的好題目，多數人會猜在 middleware 出之前。
 - 第 3 課：`pytest --setup-show` 要加 `-s` 才看得到 log 夾在中間；會多出 `event_loop_policy`、`_asyncio_loop_factory`、`_function_scoped_runner` 這些 pytest-asyncio 自己的 fixture，先說可以略過，看 `clean_database`、`client` 就好。跑 `test_health.py`：看得到路由函式那行，卻看不到 `get_session` 的兩行 log，因為被換成 `get_test_session` 了，正好證明 `dependency_overrides`。只跑 `test_ping.py` 的話本來就不會經過 `get_session`，證明不了（第二次試做發現，所以第 3 課加了 `test_health.py`）。測試裡 `/api/health` 的 `migration` 是 `"unknown"`（測試資料庫用 `create_all` 建表，沒有 `alembic_version`），可以當「先猜再跑」。
@@ -138,7 +130,7 @@
 
 ## 4. 第二段：練習專案的功能（約 24～30 天，約 5～6 週）
 
-**開始前**：選好題目（第 7 節；參考第一週的職缺調查），寫好**最小範圍**：最多 3 種角色、1 條金流或 1 個 webhook、1 個排程工作，並列出明確不做的。
+**開始前**：選好題目（第 7 節；參考第一週的職缺調查），寫好**最小範圍**：最多 3 種角色、1 條金流或 1 個 webhook、1 個排程工作，並列出明確不做的。這時 AI 才開始在練習專案裡寫程式，所以也在這時寫練習專案自己的 `AGENTS.md`，並由學習者決定要不要裝 Claude Code 的 hook（第 2 課不搬，見第 8 節）。
 
 **參考程式從哪來**：本 repo 只有登入，所以功能階段參考的是官方文件（FastAPI、SQLModel、TanStack Query）、AI 給的計畫（`PLAN-FULLSTACK.md` 第 4 節的循環），以及家教在對話裡給的「同一個寫法、不同的東西」的小例子。功能 1 做完之後，自己的功能 1 就是後面功能的參考。
 
@@ -198,12 +190,12 @@
 - **自己寫**（第一次照第 1 節第 5 步看範例，範例不是這課的答案）：資料表、遷移、路由、密碼雜湊與通行證、schema、基本攔截器、`initializeAuth`、後端測試
 - **搬＋讀懂、接上自己的 API**（2026-12-09 起偏重後端）：前端的表單、`authStore`、`useMe`、守門員；它們的測試學習者自己寫（2026-12-14，第 2 節「前端的測試」）
 - **讀懂後搬進新專案**（第 8 課最後）：輪換與重用偵測、限制登入次數、跨分頁鎖、`origin_secret.py`。這樣功能 10 才有限流可以改
-- **不搬**：`infra/`、`outbox.py`／`worker.py`／`consumer.py`、`metrics.py`、`tracing.py`（關卡 21～24 那條，之後看需要）
+- **不搬**：`infra/`、`outbox.py`／`worker.py`／`consumer.py`、`metrics.py`、`tracing.py`（關卡 21～24 那條，之後看需要）；`.claude/`（管 AI 的 hook，登入那段程式是學習者自己寫，用不到；功能階段開始前再決定，第 4 節）
 - **什麼時候看參考**：自己寫完、測試綠了以後，只比這課的核心 20 行；例外是登入的核心（第 5～7 課），本 repo 的對應程式就是第 1 步的範例
 
 ## 附錄 A：第 2 課的骨架（搬，搬的時候講它是什麼）
 
-2026-12-09 照這份做過三次：本機跑完 `scripts/check.sh` 十項全過、hook 的測試 46 個全過、正式環境的設定起得來。jwt-auth-demo 之後改了這些檔案，上第 2 課前再試做一次（第 0 節第 6 條）。路徑都是相對於 jwt-auth-demo 的根目錄；新 repo 用一樣的資料夾結構。
+2026-12-09 照這份做過三次：本機跑完 `scripts/check.sh` 十項全過、正式環境的設定起得來；2026-12-22 拿掉 `.claude/` 後再跑一次，剩下的九項全過。jwt-auth-demo 之後改了這些檔案，上第 2 課前再試做一次（第 0 節第 6 條）。路徑都是相對於 jwt-auth-demo 的根目錄；新 repo 用一樣的資料夾結構。
 
 **後端（`backend/`）**
 - 原樣搬：`alembic.ini`、`migrations/env.py`、`migrations/script.py.mako`、`database.py`、`logging_config.py`、`security_headers.py`、`Dockerfile`、`.dockerignore`、`.python-version`、`pytest.ini`
@@ -225,11 +217,11 @@
 - 自己寫：`src/pages/HomePage.tsx`（一個標題）、`src/pages/HomePage.test.tsx`；元件測試的範例 `src/components/ui.test.tsx`（測 `Button`，家教給，留在專案）
 
 **根目錄**
-- 原樣搬：`.gitignore`（**沒搬就會把 `.env`、`node_modules` 推上去**）、`.gitattributes`、`.editorconfig`、`.vscode/settings.json`、`.claude/`、`scripts/setup.*`、`scripts/check.*`、`.github/workflows/ci.yml`
-- `.claude/hooks/tests/guard-files.test.mjs`：「這個 repo 真的遷移檔也擋」寫死了 `0001_create_user_and_refreshtoken_tables.py`，改成 `0001_initial.py`，不然 CI 的 hooks job 會紅
+- 原樣搬：`.gitignore`（**沒搬就會把 `.env`、`node_modules` 推上去**）、`.gitattributes`、`.editorconfig`、`.vscode/settings.json`、`scripts/setup.*`
+- 刪減後搬（拿掉跑 `.claude/` 測試的部分）：`.github/workflows/ci.yml` 刪掉最後的 `hooks` job 和開頭提到它的那行；`scripts/check.*` 刪掉 `hook 的測試` 那一行。沒刪的話它跑 0 個測試、照樣綠，看起來像有檢查
 - `scripts/setup.ps1`：開頭註解裡的 clone 網址和資料夾 `$HOME\jwt-auth-demo` 換成新 repo 的（指令本身不用改；學習者的 repo 在桌面，寫 `$HOME\Desktop\pilipala`）。換 VM 時可以先搬 `setup.*`，用它建置新專案（2026-12-11 這樣做）。`setup.sh` 沒有寫死 repo，不用改
 - `render.yaml`：`name` 改掉；`envVars` 只留 `DATABASE_URL`（`sync: false`）、`ENVIRONMENT=production`、`LOG_JSON=true`
-- 不搬：`dependabot.yml`（一推就開一批 PR）、`codeql.yml`、`audit.yml`、`infra.yml`、`live-version.yml`、`deploy.yml`、`docs/`、`infra/`
+- 不搬：`.claude/`（只管 AI，第 8 節）、`dependabot.yml`（一推就開一批 PR）、`codeql.yml`、`audit.yml`、`infra.yml`、`live-version.yml`、`deploy.yml`、`docs/`、`infra/`
 
 **部署：和 `LEARNING.md` 關卡 10「開始前（一次性）」不一樣的地方**
 - Neon：開一個新專案給練習用（免費方案 100 個專案）。開發用預設的資料庫，測試另建一個（SQL 編輯器 `CREATE DATABASE practice_test;`，同 `LEARNING.md` 關卡 4）；正式用另一個專案，和關卡 10 第 1 步一樣
@@ -258,3 +250,4 @@
 - v12（2026-12-11）：第 2 課上到一半換對話。換新 VM 時把 `setup.*` 提早搬進新專案、用它建置（只填新專案的兩個連線字串）；前端元件測試學習者也要範例，第 2 節表格加一列；`vercel.json` 要和前端一起搬（`vite.config.ts` 會讀它）；第 3 節記下讀路由函式、`-> None` 的講法、確認推上去的檔案要看檔案清單，和 CI 那一組在容器試做的結果（本機會有一項 hook 測試紅，當讀紅字的練習）。
 - v13（2026-12-14）：學習者說前端測試不熟（只大概知道單元測試和 Playwright），測試要多帶他寫。第 2 節加「前端的測試」：前端元件照樣搬＋讀懂，測試改成自己寫，每種測試寫法第一次走四步（第 5 課使用者操作、第 6 課 MSW 和守門員、第 7 課 store 與攔截器）；Playwright 待排，家教在第 7 課前提方案。第 5～7 課估計各多 0.5 天左右，上完第 5 課對照實際再調。
 - v14（2026-12-16）：第 5 課的前端測試在容器試做（範例測 `TextField`，拿掉 `await` 格子裡只剩「皮」、lint 抓不到），記在第 3 節。學習者整理了一份前端測試文件，家教照原樣跑過、修正後加成 `docs/FRONTEND-TESTING.md`（MSW 3 的 `onUnhandledRequest` 改名成 `onUnhandledFrame`，舊名字會被忽略、請求真的送出去；`tsc --noEmit` 在 Vite 專案什麼都沒檢查；E2E 漏設網址也會綠；`toLocaleString()` 跟著機器語系），第 2 節「前端的測試」指向它當複習資料。
+- v15（2026-12-22）：學習者問第 2 課搬的 CI 那組「看起來都是 Claude 相關的腳本，對學這個專案有幫助嗎」。沒有：1,629 行裡 1,303 行是管 AI 的 hook。`.claude/` 改成不搬（取代 2026-12-08「一起搬」的決定），已經推上去的帶他拿掉，順便讀懂 `ci.yml`；第 1 節第 5 步加「搬之前先分三種」；要不要裝 hook、練習專案的 `AGENTS.md` 移到功能階段開始前。第 3 課以後的內容和順序不動。
