@@ -1,11 +1,11 @@
 /**
- * 【修正 2026-12】refresh 的三個 bug，各一組測試
+ * refresh 要擋住的三種情況，各一組測試
  *
  * 1. 多分頁：同一個瀏覽器的分頁共用同一個 refresh cookie。兩個分頁同時拿同一張票去換，
  *    後端會把晚到的當成「舊票被重用」、整次登入作廢（test_auth.py 的同時 refresh 測試），
  *    兩個分頁一起被登出。client.ts 的 single-flight 只管得到同一個分頁，所以要用 navigator.locks 跨分頁排隊。
  * 2. 暫時性的錯誤：refresh 遇到網路斷線或 5xx（例如 Render 冷啟動），票其實還是好的，不該當成登入過期。
- * 3. 【B1】不會無限等下去：refresh 請求卡住、或別的分頁拿著鎖不放，原本會一直等。
+ * 3. 不會無限等下去：refresh 請求卡住、或別的分頁拿著鎖不放，沒有逾時就會一直等。
  */
 import { http, HttpResponse, delay } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,7 +19,7 @@ type LockCallback = () => Promise<unknown>;
 /**
  * 假的 navigator.locks：同一個名字的鎖一次只給一個人，其他人排隊（真的瀏覽器是跨分頁共用的）
  * jsdom 沒有 navigator.locks，所以測試自己裝一個
- * 【B1】和真的一樣支援 request(name, { signal }, callback)：還在排隊時 signal 中止，就丟出 signal.reason、
+ * 和真的一樣支援 request(name, { signal }, callback)：還在排隊時 signal 中止，就丟出 signal.reason、
  * 不再排隊（輪到它時直接讓給下一個）。已經拿到鎖之後中止不影響（規格如此）
  */
 function installFakeLocks() {
@@ -159,7 +159,7 @@ describe("refresh 遇到暫時性的錯誤", () => {
   });
 });
 
-describe("refresh 不會無限等下去（B1）", () => {
+describe("refresh 不會無限等下去", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     // AbortSignal.timeout 用的是 Node 內部的計時器，vi.useFakeTimers 管不到；換成用（假的）setTimeout 的同一件事

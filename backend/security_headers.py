@@ -1,6 +1,6 @@
-"""【修正 2026-12】API（JSON）回應的安全標頭，OWASP REST Security Cheat Sheet「Security Headers」
+"""API（JSON）回應的安全標頭，OWASP REST Security Cheat Sheet「Security Headers」
 
-原本靠 frontend/vercel.json 的 headers 套上；C5 把 /api 的轉發搬到 routes 之後，Vercel 不再把那些標頭加到 /api 的回應。
+/api 的轉發走 frontend/vercel.json 的 routes，Vercel 不會把 vercel.json 的 headers 加到 /api 的回應。
 後端自己加，不管前面是 Vercel、compose 還是別的代理都有。三個地方用：一般回應（main.py 的 log_requests）、
 500（main.py 的 unhandled_error，在最外層，不經過 log_requests）、403（origin_secret.py，也在最外層）。
 只給 JSON 用：/docs 這種 HTML 頁面要載 JS、跑 inline script，套上 default-src 'none' 會變空白頁。

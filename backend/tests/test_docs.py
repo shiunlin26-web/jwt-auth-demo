@@ -1,8 +1,8 @@
-"""【修正 2026-12】文件跟得上程式：列檔案清單的文件不能漏檔、故障演練的 patch 要套得上、遷移編號要是最新的
+"""文件跟得上程式：列檔案清單的文件不能漏檔、故障演練的 patch 要套得上、遷移編號要是最新的
 
-文件寫錯不會讓任何東西變紅。2026-12 加了 origin_secret.py、security_headers.py、token_cleanup.py、
-ErrorPage.tsx 等檔案，搬家清單（docs/CHAIN.md 附錄 A）沒跟著加：照清單搬，後端 import 不到、起不來；
-故障演練的 05.patch 在 client.ts 改過之後套不上。這裡把「新增檔案時要一起改的文件」變成會紅的檢查。
+文件寫錯不會讓任何東西變紅。新增檔案時搬家清單（docs/CHAIN.md 附錄 A）沒跟著加的話，
+照清單搬，後端 import 不到、起不來；改到故障演練的 patch 碰的那幾行，patch 就套不上。
+這裡把「改程式時要一起改的文件」變成會紅的檢查。
 
 這個檔只檢查本 repo 自己的文件，搬到別的專案時不要搬（附錄 A 有寫）。
 """
@@ -137,8 +137,8 @@ def test_故障演練的patch套得上(tmp_path):
 
 def test_文件裡的遷移編號跟得上():
     # 帶做、導覽、維運文件會寫「下一個遷移用幾號」和「/api/health 的 migration 會是幾號」。
-    # 加了新的遷移，這些就過時了，照著打會和既有的編號撞號（2026-12：0009 被 token_version 用掉之後，
-    # COACHING、TOUR 還叫人用 --rev-id 0009 練習，alembic 只發警告、遷移鏈變成循環）。
+    # 加了新的遷移，這些就過時了，照著打會和既有的編號撞號
+    # （alembic 只發警告，遷移鏈變成循環）。
     # 紅了就把這幾份文件裡的編號改成新的。LEARNING.md 是歷史紀錄（只加註記）；
     # CHAIN.md、PLAN-FULLSTACK.md 講的是新專案（從 0001 開始），都不檢查
     versions = tracked(":(glob)backend/migrations/versions/*.py")

@@ -16,10 +16,10 @@ on:
       - "infra/**"
       - "backend/**"
       - "frontend/e2e/**"
-      # 【修正 2026-12】e2e 測的就是前端程式（登入、換票、兩個分頁、CSP 底下跑不跑得動）。
-      # 原本沒有這行，只改攔截器、守門員的 PR 不會跑 e2e（tests/test_repo_config.py 有測）
+      # e2e 測的就是前端程式（登入、換票、兩個分頁、CSP 底下跑不跑得動）。
+      # 沒有這行的話，只改攔截器、守門員的 PR 不會跑 e2e（tests/test_repo_config.py 有測）
       - "frontend/src/**"
-      # 【修正 2026-12】正式 build 用到、但不在 src 裡的檔：index.html（加 inline script 會被 CSP 擋，
+      # 正式 build 用到、但不在 src 裡的檔：index.html（加 inline script 會被 CSP 擋，
       # 只有 e2e 的 security-headers.spec.ts 抓得到）、public/ 的靜態檔、tsconfig
       - "frontend/index.html"
       - "frontend/public/**"
@@ -29,7 +29,7 @@ on:
       - "frontend/package-lock.json"
       - "frontend/playwright.config.ts"
       - "frontend/vite.config.ts"
-      # 【修正 2026-12】vite preview 套用這裡的安全標頭，e2e 的 security-headers.spec.ts 在它底下跑
+      # vite preview 套用這裡的安全標頭，e2e 的 security-headers.spec.ts 在它底下跑
       - "frontend/vercel.json"
       - ".github/workflows/infra.yml"
   workflow_dispatch:
@@ -39,7 +39,7 @@ concurrency:
   group: infra-${{ github.ref }}
   cancel-in-progress: true
 
-# 【修正 2026-12】GITHUB_TOKEN 只給讀程式碼的權限。沒寫的話用 repo 設定的預設值（舊 repo 預設可以寫），
+# GITHUB_TOKEN 只給讀程式碼的權限。沒寫的話用 repo 設定的預設值（舊 repo 預設可以寫），
 # 任何一步被攻破（例如某個 action 被換成惡意版本），拿到的 token 就能推 commit。這裡每一步都只需要讀（checkout）。
 # 要多的權限，在那個 job 底下自己加（tests/test_repo_config.py 會檢查每個 workflow 都有寫）
 permissions:
@@ -309,7 +309,7 @@ jobs:
           [ "$ready" -ge 2 ] || { echo "❌ 舊 pod 不到兩個 Ready（$ready）"; exit 1; }
           echo "✅ 兩個舊 pod 仍 Ready（$ready）"
           # 不用 run --rm -i 直接讀輸出：curl 太快結束時，kubectl 常常還沒接上 pod 的輸出，code.txt 是空的、這一步偶發紅
-          # （2026-11-05 遇到：後端 log 有這次 ping 而且是 200）。改成和上面的 probe 一樣：跑完再讀 log。
+          # （後端 log 明明有這次 ping 而且是 200）。所以和上面的 probe 一樣：跑完再讀 log。
           # || true：連不上時 curl 照樣印 000，pod 仍是 Succeeded，下面的 grep 才看得到失敗的原因，不會變成 wait 逾時
           kubectl -n $NS run probe2 --image=curlimages/curl:8.12.1 --restart=Never -- \
             sh -c 'curl -s -o /dev/null -w "%{http_code}\n" --max-time 5 http://backend/api/ping || true'

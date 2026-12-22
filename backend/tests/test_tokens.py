@@ -1,7 +1,7 @@
-"""【修正 2026-12】兩張票的「安全屬性」測試：改壞了不會有任何錯誤訊息，只有測試抓得到
+"""兩張票的「安全屬性」測試：改壞了不會有任何錯誤訊息，只有測試抓得到
 
 - refresh cookie 的屬性：把 httponly=True 改成 False，登入、換票全部照常，但 XSS 就能把票偷走
-- 過期的 refresh token：routes/auth.py 有這個分支，原本沒有測試走過
+- 過期的 refresh token：routes/auth.py 有這個分支，要有測試走過
 - 各種壞掉的 access token 打到真的 API：test_rules.py 只測了 decode_access_token 這個函式本身，
   這裡確認 /api/me 真的把它們擋成 401（端點換了驗證方式、少了 Depends 也抓得到）
 """
@@ -126,12 +126,12 @@ def payload_without(claim: str) -> dict:
         pytest.param(lambda: unsigned_token(valid_payload()), id="alg-none沒有簽章"),
         pytest.param(lambda: sign(valid_payload(), algorithm="HS512"), id="換了演算法"),
         pytest.param(lambda: sign(valid_payload())[:-4] + "AAAA", id="簽章被改過"),
-        # 【修正 2026-12】iss（誰簽的）、aud（給誰用的）不對：同一把密鑰之後若也簽別種 token
+        # iss（誰簽的）、aud（給誰用的）不對：同一把密鑰之後若也簽別種 token
         # （例如忘記密碼的重設連結），那種 token 不能拿來當 access token 用
         pytest.param(lambda: sign(valid_payload(iss="someone-else")), id="別人簽的"),
         pytest.param(lambda: sign(valid_payload(aud="password-reset")), id="給別的用途的"),
         pytest.param(lambda: sign(payload_without("aud")), id="沒有aud"),
-        # 【修正 2026-12】版本號對不上（登出所有裝置、改密碼之後）或根本沒有
+        # 版本號對不上（登出所有裝置、改密碼之後）或根本沒有
         pytest.param(lambda: sign(valid_payload(ver=1)), id="版本號不對"),
         pytest.param(lambda: sign(payload_without("ver")), id="沒有版本號"),
     ],

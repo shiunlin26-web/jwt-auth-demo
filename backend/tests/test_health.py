@@ -29,7 +29,7 @@ async def test_health會回報資料庫狀態(client):
 
 
 async def test_資料庫連不上時health回503(client, monkeypatch):
-    # 【修正 2026-12】原本 db 是 error 也回 200：看狀態碼的監控工具（k8s 的 readinessProbe、
+    # db 是 error 也回 200 的話：看狀態碼的監控工具（k8s 的 readinessProbe、
     # uptime 監測）永遠以為「能服務」，readiness 這個端點等於沒作用
     async def broken_connection(self, *args, **kwargs):
         raise ConnectionRefusedError("simulated: database unreachable")
@@ -79,7 +79,7 @@ async def test_常見格式的request_id照樣沿用(client, request_id):
     ],
 )
 async def test_不合格的request_id不採用而是自己產生一個(client, caplog, bad):
-    # 【修正 2026-12】原本用戶端傳什麼就照單全收：直接寫進每一行 log、放回回應的標頭
+    # 用戶端傳什麼就照單全收的話：直接寫進每一行 log、放回回應的標頭
     caplog.set_level(logging.INFO)
     r = await client.get("/api/ping", headers={"X-Request-ID": bad})
 
@@ -97,7 +97,7 @@ async def test_除錯端點預設關閉(client):
 
 
 async def test_500也回JSON並帶request_id(monkeypatch):
-    # 【關卡 20】沒接住的例外以前回純文字、沒有 X-Request-ID，使用者手上沒有 id 可以回報
+    # 【關卡 20】沒接住的例外如果回純文字、沒有 X-Request-ID，使用者手上沒有 id 可以回報
     monkeypatch.setattr(settings, "enable_debug_endpoints", True)
     # raise_app_exceptions=False：讓例外變成 500 回應交回來，而不是直接在測試裡丟出
     transport = ASGITransport(app=app, raise_app_exceptions=False)
@@ -109,9 +109,9 @@ async def test_500也回JSON並帶request_id(monkeypatch):
     assert r.json() == {"detail": "Internal Server Error"}  # 不洩漏例外內容
 
 
-# 【修正 2026-12】API 回應自己帶安全標頭（OWASP REST Security Cheat Sheet 的「Security Headers」）。
-# 原本靠 vercel.json 的 headers 套上；C5（PR #148）把 /api 的轉發搬到 routes 之後，Vercel 不再把那些標頭加到
-# /api 的回應（合併後實測）。後端自己加，不管前面是 Vercel、compose 還是別的代理都有
+# API 回應自己帶安全標頭（OWASP REST Security Cheat Sheet 的「Security Headers」）。
+# /api 的轉發走 vercel.json 的 routes，Vercel 不會把 vercel.json 的 headers 加到 /api 的回應。
+# 後端自己加，不管前面是 Vercel、compose 還是別的代理都有
 API_SECURITY_HEADERS = {
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",

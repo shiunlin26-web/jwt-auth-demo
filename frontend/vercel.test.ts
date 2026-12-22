@@ -1,7 +1,7 @@
 // @vitest-environment node
 // （讀的是設定檔，用不到 DOM；jsdom 環境裡 import.meta.url 不是 file://，讀不到檔案）
 /**
- * 【修正 2026-12】vercel.json 的安全標頭不能被改鬆
+ * vercel.json 的安全標頭不能被改鬆
  *
  * 兩邊各管一半：
  *   e2e 的 security-headers.spec.ts 確認「不會太嚴」：正式的程式在這份 CSP 底下跑得動、沒有東西被擋。
@@ -88,7 +88,7 @@ describe("vercel.json 的安全標頭", () => {
 });
 
 /**
- * 【修正 2026-12（C5）】轉發 /api 到 Render 時帶秘密標頭，後端沒看到就 403（backend/origin_secret.py）
+ * 轉發 /api 到 Render 時帶秘密標頭，後端沒看到就 403（backend/origin_secret.py）
  *
  * 照 Vercel 官方文件「Restricting your origin to Vercel traffic」：rewrites 加不了請求標頭，要用 routes 的 transforms。
  * set 會蓋掉訪客自己帶的同名標頭（文件原文），訪客偽造不了。值從 Vercel 的環境變數來，不進 repo（repo 是公開的）
@@ -108,7 +108,7 @@ const raw = JSON.parse(
   readFileSync(new URL("./vercel.json", import.meta.url), "utf8"),
 ) as RawConfig;
 
-describe("vercel.json：/api 帶秘密標頭轉發到 Render（C5）", () => {
+describe("vercel.json：/api 帶秘密標頭轉發到 Render", () => {
   const apiRoute = raw.routes?.find((route) => route.src.startsWith("/api/"));
 
   it("/api 的轉發在 routes 裡，目的地是 Render", () => {

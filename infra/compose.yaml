@@ -1,7 +1,7 @@
 # 【關卡 21】docker compose：一個檔案把「資料庫 + 後端」整套在本機起來
 #
 # 關卡 9 的 Dockerfile 只描述「後端這一個 image 怎麼做」。真的要跑，還得有 Postgres、要把連線字串塞給後端、
-# 要等資料庫起來後端才能起。這些「誰先誰後、誰連誰、環境變數給什麼」原本散在 CI 的 docker run 指令裡（ci.yml），
+# 要等資料庫起來後端才能起。這些「誰先誰後、誰連誰、環境變數給什麼」在 CI 裡散在 docker run 指令裡（ci.yml），
 # compose 把它們寫成一個檔案：docker compose up 就是整套。
 #
 # 它和 Kubernetes（關卡 23）描述的是同一件事，只是 compose 管一台機器、k8s 管一群機器。
@@ -62,7 +62,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@postgres:5432/jwtdemo
       # 只給本機用的假密鑰；要換就在 shell 先 export JWT_SECRET 再 up。config.py 要求至少 32 字元
       JWT_SECRET: ${JWT_SECRET:-compose-only-secret-not-for-production-0123456789abcdef}
-      # 【修正 2026-12】沒設會當成正式環境（config.py），本機是 http、沒有代理，要明確說是開發環境
+      # 沒設會當成正式環境（config.py），本機是 http、沒有代理，要明確說是開發環境
       ENVIRONMENT: development
       # Dockerfile 的 CMD 會讀 PORT，和 Render 注入 PORT 是同一個機制
       PORT: "8000"
@@ -122,7 +122,7 @@ services:
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
       # 【關卡 22】Grafana 13 啟動後會在背景下載、更新一批預裝外掛（含 Prometheus datasource）。
-      # 更新的那一瞬間外掛程序會退出，CI 剛好在那時查 /api/ds/query 就回 404 plugin not registered（PR #87 遇過）。
+      # 更新的那一瞬間外掛程序會退出，CI 剛好在那時查 /api/ds/query 就回 404 plugin not registered。
       # 關掉它：用 image 裡內建的版本就夠，而且不用看網路臉色，本機沒網路也能起
       GF_PLUGINS_PREINSTALL_DISABLED: "true"
     volumes:

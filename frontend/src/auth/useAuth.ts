@@ -2,10 +2,9 @@
  * 【關卡 6】在任何元件裡取得登入狀態：
  *   const { status, login, logout } = useAuth();
  *
- * 【關卡 8】背後從 AuthContext 換成 Zustand，但用法完全一樣，所以元件一行都不用改。
- * 也不再需要在 main.tsx 包 <AuthProvider>：Zustand 的 store 不需要 Provider。
+ * 【關卡 8】背後是 Zustand。不需要在 main.tsx 包 Provider：Zustand 的 store 不需要。
  *
- * 【關卡 12】user 和 reloadUser 從這裡拿掉了。使用者資料改用 useMe()（auth/useMe.ts）：
+ * 【關卡 12】使用者資料不在這裡，用 useMe()（auth/useMe.ts）：
  *   const { data: me, refetch } = useMe();
  */
 import { useShallow } from "zustand/react/shallow";

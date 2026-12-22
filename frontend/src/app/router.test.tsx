@@ -1,7 +1,7 @@
 /**
- * 【修正 2026-12】頁面出錯時的畫面（router.tsx 的 errorElement）
+ * 頁面出錯時的畫面（router.tsx 的 errorElement）
  *
- * 原本沒有 errorElement：任何頁面在 render 時丟出錯誤，React Router 顯示它內建的錯誤畫面，
+ * 沒有 errorElement 的話：任何頁面在 render 時丟出錯誤，React Router 顯示它內建的錯誤畫面，
  * 英文的 "Unexpected Application Error!" 加上錯誤訊息和整段 stack（正式 build 也一樣），
  * 導覽列不見了，也沒有回去的路，使用者只能自己改網址。
  */

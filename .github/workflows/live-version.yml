@@ -1,8 +1,8 @@
-# 【修正 2026-12】每天比一次：線上後端（/api/health 的 version）是不是 main 最新的 commit
+# 每天比一次：線上後端（/api/health 的 version）是不是 main 最新的 commit
 #
-# 為什麼要有：2026-10-28 關卡 11 演練 Render 退版。在 Dashboard 按 Rollback，Render 會自動把 Auto-Deploy 關掉
-# （它的保護：免得下一次 push 又把壞的部署上去），演練完沒改回來，之後五週合併的後端一個都沒上線，
-# 2026-12-07 才發現。那段時間 /api/health 的 db 一直是 ok，只看 db 看不出「根本沒部署」。
+# 為什麼要有：在 Render 的 Dashboard 按 Rollback（關卡 11 的退版演練），Render 會自動把 Auto-Deploy 關掉
+# （它的保護：免得下一次 push 又把壞的部署上去）。忘了改回來的話，之後合併的後端一個都不會上線，
+# 而 /api/health 的 db 一直是 ok，只看 db 看不出「根本沒部署」。
 #
 # 為什麼是每天排程，不放在 deploy.yml（CI 跑完之後）等 Render 部署：
 # Render 的 Auto-Deploy: After CI Checks Pass 要等這個 commit 上「所有」GitHub 檢查都通過才部署，有一個失敗就跳過。

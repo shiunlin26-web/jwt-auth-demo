@@ -1,6 +1,6 @@
 # 【關卡 25-D】部署追蹤（選配）：main 的 CI 綠了才叫 Render 部署，然後等線上 /api/health 的 version 變成這次的 commit
 #
-# 關卡 11 的做法是 Render 自己盯著 GitHub（Auto-Deploy: After CI Checks Pass），部署了什麼只在 Render 的 Events 看得到。
+# 預設的做法（關卡 11）是 Render 自己盯著 GitHub（Auto-Deploy: After CI Checks Pass），部署了什麼只在 Render 的 Events 看得到。
 # 這個 workflow 把「部署」也變成 GitHub 上的一個 job：
 #   1. 只在 CI workflow 在 main 上成功之後跑（workflow_run），所以還是「CI 綠才部署」
 #   2. POST Render 的 Deploy Hook（一個帶密鑰的網址，放在 repo 的 secret RENDER_DEPLOY_HOOK）
@@ -8,7 +8,7 @@
 #   4. job 掛在 GitHub Environment「production」底下：repo 的 Environments 分頁會列出每一次部署、哪個 commit、網址
 #
 # 沒設 RENDER_DEPLOY_HOOK 時這個 workflow 什麼都不做（只印一行跳過），所以合併它不會改變現在的部署方式。
-# 【修正 2026-12】這時「線上有沒有跟上 main」由 live-version.yml 每天檢查。不在這裡跟著等：Render 的 After CI Checks Pass
+# 這時「線上有沒有跟上 main」由 live-version.yml 每天檢查。不在這裡跟著等：Render 的 After CI Checks Pass
 # 會等這個 commit 上所有檢查，這裡等 Render、Render 等這裡，就會互相卡住（那個檔案開頭有說明）。
 # 要啟用（全部免費）：Render 服務 → Settings → Build & Deploy → Auto-Deploy 改 Off → 同頁 Deploy Hook 複製網址 →
 # GitHub repo → Settings → Secrets and variables → Actions → New repository secret：RENDER_DEPLOY_HOOK。

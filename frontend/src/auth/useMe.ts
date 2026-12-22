@@ -1,8 +1,7 @@
 /**
- * 【關卡 12】目前登入的使用者資料，改由 TanStack Query 管
+ * 【關卡 12】目前登入的使用者資料，由 TanStack Query 管
  *
- * 第 8 關：user 放在 Zustand store，login / initializeAuth / reloadUser 各自呼叫 getMe() 再 setUser()。
- * 第 12 關：只宣告「這份資料叫 ["me"]，用 getMe() 抓」，什麼時候抓、抓到存哪、載入中、錯誤、重抓，套件處理。
+ * 只宣告「這份資料叫 ["me"]，用 getMe() 抓」，什麼時候抓、抓到存哪、載入中、錯誤、重抓，套件處理。
  *
  * 元件裡這樣用：
  *   const { data: me, isPending, error, refetch } = useMe();

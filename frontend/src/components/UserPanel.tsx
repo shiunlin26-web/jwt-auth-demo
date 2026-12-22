@@ -1,9 +1,8 @@
 /**
- * 【關卡 6】使用者資料（關卡 7：登出移到導覽列、登出所有裝置移到帳號設定頁）
+ * 【關卡 6】使用者資料（關卡 7：登出在導覽列、登出所有裝置在帳號設定頁）
  *
- * 【關卡 12】「手寫版 → 套件版」的對照就在這個檔案：
- *   第 8 關：useState 存錯誤訊息、自己 try/catch、reloadUser() 抓完再寫進 store，沒有「載入中」
- *   第 12 關：useMe() 一次給你 data、isPending、isFetching、error、refetch，全部由套件維護
+ * 【關卡 12】useMe() 一次給你 data、isPending、isFetching、error、refetch，全部由套件維護：
+ * 不用自己拿 useState 存錯誤訊息、自己 try/catch、抓完再寫進 store。
  */
 import { getErrorMessage } from "../api/client";
 import { useAuth } from "../auth/useAuth";
@@ -25,7 +24,7 @@ export function UserPanel() {
       <p className="mb-3 text-xs break-all text-zinc-500">Token: {accessToken?.slice(0, 40)}...</p>
 
       <div className="flex flex-wrap items-center gap-3">
-        {/* 第 8 關這顆按鈕要自己 try/catch、自己管錯誤訊息；現在只是叫 query 重抓 */}
+        {/* 只是叫 query 重抓：錯誤訊息、「更新中」都由 query 管，不用自己 try/catch */}
         <Button variant="secondary" onClick={() => refetch()} disabled={isFetching}>
           {isFetching ? "更新中..." : "重新取得我的資料"}
         </Button>

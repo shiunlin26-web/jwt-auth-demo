@@ -119,7 +119,7 @@ async def test_refresh會換發新的refresh_token(client):
 
 
 async def test_舊的refresh_token再被使用會撤銷那次登入的所有token(client, make_client):
-    # 【修正 2026-12】原名「會撤銷全部」：只有一台裝置時「那次登入的票」就是全部，斷言不變；
+    # 只有一台裝置時「那次登入的票」就是全部；
     # 有其他裝置時見下一個測試
     await register(client)
     await login(client)
@@ -140,9 +140,9 @@ async def test_舊的refresh_token再被使用會撤銷那次登入的所有toke
 
 
 async def test_重複使用偵測只撤銷那一次登入_其他裝置不受影響(make_client):
-    # 【修正 2026-12】原本重複使用偵測會刪掉這個人「所有」的 refresh token：
-    # 一台裝置的舊票被重用（被偷，或只是回應在網路上掉了、前端拿舊票重試），所有裝置一起被登出。
-    # 現在每次登入的票是一組（family_id），偵測到重用只撤銷那一組。
+    # 每次登入的票是一組（family_id），偵測到重用只撤銷那一組。
+    # 刪掉這個人「所有」的 refresh token 的話，一台裝置的舊票被重用
+    # （被偷，或只是回應在網路上掉了、前端拿舊票重試），所有裝置會一起被登出。
     phone = make_client()
     laptop = make_client()
     await register(phone)
@@ -162,9 +162,9 @@ async def test_重複使用偵測只撤銷那一次登入_其他裝置不受影�
 
 
 async def test_部署換版時舊版程式寫入refresh_token也不會失敗(client):
-    # 【修正 2026-12】Render、k8s 換版都是先起新版（啟動時先跑遷移）、確認活著才切流量，切之前舊版還在服務。
+    # Render、k8s 換版都是先起新版（啟動時先跑遷移）、確認活著才切流量，切之前舊版還在服務。
     # 舊版的 INSERT 不知道有 family_id 這欄；資料庫沒有預設值的話，那幾十秒內舊版處理的登入、換票全部 500。
-    # 這裡直接送舊版會送的那句 SQL（欄位清單和改版前的 RefreshToken 一樣）
+    # 這裡直接送舊版會送的那句 SQL（欄位清單沒有 family_id）
     await register(client)
     async with test_engine.begin() as conn:
         user_id = (await conn.execute(text('SELECT id FROM "user"'))).scalar_one()
@@ -197,7 +197,7 @@ async def test_同一個token同時refresh只有一個成功(client, make_client
 
     assert sorted([res_a.status_code, res_b.status_code]) == [200, 401]
 
-    # 【修正 2026-12】晚到的那個被當成重複使用，整次登入作廢，連搶到的那邊拿到的新票也不能用。
+    # 晚到的那個被當成重複使用，整次登入作廢，連搶到的那邊拿到的新票也不能用。
     # 伺服器分不出「同一台裝置的兩個分頁」和「小偷跟本人同時用」（RFC 9700 4.14），所以保守處理；
     # 不讓同一個瀏覽器同時送兩個 refresh 是前端的責任（client.ts 的 refreshAccessToken 用 navigator.locks 排隊）
     winner = a if res_a.status_code == 200 else b
@@ -248,8 +248,8 @@ async def test_登出只影響自己這台裝置(make_client):
 
 
 async def test_登出時送的是已經換過的舊票_那次登入的票全部作廢(make_client):
-    # 【修正 2026-12】票被偷、小偷先換了票；本人按登出，送的是那張已經換過的舊票。
-    # 原本登出只刪「送來的那一張」：證據刪掉了，小偷換到的新票還能一直用下去
+    # 票被偷、小偷先換了票；本人按登出，送的是那張已經換過的舊票。
+    # 登出只刪「送來的那一張」的話：證據刪掉了，小偷換到的新票還能一直用下去
     device = make_client()
     await register(device)
     await login(device)
@@ -280,8 +280,8 @@ async def test_登出所有裝置(make_client):
     assert await count_refresh_tokens() == 0
     assert (await laptop.post("/api/auth/refresh")).status_code == 401
 
-    # 【修正 2026-12】關卡 3 原本的限制是「電腦手上的 access token 在過期前還是能用」（最多 30 分鐘）。
-    # 現在登出所有裝置會把 token_version 加一，舊的 access token 立刻失效（dependencies.py）
+    # 登出所有裝置會把 token_version 加一，舊的 access token 立刻失效（dependencies.py）。
+    # 只刪 refresh token 的話，電腦手上的 access token 在過期前還是能用（最多 30 分鐘）
     res = await laptop.get("/api/me", headers=auth_header(laptop_token))
     assert res.status_code == 401
     res = await phone.get("/api/me", headers=auth_header(token))
@@ -347,7 +347,7 @@ async def test_改密碼成功(make_client):
 
 
 async def test_改密碼後_舊的access_token立刻失效_這台拿到的新token可以用(make_client):
-    # 【修正 2026-12】密碼多半是懷疑外洩才改的：別人手上的 access token 不能再用 30 分鐘
+    # 密碼多半是懷疑外洩才改的：別人手上的 access token 不能再用 30 分鐘
     phone, laptop = make_client(), make_client()
     await register(phone)
     token = (await login(phone)).json()["access_token"]
@@ -400,7 +400,7 @@ async def test_登入時會清掉過期的refresh_token(client):
                 user_id=1,
                 revoked=True,
                 expires_at=datetime.now(UTC) - timedelta(days=1),
-                family_id=uuid.uuid4(),  # 【修正 2026-12】必填欄位，這筆屬於哪次登入跟這個測試無關
+                family_id=uuid.uuid4(),  # 必填欄位，這筆屬於哪次登入跟這個測試無關
             )
         )
         await session.commit()
@@ -437,7 +437,7 @@ async def test_request_log會記下是誰的請求(client, caplog):
 
 
 async def test_email不分大小寫(client):
-    # 【關卡 20】EmailStr 只把網域轉小寫；Test@ 和 test@ 以前會是兩個帳號，用別的大小寫也登不進去
+    # 【關卡 20】EmailStr 只把網域轉小寫；不統一成小寫的話 Test@ 和 test@ 會是兩個帳號，用別的大小寫也登不進去
     res = await register(client, email="Mixed.Case@Example.COM")
     assert res.status_code == 201
     assert res.json()["email"] == "mixed.case@example.com"  # 存進去的是小寫
@@ -449,7 +449,7 @@ async def test_email不分大小寫(client):
     assert res.status_code == 200  # 用哪種大小寫都登得進去
 
 
-# ---------- 【修正 2026-12】同一個人有兩個請求同時在改 refresh token ----------
+# ---------- 同一個人有兩個請求同時在改 refresh token ----------
 # 這幾個測試讓兩個請求在資料庫裡真的交錯：第一個請求換票換到一半停住（舊票改成已用、新票寫進去了，
 # 還沒 commit），等第二個請求進來、在資料庫裡排隊等鎖，再讓第一個做完。
 # 第二個請求是「撤銷」（重複使用偵測、登出所有裝置、改密碼）：第一個剛換出來的新票也要一起作廢。
@@ -491,7 +491,7 @@ async def wait_until_waiting_for_lock(request: asyncio.Task) -> None:
             if waiting or request.done():
                 return
             # 每查一次就結束這個交易：pg_stat_activity 在同一個交易裡第一次查之後就固定是那份快照，
-            # 不結束的話，第一次查時第二個請求還沒開始等，之後永遠看到 0（這個測試偶爾卡住就是這樣）
+            # 不結束的話，第一次查時第二個請求還沒開始等，之後永遠看到 0，測試會卡住
             await conn.rollback()
             await asyncio.sleep(0.02)
     raise AssertionError("5 秒內第二個請求沒有在等鎖，也沒有做完")
@@ -545,7 +545,7 @@ async def test_換票換到一半時登出所有裝置或改密碼_剛換出來�
     assert (await laptop.post("/api/auth/refresh")).status_code == 401
 
 
-# ---------- 【修正 2026-12】驗密碼（bcrypt）的那一段時間裡，別的請求撤銷了登入 ----------
+# ---------- 驗密碼（bcrypt）的那一段時間裡，別的請求撤銷了登入 ----------
 # bcrypt 一次一兩百毫秒，這段時間裡另一個請求可能改了密碼或登出所有裝置、已經 commit。
 # 讓第一個請求停在「密碼驗過了、還沒鎖使用者」的地方，等另一個請求做完，再讓它繼續。
 

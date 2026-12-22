@@ -1,5 +1,5 @@
 /**
- * 【修正 2026-12】測「只給未登入的人看」的守門員（登入頁、註冊頁）
+ * 測「只給未登入的人看」的守門員（登入頁、註冊頁）
  *
  * 登入成功後跳轉也是靠它（GuestOnly.tsx 開頭的說明）：LoginForm 只把 token 放進 store，
  * 這裡看到 status 變成 authenticated 就把人導走。所以它壞了，症狀是「登入成功卻停在登入頁」。
@@ -63,7 +63,7 @@ describe("GuestOnly", () => {
     expect(screen.getByText("設定頁面")).toBeInTheDocument();
   });
 
-  // 【修正 2026-12】連不上時不知道有沒有登入：不顯示登入表單（登入過的人會以為被登出了）
+  // 連不上時不知道有沒有登入：不顯示登入表單（登入過的人會以為被登出了）
   it("連不上伺服器 → 顯示錯誤和重試，不顯示登入頁；重試後是未登入就顯示登入頁", async () => {
     server.use(
       http.post("*/api/auth/refresh", () =>

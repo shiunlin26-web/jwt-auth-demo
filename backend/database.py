@@ -22,7 +22,7 @@ engine = create_async_engine(
 
 # 【關卡 2】DB_ECHO=true 時把每一句 SQL 印出來（學習用）。
 # 【關卡 18】不用 create_async_engine(echo=True)：它會自己再掛一個輸出，每句 SQL 印兩次、格式還不一樣。
-# 改成把 sqlalchemy.engine 這個 logger 的等級調到 INFO，它就走關卡 11 統一的 log 格式，只印一次
+# 把 sqlalchemy.engine 這個 logger 的等級調到 INFO，它就走關卡 11 統一的 log 格式，只印一次
 if settings.db_echo:
     logging.getLogger("sqlalchemy.engine").setLevel(logging.INFO)
 

@@ -37,7 +37,7 @@ logger = logging.getLogger("app")
 if settings.sentry_dsn:
     sentry_sdk.init(
         dsn=settings.sentry_dsn,
-        # 區分是哪個環境出錯。【修正 2026-12】以前用「有沒有版本號」猜，本機設了 APP_VERSION 就會被算成正式環境
+        # 區分是哪個環境出錯。用「有沒有版本號」猜的話，本機設了 APP_VERSION 就會被算成正式環境
         environment=settings.environment,
         release=settings.app_version,
         # 不要把使用者的 IP、cookie、authorization header 送去 Sentry（隱私）
@@ -48,13 +48,13 @@ if settings.sentry_dsn:
     logger.info("Sentry 已啟用")
 
 
-# 【關卡 5】原本這裡的 lifespan 在啟動時用 SQLModel.metadata.create_all 自動建表。
-# create_all 只會建「不存在的表」，改欄位時不會更新已存在的表（關卡 1 就踩過）。
-# 現在資料表結構改由 Alembic 管理：改完 models.py 後執行
+# 【關卡 5】資料表結構由 Alembic 管理，啟動時不用 SQLModel.metadata.create_all 自動建表：
+# create_all 只會建「不存在的表」，改欄位時不會更新已存在的表。
+# 改完 models.py 後執行
 #   alembic revision --autogenerate --rev-id 000X -m "說明"   ← 產生遷移檔
 #   alembic upgrade head                                     ← 套用到資料庫
 #
-# 【關卡 13】lifespan 回來了，但只做一件事：關機時把連線池的連線好好關掉。
+# 【關卡 13】lifespan 在關機時把連線池的連線好好關掉。
 # 沒有這段，部署換版（平台送 SIGTERM）時連線會被硬切，資料庫端留下一堆「對方消失」的連線，
 # 免費方案的連線數上限很小，累積幾次就連不上。yield 之前是啟動、之後是關機。
 #
@@ -68,7 +68,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if settings.outbox_worker == "inline":
         worker_task = asyncio.create_task(run_worker(), name="outbox-worker")
         logger.info("outbox worker 在 web 程序裡當背景 task 跑")
-    # 【修正 2026-12】定期清掉所有人過期的 refresh token（原本只有那個人再登入時才清，說明見 token_cleanup.py）
+    # 定期清掉所有人過期的 refresh token（只靠那個人再登入時清不夠，說明見 token_cleanup.py）
     cleanup_task: asyncio.Task[None] | None = None
     if settings.refresh_token_cleanup:
         cleanup_task = asyncio.create_task(
@@ -83,7 +83,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await engine.dispose()
 
 
-# 【修正 2026-12】正式環境不提供 /docs、/redoc、/openapi.json：它們列出每個端點和欄位，等於把攻擊面的地圖送出去，
+# 正式環境不提供 /docs、/redoc、/openapi.json：它們列出每個端點和欄位，等於把攻擊面的地圖送出去，
 # 正式網站的使用者也用不到。本機開發照樣有（http://localhost:8000/docs）。
 # 經過 Vercel 時只轉發 /api/*，本來就打不到；但直接打 Render 的網址打得到
 app = FastAPI(
@@ -112,8 +112,8 @@ def rate_limit_exceeded(request: Request, exc: Exception) -> Response:
 def _rate_limit_headers(request: Request) -> dict[str, str]:
     """429 要帶的標頭：Retry-After（幾秒後再試）與 X-RateLimit-*（上限、剩幾次、何時重置）
 
-    【修正 2026-12】原本呼叫 slowapi 的 limiter._inject_headers 補這些標頭。那是私有函式（底線開頭），
-    升級時可以改名、改參數，不會寫進 changelog。改成用公開的東西自己算，內容和它一樣：
+    不呼叫 slowapi 的 limiter._inject_headers 補這些標頭：那是私有函式（底線開頭），
+    升級時可以改名、改參數，不會寫進 changelog。用公開的東西自己算，內容和它一樣：
       request.state.view_rate_limit  slowapi 擋下請求時放的「哪一條限制、算在誰頭上」（內建 handler 也讀這個）
       limiter.limiter                slowapi 的公開屬性，底下是 limits 套件的 RateLimiter
       get_window_stats               limits 的公開 API：這個視窗什麼時候重置、還剩幾次
@@ -137,7 +137,7 @@ def unhandled_error(request: Request, exc: Exception) -> Response:
     這個 handler 只負責「回什麼」：Starlette 送出回應後仍會把例外往外丟，uvicorn 和 Sentry 照樣收得到，
     log middleware 也已經記過 traceback。內容只有固定一句，不洩漏例外細節。
     """
-    # 【修正 2026-12】安全標頭也要自己加：這裡在最外層，不經過 log_requests 加標頭的那段
+    # 安全標頭也要自己加：這裡在最外層，不經過 log_requests 加標頭的那段
     headers = {"Cache-Control": "no-store", **API_SECURITY_HEADERS}
     request_id = getattr(request.state, "request_id", None)
     if request_id:
@@ -152,7 +152,7 @@ app.add_exception_handler(Exception, unhandled_error)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,  # 【關卡 2】改從設定讀
+    allow_origins=settings.cors_origin_list,  # 【關卡 2】從設定讀
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -167,8 +167,8 @@ app.add_middleware(
 # 2. 記錄方法、路徑、狀態碼、耗時。這就是「結構化 log」：每個欄位分開，可以搜尋、統計
 # 3. 沒被接住的例外（500）在這裡記下 traceback 再往外丟，確保 log 裡一定有東西，
 #    不會出現「500 但 log 什麼都沒有」（DEBUGGING.md 裡最難查的那種）
-# 【修正 2026-12】用戶端帶來的 X-Request-ID 要符合這個格式才沿用：英數字和 - _ . :，最多 64 個字元
-# （UUID、32 字的 hex、大部分服務的 request id 都在裡面）。原本照單全收，很長的字串、換行、引號都直接寫進
+# 用戶端帶來的 X-Request-ID 要符合這個格式才沿用：英數字和 - _ . :，最多 64 個字元
+# （UUID、32 字的 hex、大部分服務的 request id 都在裡面）。照單全收的話，很長的字串、換行、引號都直接寫進
 # 每一行 log 和回應的標頭：一個請求就能在文字格式的 log 裡偽造一行紀錄，或讓每行 log 多幾 KB。
 # 不合格不回 400：request id 只是方便查 log，不該讓請求失敗；自己產生一個就好
 _REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,64}")
@@ -204,7 +204,7 @@ async def log_requests(request: Request, call_next):
     # /api/me 被存起來就會把 A 的資料給 B（同一台共用電腦、同一個 proxy 後面）。
     # no-store 是「連存都不要存」，比 no-cache（存了但每次要問）更嚴。登入相關的 API 一律 no-store 是業界慣例
     response.headers.setdefault("Cache-Control", "no-store")
-    # 【修正 2026-12】API 回應自己帶安全標頭（security_headers.py）。只加在 /api 底下：
+    # API 回應自己帶安全標頭（security_headers.py）。只加在 /api 底下：
     # 開發環境的 /docs 是 HTML，套上 default-src 'none' 會變空白頁
     if request.url.path.startswith("/api/"):
         for name, value in API_SECURITY_HEADERS.items():
@@ -249,7 +249,7 @@ setup_tracing(app)
 # 重新整理就會掉登入；改成 SameSite=None 又會被 iPhone Safari 擋掉。
 #
 # 解法是讓瀏覽器以為前後端是同一個網站：前端只打「自己網域的 /api/...」，
-# 由 Vercel 把 /api/* 轉發到 Render（關卡 10 用 vercel.json 的 rewrites，C5 起改用 routes）。這就是「反向代理」。
+# 由 Vercel 把 /api/* 轉發到 Render（frontend/vercel.json 的 routes）。這就是「反向代理」。
 # 本機開發也一樣：Vite 的 server.proxy 把 /api/* 轉到 localhost:8000（frontend/vite.config.ts）。
 # 後端把所有路徑都加上 /api 前綴，代理時就不用改寫路徑，本機和正式環境長得一模一樣。
 api = APIRouter(prefix="/api")
@@ -300,8 +300,8 @@ async def health(session: AsyncSession = Depends(get_session)):
         "migration": migration,
         "version": settings.app_version,
     }
-    # 【修正 2026-12】不能服務就回 503：監控工具（k8s 的 readinessProbe、uptime 監測）只看狀態碼，
-    # 原本一律 200，資料庫斷了也被當成「能服務」。內容照樣回，人看得到是哪一項壞了
+    # 不能服務就回 503：監控工具（k8s 的 readinessProbe、uptime 監測）只看狀態碼，
+    # 一律回 200 的話資料庫斷了也會被當成「能服務」。內容照樣回，人看得到是哪一項壞了
     if db_status != "ok":
         return JSONResponse(status_code=503, content=body)
     return body
@@ -338,7 +338,7 @@ async def whoami(request: Request):
 
 app.include_router(api)
 
-# 【修正 2026-12（C5）】只收經過 Vercel 的請求（origin_secret.py）。一定要最後加：最後加的在最外層，
+# 只收經過 Vercel 的請求（origin_secret.py）。一定要最後加：最後加的在最外層，
 # 秘密標頭比對完就拿掉，上面的 log、Sentry、CORS、路由都看不到它；被擋的請求不會經過 log_requests，
 # 只由 origin_secret.py 記原因，同一類每分鐘最多一次（被灌時 log 不會爆）
 app.add_middleware(OriginSecretMiddleware)

@@ -8,8 +8,8 @@ import { server } from "../test/server";
 import { LoginForm } from "./LoginForm";
 
 describe("LoginForm", () => {
-  // 【修正 2026-12】原本是「欄位沒填完之前按鈕是 disabled」。灰掉的按鈕鍵盤跳不到、螢幕閱讀器只念「無法使用」，
-  // 使用者不知道哪裡沒填。改成按鈕一直可以按，按了才告訴你哪裡不對，游標直接移過去
+  // 不做「欄位沒填完之前按鈕是 disabled」：灰掉的按鈕鍵盤跳不到、螢幕閱讀器只念「無法使用」，
+  // 使用者不知道哪裡沒填。按鈕一直可以按，按了才告訴你哪裡不對，游標直接移過去
   it("沒填就按登入：不送出，標出沒填的欄位，游標移到第一個", async () => {
     const user = userEvent.setup();
     render(<LoginForm />);
@@ -45,7 +45,7 @@ describe("LoginForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "登入失敗：Incorrect email or password",
     );
-    expect(screen.getByRole("button", { name: "登入" })).toBeEnabled(); // 關卡 15 修的 bug
+    expect(screen.getByRole("button", { name: "登入" })).toBeEnabled(); // 【關卡 15】失敗後要能用同一組帳密重試
     expect(useAuthStore.getState().accessToken).toBeNull();
   });
 

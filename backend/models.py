@@ -14,7 +14,7 @@ class User(SQLModel, table=True):
     # 【關卡 5】最後登入時間。用 Alembic 遷移新增的欄位（0002），不用刪表重建
     # 舊資料沒有這個值，所以要允許 None（資料庫裡是 NULL）
     last_login_at: datetime | None = None
-    # 【修正 2026-12】access token 的版本號。簽 token 時寫進去（ver），驗的時候跟這裡比，不一樣就是作廢的 token。
+    # access token 的版本號。簽 token 時寫進去（ver），驗的時候跟這裡比，不一樣就是作廢的 token。
     # 登出所有裝置、改密碼時加一：這個人手上所有的 access token 立刻失效，不用等 30 分鐘過期。
     # 每個請求本來就會查一次 user（dependencies.py），多比一個欄位幾乎不花成本。
     # 資料庫預設值 0 是給部署換版用的（和 RefreshToken.family_id 同一個理由）：舊版註冊時不知道有這欄
@@ -23,7 +23,7 @@ class User(SQLModel, table=True):
 
 class RefreshToken(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
-    # 【關卡 1】DB 只存雜湊，不存原始 token（原本欄位叫 token）
+    # 【關卡 1】DB 只存雜湊，不存原始 token
     token_hash: str = Field(unique=True, index=True)
     user_id: int = Field(foreign_key="user.id", index=True)
     # 【關卡 1】用過（換過新 token）就設成 True。
@@ -31,7 +31,7 @@ class RefreshToken(SQLModel, table=True):
     revoked: bool = Field(default=False)
     expires_at: datetime
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
-    # 【修正 2026-12】同一次登入換出來的票共用一個 family_id（登入、改密碼時開新的一組，refresh 沿用）。
+    # 同一次登入換出來的票共用一個 family_id（登入、改密碼時開新的一組，refresh 沿用）。
     # 偵測到舊票被重用時只撤銷這一組，不是這個人的所有票，其他裝置不會被連帶登出。
     # Python 這邊不給預設值：發票的地方一定要想清楚「這是新的登入，還是同一次登入在換票」
     # （routes/auth.py 的 issue_refresh_token；漏傳 pyright 會報錯）。

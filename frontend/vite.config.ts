@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 /**
- * 【修正 2026-12】vercel.json 裡套在所有頁面的安全標頭（CSP 等），轉成 Vite 要的 { 名稱: 值 }。
+ * vercel.json 裡套在所有頁面的安全標頭（CSP 等），轉成 Vite 要的 { 名稱: 值 }。
  * 正式環境由 Vercel 加；本機的 vite preview（跑的是 npm run build 的產物）也加同一份，
  * e2e 的 security-headers.spec.ts 就能在真的瀏覽器、真的 CSP 底下走一遍登入，不用等部署才知道有沒有被擋。
  * 只讀這一個檔案，不在這裡重抄一份：兩邊抄的話遲早不一樣。
@@ -45,7 +45,7 @@ export default defineConfig({
     // 【關卡 10】本機的「反向代理」：瀏覽器打 http://localhost:5173/api/...，
     // Vite 收到後轉發給 http://localhost:8000/api/...，再把回應（含 Set-Cookie）原封不動送回瀏覽器。
     // 對瀏覽器來說前後端是同一個網站，所以：不需要 CORS、cookie 直接帶上、localhost 和 127.0.0.1 都能用。
-    // 正式環境由 Vercel 的 routes 做同一件事（vercel.json；關卡 10 用 rewrites，C5 起改用 routes）。
+    // 正式環境由 Vercel 的 routes 做同一件事（vercel.json）。
     proxy: {
       "/api": {
         target: "http://localhost:8000",
@@ -54,7 +54,7 @@ export default defineConfig({
     },
   },
   preview: {
-    // 【修正 2026-12】只有 preview 加，dev 不加：dev server 會插入 inline script（React 的熱更新），
+    // 只有 preview 加，dev 不加：dev server 會插入 inline script（React 的熱更新），
     // 在這份 CSP 底下會被擋，開發時存檔就不會自動更新畫面。/api 的代理 preview 沿用上面 server.proxy 的設定
     headers: vercelSecurityHeaders(),
   },

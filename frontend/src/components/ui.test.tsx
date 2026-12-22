@@ -1,4 +1,4 @@
-/** 【修正 2026-12】TextField：label、說明、錯誤和輸入框接在一起，螢幕閱讀器才念得出來 */
+/** TextField：label、說明、錯誤和輸入框接在一起，螢幕閱讀器才念得出來 */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { TextField } from "./ui";
