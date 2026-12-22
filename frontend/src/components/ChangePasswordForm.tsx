@@ -1,6 +1,6 @@
 /**
- * 【關卡 6】登入後顯示：修改密碼表單；【關卡 14】改用 React Hook Form + Zod
- * 【修正 2026-12】無障礙：TextField、按鈕不灰掉、onTouched，理由見 LoginForm
+ * 【關卡 6】登入後顯示：修改密碼表單；【關卡 14】用 React Hook Form + Zod
+ * 無障礙：TextField、按鈕不灰掉、onTouched，理由見 LoginForm
  */
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";

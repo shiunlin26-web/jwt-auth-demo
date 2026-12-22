@@ -1,5 +1,5 @@
 /**
- * 【修正 2026-12】安全標頭：正式 build 在 vercel.json 的 CSP 底下，登入主路徑走得通、沒有東西被擋
+ * 安全標頭：正式 build 在 vercel.json 的 CSP 底下，登入主路徑走得通、沒有東西被擋
  *
  * 這個檔案只在 production-build 這個 project 跑（playwright.config.ts）：npm run build 的產物 + vite preview，
  * vite preview 加上的標頭讀自 vercel.json（vite.config.ts），跟 Vercel 上的一樣。
@@ -8,7 +8,7 @@
  * 默默不執行（畫面空白、按鈕沒反應），或像 zod 那樣被接住、功能照常但每次都記一筆違規（zodConfig.ts）。
  * 瀏覽器每擋一次就發一個 securitypolicyviolation 事件，這裡全部收起來，最後要是空的。
  *
- * 不用 Console 的訊息判斷：Chrome 會把一筆違規拆成好幾段印，比對文字很容易漏（一開始這樣寫，zod 那筆就沒抓到）。
+ * 不用 Console 的訊息判斷：Chrome 會把一筆違規拆成好幾段印，比對文字很容易漏（zod 那筆就抓不到）。
  */
 import { expect, test } from "@playwright/test";
 import { PASSWORD, uniqueEmail } from "./helpers.ts";

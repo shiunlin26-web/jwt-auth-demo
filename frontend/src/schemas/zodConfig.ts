@@ -1,5 +1,5 @@
 /**
- * 【修正 2026-12】zod 的全域設定。一定要比任何 schema 先執行，所以是 main.tsx 的第一個 import
+ * zod 的全域設定。一定要比任何 schema 先執行，所以是 main.tsx 的第一個 import
  *
  * zod 4 預設會試著用 new Function 產生比較快的驗證程式（JIT）。正式網站的 CSP（vercel.json）不允許
  * 「把字串當程式執行」，zod 一試就被擋：它自己接住了，功能照常，但瀏覽器每次載入都記一筆 CSP 違規，

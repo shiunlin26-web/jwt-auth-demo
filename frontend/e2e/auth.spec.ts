@@ -6,7 +6,7 @@
  *
  * 怎麼找元素：優先用使用者看得到的東西（欄位的 label、按鈕文字、標題），不用 CSS class 或 id，
  * 改樣式不會讓測試壞掉，改文案才會（那本來就該重新確認）。
- * 【修正 2026-12】原本用 placeholder 找欄位；表單加了 label 之後改用 label（getByLabel），
+ * 欄位用 label 找（getByLabel），不用 placeholder：
  * 這也順便確認 label 真的接在欄位上：沒接好，螢幕閱讀器念不出來，這裡也找不到
  */
 import { expect, test, type Page } from "@playwright/test";
@@ -62,7 +62,7 @@ test("登出後回到登入頁，再開首頁會被守門員擋回登入頁", as
   await expect(page.getByRole("heading", { name: "登入" })).toBeVisible();
 });
 
-// 【修正 2026-12】同一個瀏覽器開兩個分頁，access token 過期後兩個同時打 API：兩個都拿同一張 refresh token 去換票。
+// 同一個瀏覽器開兩個分頁，access token 過期後兩個同時打 API：兩個都拿同一張 refresh token 去換票。
 // 沒有跨分頁的鎖時，後端把晚到的那個當成「舊票被重用」，那次登入整組作廢，那個分頁被登出。
 // client.ts 用 navigator.locks 讓分頁排隊。refresh.test.ts（Vitest）裡的鎖是假的，這裡是真瀏覽器的鎖和 cookie。
 

@@ -1,5 +1,5 @@
 /**
- * 【修正 2026-12】頁面出錯時顯示（router.tsx 的 errorElement）
+ * 頁面出錯時顯示（router.tsx 的 errorElement）
  *
  * 元件在 render 時丟出錯誤（例如後端少回一個欄位，畫面讀 undefined 的屬性），React 會把那一整棵樹拆掉。
  * 沒有 errorElement 時，React Router 顯示它內建的畫面：英文的 "Unexpected Application Error!"

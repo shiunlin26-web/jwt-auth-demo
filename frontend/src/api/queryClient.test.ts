@@ -1,5 +1,5 @@
 /**
- * 【修正 2026-12】測「token 沒了就清掉 query 快取」（queryClient.ts 最下面的訂閱）
+ * 測「token 沒了就清掉 query 快取」（queryClient.ts 最下面的訂閱）
  *
  * 快取的 key 是 ["me"]，不含使用者 id。沒清的話，A 登出、B 在同一個分頁登入，
  * B 的畫面會先拿到 A 的資料（staleTime 30 秒內甚至不會重抓）。

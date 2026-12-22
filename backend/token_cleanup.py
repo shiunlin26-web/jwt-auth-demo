@@ -1,6 +1,6 @@
-"""【修正 2026-12】定期清掉過期的 refresh token
+"""定期清掉過期的 refresh token
 
-原本只有「那個人再登入」時才清他自己過期的票（routes/auth.py 的 delete_expired_refresh_tokens）。
+登入時只清「那個人」自己過期的票（routes/auth.py 的 delete_expired_refresh_tokens）。
 註冊之後不再登入、或換了裝置的人，過期的票會一直留在資料庫：表越來越大，佔免費方案的儲存空間。
 
 做法：web 程序啟動時開一個背景 task（main.py 的 lifespan，和 outbox worker 的 inline 模式同一個做法），

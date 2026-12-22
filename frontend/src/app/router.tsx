@@ -14,7 +14,7 @@
  *
  * 新增頁面：在 pages/ 建立元件，然後加到對應的 children 裡。
  *
- * 【修正 2026-12】errorElement：底下的元件丟出錯誤時，換成 ErrorPage（說明在 ErrorPage.tsx）。放兩層：
+ * errorElement：底下的元件丟出錯誤時，換成 ErrorPage（說明在 ErrorPage.tsx）。放兩層：
  *   - 包住所有頁面的那層（沒有 path、也沒有 element，只用來放 errorElement）：頁面出錯時只換掉頁面那一塊，
  *     AppLayout 的標題和導覽列還在，可以點別的頁
  *   - 最外層：AppLayout 自己出錯時（那層接不到，因為錯誤是從它的外面來的）整頁換成 ErrorPage

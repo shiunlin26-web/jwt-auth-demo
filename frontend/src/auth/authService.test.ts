@@ -1,9 +1,9 @@
 /**
- * 【修正 2026-12】測 App 啟動時的登入檢查（initializeAuth）：用 cookie 裡的 refresh token 換 access token
+ * 測 App 啟動時的登入檢查（initializeAuth）：用 cookie 裡的 refresh token 換 access token
  *
  * 換得到 → 已登入；後端回 401（沒有票、過期、被撤銷）→ 未登入，顯示登入頁。
- * 【修正 2026-12】連不上（網路斷線、5xx，例如 Render 冷啟動）→ 不知道有沒有登入，顯示「連不上伺服器」和重試。
- * 原本一律當成未登入：cookie 明明還有效，畫面卻叫人重新登入。
+ * 連不上（網路斷線、5xx，例如 Render 冷啟動）→ 不知道有沒有登入，顯示「連不上伺服器」和重試。
+ * 當成未登入的話：cookie 明明還有效，畫面卻叫人重新登入。
  */
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -70,8 +70,8 @@ describe("initializeAuth", () => {
 });
 
 /**
- * 【修正 2026-12】登出：後端沒回應（逾時、斷線、5xx）時，原本 clearSession 不會執行，
- * 畫面還是登入狀態，使用者以為登出了其實沒有。現在不管後端成不成功，都清掉這台的登入狀態。
+ * 登出：不管後端成不成功，都清掉這台的登入狀態。後端沒回應（逾時、斷線、5xx）時不清的話，
+ * 畫面還是登入狀態，使用者以為登出了其實沒有。
  * 後端沒收到的話 refresh cookie 還在（httpOnly，前端碰不到），重新整理可能又登入，所以訊息要老實說
  */
 describe("logout", () => {

@@ -134,8 +134,8 @@ else
   echo "backend/.env 已存在，不重建"
 fi
 
-# 【修正 2026-12】ENVIRONMENT 沒設會當成正式環境（config.py），本機起不來。
-# 舊的 jwt.env、這之前建的 .env（Mac 上那份）都沒有這行，沒有就補上；其他設定一律不動。
+# ENVIRONMENT 沒設會當成正式環境（config.py），本機起不來。
+# 自己帶來的 jwt.env、早就建好的 .env 可能沒有這行，沒有就補上；其他設定一律不動。
 # 先換行再寫：檔案最後一行沒有換行字元時才不會黏在一起
 if ! grep -q '^ENVIRONMENT=' .env; then
   printf '\nENVIRONMENT=development\n' >> .env

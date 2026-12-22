@@ -1,6 +1,6 @@
-"""【修正 2026-12】過期的 refresh token 定期清掉（token_cleanup.py）
+"""過期的 refresh token 定期清掉（token_cleanup.py）
 
-原本只在「那個人再登入」時清他自己的（routes/auth.py 的 delete_expired_refresh_tokens）。
+登入時只清「那個人」自己的（routes/auth.py 的 delete_expired_refresh_tokens）。
 不再登入的人，過期的票就一直留在資料庫：佔空間，表越來越大，換票時的查詢也跟著變慢。
 """
 

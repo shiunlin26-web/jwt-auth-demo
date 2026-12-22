@@ -1,4 +1,4 @@
-"""【修正 2026-12】正式環境的設定要「預設安全」：漏設時拒絕啟動或用安全的值，不是默默用開發用的值
+"""正式環境的設定要「預設安全」：漏設時拒絕啟動或用安全的值，不是默默用開發用的值
 
 這些測試直接建立 Settings，不讀 backend/.env（_env_file=None），也先清掉會影響結果的環境變數
 （CI 與本機都設了 ENVIRONMENT=development），這樣每個測試看到的就只有自己給的設定。
@@ -73,7 +73,7 @@ def app_docs_urls(environment: str) -> str:
     main.py 在 import 時就用全域的 settings 建立 app，同一個程序裡換不了設定，所以開新程序。
     """
     # 環境變數優先於 backend/.env，所以每個會影響正式環境檢查的設定都在這裡明確給值。
-    # 只把 COOKIE_SECURE 從環境變數拿掉不夠：舊的 setup 腳本會在 .env 寫 COOKIE_SECURE=false，
+    # 只把 COOKIE_SECURE 從環境變數拿掉不夠：backend/.env 裡可能寫著 COOKIE_SECURE=false，
     # 子程序還是會讀到它，正式環境的檢查就拒絕啟動
     env = os.environ | {
         "ENVIRONMENT": environment,

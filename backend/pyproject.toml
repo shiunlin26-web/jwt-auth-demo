@@ -1,7 +1,6 @@
 # 【關卡 9】專案設定檔：套件清單、開發工具設定都集中在這一個檔案
 #
-# 取代原本的 requirements.txt 和 requirements-dev.txt。
-# 現在 Python 專案的標準做法是 pyproject.toml（PEP 621），搭配 uv 來安裝：
+# Python 專案的標準做法是 pyproject.toml（PEP 621），搭配 uv 來安裝：
 #   uv sync            → 建立 .venv、安裝下面所有套件（含 dev），產生/更新 uv.lock
 #   uv run pytest      → 在 .venv 裡執行指令，不用手動 activate
 #   uv add <套件>      → 加套件並更新 lock 檔
@@ -15,10 +14,10 @@
 name = "jwt-auth-demo-backend"
 version = "0.1.0"
 description = "JWT 登入範例的後端（FastAPI + SQLModel + Alembic）"
-# 和 .python-version、Dockerfile、CI 實際跑的版本一致。原本寫 >=3.10，uv 會替 3.10、3.11 各算一套版本寫進 uv.lock，
+# 和 .python-version、Dockerfile、CI 實際跑的版本一致。寫 >=3.10 的話，uv 會替 3.10、3.11 各算一套版本寫進 uv.lock，
 # 只支援 3.11 以上的修補版（例如 dnspython 2.9.0）在 3.10 那套就換不掉，GitHub 會一直標漏洞，但其實永遠不會裝到
 requires-python = ">=3.13"
-# 執行後端需要的套件（對應原本的 requirements.txt）
+# 執行後端需要的套件
 dependencies = [
     "fastapi",
     "uvicorn[standard]",
@@ -33,7 +32,7 @@ dependencies = [
     "alembic",
     "sentry-sdk[fastapi]",
     "slowapi>=0.1.10",
-    # 【修正 2026-12】rate_limit.py 直接用它算每個帳號的登入失敗次數（slowapi 底層也是它）
+    # rate_limit.py 直接用它算每個帳號的登入失敗次數（slowapi 底層也是它）
     "limits>=5.8.0",
     "prometheus-client>=0.26.0",
     "opentelemetry-sdk>=1.45.1",
@@ -43,7 +42,7 @@ dependencies = [
     "aiokafka>=0.14.0",
 ]
 
-# 開發時才需要的套件（對應原本的 requirements-dev.txt）。
+# 開發時才需要的套件。
 # uv sync 預設會一起裝；Docker 裡用 uv sync --no-dev 跳過，image 比較小
 [dependency-groups]
 dev = [
@@ -52,7 +51,7 @@ dev = [
     "httpx",
     "ruff",
     "pyright>=1.1.414",
-    # 【修正 2026-12】tests/test_repo_config.py 讀 CI workflow 用。uvicorn[standard] 也會帶進來，但自己 import 的就自己寫上，
+    # tests/test_repo_config.py 讀 CI workflow 用。uvicorn[standard] 也會帶進來，但自己 import 的就自己寫上，
     # 不靠別人的相依（哪天 uvicorn 拿掉它，測試會莫名其妙壞掉）
     "pyyaml>=6.0.3",
 ]
@@ -60,8 +59,8 @@ dev = [
 # ---------- ruff：Python 的 linter + formatter（一個工具取代 flake8 + isort + black）----------
 [tool.ruff]
 line-length = 100
-# 【修正 2026-12】不寫 target-version：ruff 自己讀上面 [project] 的 requires-python（>=3.13）。
-# 原本寫 py310，和專案實際的 3.13 對不上：UP 規則不會建議 3.11 以後的寫法，連 tomllib 都被當成第三方套件排序。
+# 不寫 target-version：ruff 自己讀上面 [project] 的 requires-python（>=3.13）。
+# 另外寫一個 py310 的話，和專案實際的 3.13 對不上：UP 規則不會建議 3.11 以後的寫法，連 tomllib 都被當成第三方套件排序。
 # 只留一個地方寫版本，改 requires-python 時 ruff 自動跟上（tests/test_repo_config.py 有測）
 # 遷移檔是自動產生的，不檢查
 extend-exclude = ["migrations/versions"]

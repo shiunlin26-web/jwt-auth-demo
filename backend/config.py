@@ -1,9 +1,7 @@
 """【關卡 2】集中管理所有設定
 
-原本設定散落在各檔案：database.py、security.py 各自 load_dotenv() + os.getenv()，
-CORS 網址、cookie 的 secure 直接寫死在程式碼裡。
-
-現在全部集中在這裡，好處是：
+各檔案自己 load_dotenv() + os.getenv()、把 CORS 網址和 cookie 的 secure 寫死在程式碼裡的話，
+設定會散落各處。全部集中在這裡，好處是：
 1. 一眼看到這個專案有哪些設定、預設值是什麼
 2. 型別自動轉換：.env 裡都是字串，這裡會自動轉成 int、bool
 3. 啟動時就檢查：必填的沒填、格式不對，後端直接起不來（fail fast），
@@ -24,7 +22,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=Path(__file__).parent / ".env",
         extra="ignore",  # .env 裡有這裡沒定義的變數時忽略，不要報錯
-        # 【修正 2026-12】設定錯誤時，錯誤訊息不要附上輸入值。不然 JWT_SECRET 太短、DATABASE_URL 格式錯時，
+        # 設定錯誤時，錯誤訊息不要附上輸入值。不然 JWT_SECRET 太短、DATABASE_URL 格式錯時，
         # 密鑰或資料庫密碼會跟著錯誤訊息印進 Render 的 Logs（log 會被保存、也可能被別人看到）
         hide_input_in_errors=True,
     )
@@ -34,18 +32,18 @@ class Settings(BaseSettings):
     # HS256 建議金鑰至少 32 bytes，太短容易被暴力破解（PyJWT 也會警告）
     jwt_secret: str = Field(min_length=32)
 
-    # 【修正 2026-12】跑在哪裡。沒設就當成 production：預設要是安全的那一邊（fail closed）。
+    # 跑在哪裡。沒設就當成 production：預設要是安全的那一邊（fail closed）。
     # 反過來（預設 development）的話，搬到新平台忘了設，正式網站就會默默用開發用的設定：
     # cookie 沒有 Secure、/docs 公開、頻率限制把所有人算成同一個 IP，而且不會有任何錯誤訊息。
     # 本機、CI、compose、k8s（kind）明確設 development；production 的檢查在最下面的 _check_production
     environment: Literal["development", "production"] = "production"
 
     # ---- 選填（有預設值）----
-    # 【修正 2026-12】只收 HMAC（共用一把 JWT_SECRET 的演算法）。以前是任意字串：
+    # 只收 HMAC（共用一把 JWT_SECRET 的演算法）。收任意字串的話：
     # 填 none 等於不簽章；填 RS256 要公私鑰，這裡沒有，第一次簽 token 才 500
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     jwt_expire_minutes: int = 30
-    # 【修正 2026-12】access token 的 iss（誰簽的）與 aud（給誰用的），驗證時兩個都要對（security.py）。
+    # access token 的 iss（誰簽的）與 aud（給誰用的），驗證時兩個都要對（security.py）。
     # 現在只有一種 token，看起來多餘；它防的是之後：同一把 JWT_SECRET 若也拿來簽別種 token
     # （例如忘記密碼的重設連結，aud 會是別的值），那種 token 不能被當成 access token 用。
     # 搬到別的專案時改成那個專案的名字；同一把密鑰的正式與測試環境也可以用不同的 iss 分開
@@ -57,7 +55,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
 
     # refresh token cookie 是否只在 HTTPS 傳送。本機是 http 要 False，正式環境一定 True。
-    # 【修正 2026-12】沒設時跟著 environment 走（_check_production）；正式環境設成 false 會拒絕啟動
+    # 沒設時跟著 environment 走（_check_production）；正式環境設成 false 會拒絕啟動
     cookie_secure: bool = False
 
     # 【關卡 4】跑測試用的資料庫。測試會清空資料表，所以一定要和 DATABASE_URL 不同！
@@ -98,7 +96,7 @@ class Settings(BaseSettings):
     # 【關卡 24-C】worker 怎麼跑：off = 不在 web 程序裡跑（compose、k8s 用獨立的 worker 服務）；
     # inline = 在 web 程序裡當背景 task 跑（Render 免費方案開不了第二個服務，render.yaml 設這個）
     outbox_worker: Literal["off", "inline"] = "off"
-    # 【修正 2026-12】web 程序裡定期清掉所有人過期的 refresh token（token_cleanup.py）。
+    # web 程序裡定期清掉所有人過期的 refresh token（token_cleanup.py）。
     # 測試關掉（conftest.py）：測試跑 lifespan 時不該去碰 DATABASE_URL 那個資料庫
     refresh_token_cleanup: bool = True
     # 【關卡 24-C】示範站的帳號數上限：到了註冊回 503，沒設就不限制。公開的示範站怕人灌帳號把免費方案的儲存用光
@@ -107,15 +105,15 @@ class Settings(BaseSettings):
     # 【關卡 17】登入與註冊的頻率限制（slowapi 的格式："10/minute"、"100/hour"）
     rate_limit_enabled: bool = True
     auth_rate_limit: str = "10/minute"
-    # 【修正 2026-12】每個帳號的登入「失敗」上限，跟 IP 無關（見 rate_limit.py 的 reserve_login_attempt）。
+    # 每個帳號的登入「失敗」上限，跟 IP 無關（見 rate_limit.py 的 reserve_login_attempt）。
     # OWASP 測試指南：一般門檻是 5～10 次。10 次是給常打錯字的人留空間；
     # 換算一個帳號一小時最多被猜 40 次，比 OWASP ASVS 4.0 2.2.1 的「每小時不超過 100 次」嚴
     login_failure_limit: str = "10/15 minutes"
     # 前面有幾層可信的代理（決定從 X-Forwarded-For 的哪一段取客戶端 IP，見 rate_limit.py）。
     # 本機 0；只有 Render 1；Vercel + Render 2（render.yaml 設 2）。
-    # 【修正 2026-12】正式環境一定要明確設定（設 0 也算），見 _check_production
+    # 正式環境一定要明確設定（設 0 也算），見 _check_production
     trusted_proxy_hops: int = Field(default=0, ge=0)
-    # 【修正 2026-12（C5）】Vercel 轉發時帶的秘密標頭（x-origin-secret，frontend/vercel.json 的 routes）。
+    # Vercel 轉發時帶的秘密標頭（x-origin-secret，frontend/vercel.json 的 routes）。
     # 設了之後，沒帶或帶錯的請求回 403：別人不能跳過 Vercel 直接打 Render、自己填 X-Forwarded-For 繞過上面的
     # 每個 IP 上限（origin_secret.py）。沒設＝不檢查（本機、CI、compose）。
     # 至少 32 字：用 openssl rand -hex 32 產生（64 字），不要自己想。SecretStr：印出來是 **********，不會進 log
@@ -125,13 +123,13 @@ class Settings(BaseSettings):
     # false＝只觀察：不對的請求照常放行，回應加上 x-origin-secret-check 標頭說明結果（像 CSP 的 Report-Only）。
     # 第一次啟用時先設 false，經過 Vercel 打一次、確認這個標頭是 ok，再拿掉這個設定（預設 true＝真的擋）。
     # 不要靠 log 確認：同一類每分鐘只記一次，掃描器先打的話，自己的請求可能不會被記（RUNBOOK.md 4.1 第 5 步）
-    # 2026-12-08 第一次啟用直接擋，Vercel 沒帶對秘密，網站停了十幾分鐘（RUNBOOK.md 4.1）
+    # 一啟用就直接擋的話，Vercel 沒帶對秘密整個網站就停了（RUNBOOK.md 4.1）
     origin_secret_enforce: bool = True
 
     @field_validator("origin_secret", "origin_secret_previous", mode="before")
     @classmethod
     def _strip_secret(cls, value: object) -> object:
-        """【修正 2026-12（C5）】拿掉頭尾的空白和換行，再檢查長度。
+        """拿掉頭尾的空白和換行，再檢查長度。
 
         在 Render 的 Environment 貼值時很容易多帶一個換行；留著的話每個請求都比對失敗，整個網站 403
         """
@@ -148,7 +146,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_production(self) -> Self:
-        """【修正 2026-12】正式環境漏設或設錯，啟動時就擋下來，不要上線後才發現
+        """正式環境漏設或設錯，啟動時就擋下來，不要上線後才發現
 
         model_fields_set 是「有明確給值的欄位」，環境變數、.env、建構參數都算（給 0 或 false 也算）。
         用它分辨「沒設」和「設成跟預設一樣的值」。

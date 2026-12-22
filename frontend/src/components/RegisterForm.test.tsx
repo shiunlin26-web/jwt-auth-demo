@@ -1,4 +1,4 @@
-/** 【修正 2026-12】註冊表單的無障礙：說明、錯誤和欄位接在一起；離開欄位才檢查，打字途中不吵 */
+/** 註冊表單的無障礙：說明、錯誤和欄位接在一起；離開欄位才檢查，打字途中不吵 */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

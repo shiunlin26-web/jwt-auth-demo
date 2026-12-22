@@ -1,4 +1,4 @@
-// 【修正 2026-12】一定要第一個：zod 的設定要在任何 schema 建立之前（zodConfig.ts 有說明）
+// 一定要第一個：zod 的設定要在任何 schema 建立之前（zodConfig.ts 有說明）
 import "./schemas/zodConfig.ts";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
@@ -20,7 +20,7 @@ createRoot(document.getElementById("root")!).render(
     {/* Zustand 不需要 Provider，TanStack Query 需要：它的快取要跟著 React 樹的生命週期，而且測試時要能換一份乾淨的 */}
     <QueryClientProvider client={queryClient}>
       {/* 【關卡 7】RouterProvider：依網址顯示 router.tsx 裡對應的頁面 */}
-      {/* 【關卡 8】不再需要 <AuthProvider>：登入狀態改放在 Zustand store，不需要 Provider */}
+      {/* 【關卡 8】登入狀態放在 Zustand store，不需要 Provider */}
       <RouterProvider router={router} />
       {/* 【關卡 12】右下角的小圖示，點開可以看每個 query 的狀態（fresh / stale / fetching）和快取內容。正式 build 會自動拿掉 */}
       <ReactQueryDevtools initialIsOpen={false} />

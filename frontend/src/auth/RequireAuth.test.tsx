@@ -1,4 +1,4 @@
-/** 【關卡 16】測守門員：三種登入狀態各導去哪（【修正 2026-12】加上第四種：連不上伺服器） */
+/** 【關卡 16】測守門員：三種登入狀態各導去哪，加上第四種：連不上伺服器 */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
@@ -44,7 +44,7 @@ describe("RequireAuth", () => {
     expect(screen.getByText("祕密頁面")).toBeInTheDocument();
   });
 
-  // 【修正 2026-12】原本連不上也當成未登入，導到 /login：cookie 還有效，卻叫人重新登入
+  // 連不上不能當成未登入、導到 /login：cookie 還有效，卻叫人重新登入
   it("連不上伺服器 → 顯示錯誤和重試，不導到 /login；重試成功就顯示頁面", async () => {
     server.use(http.post("*/api/auth/refresh", () => HttpResponse.error(), { once: true }));
     await initializeAuth();

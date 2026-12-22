@@ -1,5 +1,5 @@
 /**
- * 【修正 2026-12】E2E 共用的小工具（原本在 auth.spec.ts 裡，security-headers.spec.ts 也要用，抽出來）
+ * E2E 共用的小工具（auth.spec.ts、security-headers.spec.ts 都要用）
  */
 import { expect, type Page } from "@playwright/test";
 

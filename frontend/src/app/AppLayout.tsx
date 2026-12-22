@@ -4,7 +4,7 @@
  * 在 router.tsx 裡，所有頁面都是它的子頁面，所以每一頁都會有這個導覽列。
  * <Outlet /> 的位置就是各頁面顯示的地方。
  *
- * 【關卡 15】inline style 全部改成 Tailwind class。NavLink 的 className 可以是函式，拿到 isActive 決定樣式
+ * 【關卡 15】樣式用 Tailwind class。NavLink 的 className 可以是函式，拿到 isActive 決定樣式
  */
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router";
@@ -18,7 +18,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 export function AppLayout() {
   const { status, notice, logout } = useAuth();
-  // 【關卡 12】使用者資料改從 TanStack Query 拿（沒登入時 useMe 不會發請求，data 是 undefined）
+  // 【關卡 12】使用者資料從 TanStack Query 拿（沒登入時 useMe 不會發請求，data 是 undefined）
   const { data: me } = useMe();
   const [error, setError] = useState("");
 
@@ -26,7 +26,7 @@ export function AppLayout() {
     setError("");
     try {
       // 登出後 status 變成 unauthenticated，RequireAuth 會自動導到 /login。
-      // 【修正 2026-12】logout() 現在後端失敗也不丟錯誤（訊息走 notice）；catch 留著防萬一
+      // logout() 在後端失敗時也不丟錯誤（訊息走 notice）；catch 留著防萬一
       await logout();
     } catch (e) {
       setError(getErrorMessage(e));

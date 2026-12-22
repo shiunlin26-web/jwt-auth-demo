@@ -15,7 +15,7 @@ from rate_limit import get_client_ip, limiter, reset_login_failures
 def rate_limited():
     """conftest 預設把限制關掉；這裡暫時打開，並清空計數，測完再關回去
 
-    【修正 2026-12】每個帳號的失敗次數（rate_limit.py 的 reserve_login_attempt）也一起清
+    每個帳號的失敗次數（rate_limit.py 的 reserve_login_attempt）也一起清
     """
     limiter.enabled = True
     limiter.reset()
@@ -39,7 +39,7 @@ async def test_登入超過上限回429並帶Retry_After(client, rate_limited):
 
 
 async def test_429的標頭不靠slowapi的私有函式(client, rate_limited, monkeypatch):
-    # 【修正 2026-12】main.py 原本呼叫 limiter._inject_headers（slowapi 的私有函式，底線開頭）補 Retry-After。
+    # main.py 不靠 limiter._inject_headers（slowapi 的私有函式，底線開頭）補 Retry-After。
     # 私有函式升級時可以改名、改參數，不會寫進 changelog，Dependabot 的 PR 也不一定有測到。
     # 這裡把它拿掉，模擬「升級後不見了」：429 照樣要帶正確的標頭
     await register(
@@ -60,11 +60,11 @@ async def test_429的標頭不靠slowapi的私有函式(client, rate_limited, mo
 
 
 async def test_偽造X_Forwarded_For每次換IP_同一個帳號還是會被擋(client, rate_limited, monkeypatch):
-    # 【修正 2026-12】正式環境 hops=2（Vercel + Render）。有人跳過 Vercel 直接打 Render 的網址，
+    # 正式環境 hops=2（Vercel + Render）。有人跳過 Vercel 直接打 Render 的網址，
     # 自己填 X-Forwarded-For，Render 再接上真 IP，變成 "<自己填的>, <真 IP>"：
     # 右邊數第 2 段就是攻擊者填的值，每次換一個，以 IP 計算的限制永遠不會到。
     # 每個帳號另外算失敗次數，換 IP 也擋得住「猜同一個帳號的密碼」。
-    # （C5 之後正式環境設了 ORIGIN_SECRET，這種請求會先被擋成 403；這裡測的是沒有那一層時，帳號的上限還在）
+    # （正式環境設了 ORIGIN_SECRET，這種請求會先被擋成 403；這裡測的是沒有那一層時，帳號的上限還在）
     monkeypatch.setattr(settings, "trusted_proxy_hops", 2)
     await register(client)
     responses = [
@@ -85,7 +85,7 @@ async def test_偽造X_Forwarded_For每次換IP_同一個帳號還是會被擋(c
 
 
 async def test_同時送很多個猜測_也只有10個拿去比對密碼(client, rate_limited, monkeypatch):
-    # 【修正 2026-12】攻擊者不會乖乖一個一個送。檢查與記錄之間隔著 bcrypt（要等上百毫秒），
+    # 攻擊者不會乖乖一個一個送。檢查與記錄之間隔著 bcrypt（要等上百毫秒），
     # 如果是「先看有沒有到上限、比完密碼才記一次失敗」，同時送出的猜測全部都會通過檢查
     monkeypatch.setattr(settings, "trusted_proxy_hops", 2)
     await register(client)

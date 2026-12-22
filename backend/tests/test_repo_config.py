@@ -1,4 +1,4 @@
-"""【修正 2026-12】repo 設定檔的規矩：CI workflow、工具設定
+"""repo 設定檔的規矩：CI workflow、工具設定
 
 這裡不測後端程式，測的是設定有沒有漏、有沒有被改鬆。設定檔寫錯不會有任何東西變紅，
 只會在某天「該跑的檢查沒跑」時才發現（例如只改前端的 PR 不跑 e2e）。
@@ -30,7 +30,7 @@ def triggers(workflow: dict[Any, Any]) -> dict[str, Any]:
     return on
 
 
-# ---------- B3：只改前端程式的 PR 也要跑 e2e ----------
+# ---------- 只改前端程式的 PR 也要跑 e2e ----------
 
 
 def test_infra_只改前端程式的PR也要跑e2e():
@@ -44,14 +44,14 @@ def test_infra_只改前端程式的PR也要跑e2e():
     "path", ["frontend/index.html", "frontend/public/**", "frontend/tsconfig*.json"]
 )
 def test_infra_只改前端設定的PR也要跑e2e(path):
-    # 【修正 2026-12】正式 build 會用到、e2e 會測到，但不在 frontend/src 裡的檔：
+    # 正式 build 會用到、e2e 會測到，但不在 frontend/src 裡的檔：
     # index.html（加一段 inline script，正式環境的 CSP 會擋，只有 security-headers.spec.ts 抓得到）、
-    # public/（靜態檔）、tsconfig（改了可能 build 不過或行為變）。原本只改這些的 PR 不跑 e2e
+    # public/（靜態檔）、tsconfig（改了可能 build 不過或行為變）。paths 沒有它們的話，只改這些的 PR 不跑 e2e
     paths = triggers(load_workflow("infra.yml"))["pull_request"]["paths"]
     assert path in paths
 
 
-# ---------- C8：workflow 的權限與 action 的版本 ----------
+# ---------- workflow 的權限與 action 的版本 ----------
 
 
 def test_找得到workflow():
@@ -103,7 +103,7 @@ def test_action用commit_SHA釘住(name):
                 )
 
 
-# ---------- C9：ruff 檢查的是哪一版 Python ----------
+# ---------- ruff 檢查的是哪一版 Python ----------
 
 
 def test_ruff的目標版本跟著requires_python():

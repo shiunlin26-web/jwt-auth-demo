@@ -1,6 +1,6 @@
 /**
  * 【關卡 6】所有跟登入有關的 API，一個後端端點對應一個函式
- * 【關卡 8】改用 axios：不用自己寫 JSON.stringify、res.json()、判斷 res.ok
+ * 【關卡 8】用 axios：不用自己寫 JSON.stringify、res.json()、判斷 res.ok
  *
  * axios 回傳的是一個物件，後端給的資料在 .data 裡：
  *   const { data } = await api.get<User>("/me");   // data 的型別就是 User
@@ -18,7 +18,7 @@ export type User = {
 
 // ---------- 不需要登入的 API：用 publicApi ----------
 // 登入一定要用 publicApi：密碼錯誤的 401 不能被當成 token 過期而跑去 refresh
-// 【修正 2026-12】三個都加逾時（client.ts 的 AUTH_REQUEST_TIMEOUT_MS）：連線卡住時按鈕不會一直停在「登入中...」
+// 三個都加逾時（client.ts 的 AUTH_REQUEST_TIMEOUT_MS）：連線卡住時按鈕不會一直停在「登入中...」
 const withTimeout = { timeout: AUTH_REQUEST_TIMEOUT_MS };
 
 export async function register(email: string, password: string): Promise<User> {

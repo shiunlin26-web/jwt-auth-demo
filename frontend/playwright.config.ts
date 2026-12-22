@@ -10,7 +10,7 @@
  * 前端不用自己起：下面的 webServer 會跑 npm run dev，Vite 再把 /api 代理到後端（vite.config.ts），
  * 所以瀏覽器看到的前後端是同一個網站，cookie 行為和正式環境一樣。
  *
- * 【修正 2026-12】兩個 project：
+ * 兩個 project：
  *   chromium          npm run dev（localhost:5173）。大部分的測試；兩個分頁那個要從 dev server 載入 /src 的模組
  *   production-build  npm run build + vite preview（localhost:4173），套上 vercel.json 的安全標頭。
  *                     只跑 security-headers.spec.ts：確認正式的程式碼在 CSP 底下沒有被擋

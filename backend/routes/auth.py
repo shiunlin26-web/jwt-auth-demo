@@ -38,9 +38,9 @@ def set_refresh_cookie(response: Response, token: str) -> None:
         value=token,
         httponly=True,  # JS 讀不到
         samesite="lax",  # 防 CSRF
-        secure=settings.cookie_secure,  # 【關卡 2】改從設定讀：本機 http 用 False，正式環境 True
+        secure=settings.cookie_secure,  # 【關卡 2】從設定讀：本機 http 用 False，正式環境 True
         max_age=settings.refresh_token_expire_days * 24 * 3600,  # 天數換算成秒
-        path="/api/auth",  # 只在 /api/auth/* 路徑帶上（【關卡 10】API 全部搬到 /api 底下）
+        path="/api/auth",  # 只在 /api/auth/* 路徑帶上（【關卡 10】API 全部在 /api 底下）
     )
 
 
@@ -49,7 +49,7 @@ async def issue_refresh_token(
 ) -> str:
     """【關卡 1】產生新的 refresh token，DB 存雜湊，回傳原始字串（要放進 cookie）
 
-    【修正 2026-12】family_id：refresh 換票時傳入舊票的 family_id（同一次登入）；
+    family_id：refresh 換票時傳入舊票的 family_id（同一次登入）；
     登入、改密碼不傳，開一組新的（一次新的登入）
     """
     token = create_refresh_token()
@@ -75,10 +75,10 @@ async def revoke_all_refresh_tokens(session: AsyncSession, user_id: int) -> None
 
 
 async def revoke_refresh_token_family(session: AsyncSession, family_id: uuid.UUID) -> None:
-    """【修正 2026-12】刪掉同一次登入換出來的所有 refresh token = 只有那台裝置要重新登入
+    """刪掉同一次登入換出來的所有 refresh token = 只有那台裝置要重新登入
 
-    重複使用偵測用的。原本用 revoke_all_refresh_tokens，一台裝置的舊票被重用，所有裝置一起登出；
-    但伺服器分不出重用的是小偷還是那台裝置自己（例如回應在網路上掉了、前端拿舊票重試），
+    重複使用偵測用的。不用 revoke_all_refresh_tokens：那樣一台裝置的舊票被重用，所有裝置一起登出，
+    而伺服器分不出重用的是小偷還是那台裝置自己（例如回應在網路上掉了、前端拿舊票重試），
     RFC 9700（OAuth 2.0 安全最佳實務）4.14 節的做法也是撤銷「那次授權」的票，不是使用者的全部。
     注意：只有排進待辦，呼叫的人要自己 commit
     """
@@ -98,7 +98,7 @@ async def delete_expired_refresh_tokens(session: AsyncSession, user_id: int) -> 
 
 
 async def lock_user(session: AsyncSession, user_id: int) -> int:
-    """【修正 2026-12】鎖住這個使用者那一列，直到 commit 或 rollback；回傳鎖到當下的 token_version
+    """鎖住這個使用者那一列，直到 commit 或 rollback；回傳鎖到當下的 token_version
 
     會新增或刪除 refresh token 的地方（登入、換票、登出、登出所有裝置、改密碼）都先呼叫這個，
     同一個人的這些操作就會排隊，一次做一個。
@@ -121,7 +121,7 @@ async def lock_user(session: AsyncSession, user_id: int) -> int:
 
 
 async def lock_token_owner(session: AsyncSession, token_hash: str) -> int | None:
-    """【修正 2026-12】換票、登出時手上只有票：先查出票是誰的，再鎖住那個人（lock_user）
+    """換票、登出時手上只有票：先查出票是誰的，再鎖住那個人（lock_user）
 
     回傳那個人的 token_version；查不到這張票就回 None（也沒有鎖任何東西）
 
@@ -199,11 +199,11 @@ async def register(
 @limiter.limit(settings.auth_rate_limit)
 async def login(
     request: Request,
-    data: UserLogin,  # 【關卡 0】登入改用 UserLogin，不套用註冊的密碼規則
+    data: UserLogin,  # 【關卡 0】登入用 UserLogin，不套用註冊的密碼規則
     response: Response,
     session: AsyncSession = Depends(get_session),
 ):
-    # 【修正 2026-12】這個帳號最近失敗太多次：先擋，連密碼都不比對（rate_limit.py 有說明為什麼 IP 限制不夠）。
+    # 這個帳號最近失敗太多次：先擋，連密碼都不比對（rate_limit.py 有說明為什麼 IP 限制不夠）。
     # 沒擋的話這次先算一次失敗、成功再清掉：先佔名額，同時送來的猜測才不會一起溜過去
     retry_after = reserve_login_attempt(data.email)
     if retry_after is not None:
@@ -225,17 +225,17 @@ async def login(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
         )
-    clear_login_failures(data.email)  # 【修正 2026-12】成功了：剛剛佔的名額和之前打錯的都不再算
+    clear_login_failures(data.email)  # 成功了：剛剛佔的名額和之前打錯的都不再算
     # 【關卡 13】User.id 的型別是 int | None（新物件還沒存進 DB 時是 None），
     # 從 DB 查出來的一定有值。assert 告訴型別檢查器這件事，也在不該發生時立刻炸出來
     assert user.id is not None
     user_id = user.id
     request.state.user_id = user_id  # 【關卡 20】讓 request log 記下是誰
 
-    # 【修正 2026-12】下面會刪過期的票、發新票：先鎖住這個人（lock_user 有說明為什麼）。
+    # 下面會刪過期的票、發新票：先鎖住這個人（lock_user 有說明為什麼）。
     # access token 鎖到之後才簽，帶的是最新的 token_version：剛好有別的裝置在「登出所有裝置」時，不會簽出一張馬上作廢的
     token_version = await lock_user(session, user_id)
-    # 【修正 2026-12】驗密碼（bcrypt）的那一兩百毫秒裡，別的請求可能改了密碼或登出所有裝置，已經 commit 了。
+    # 驗密碼（bcrypt）的那一兩百毫秒裡，別的請求可能改了密碼或登出所有裝置，已經 commit 了。
     # 版本號變了就當成密碼不對：不然這個用舊密碼的登入會拿到一組改密碼之後還有效的票
     if token_version != user.token_version:
         raise HTTPException(
@@ -261,7 +261,7 @@ async def login(
 @router.post("/refresh", response_model=Token)
 async def refresh(
     request: Request,
-    response: Response,  # 【關卡 1】新增：要用它設定新的 cookie
+    response: Response,  # 【關卡 1】要用它設定新的 cookie
     refresh_token: str | None = Cookie(default=None),
     session: AsyncSession = Depends(get_session),
 ):
@@ -272,7 +272,7 @@ async def refresh(
         )
 
     # 查 DB：先雜湊再比對
-    # 【修正 2026-12】先鎖住這張票的主人，再讀票：同一個人同時有別的請求在改票的話，排在它後面（lock_user 有說明）
+    # 先鎖住這張票的主人，再讀票：同一個人同時有別的請求在改票的話，排在它後面（lock_user 有說明）
     token_hash = hash_token(refresh_token)
     token_version = await lock_token_owner(session, token_hash)
     # with_for_update() 會把這一列鎖住直到 commit，
@@ -292,8 +292,8 @@ async def refresh(
 
     # 【關卡 1】重複使用偵測：這個 token 已經換過了，卻又被拿來用
     # → 可能被偷了（正常使用者手上只會有最新的那個）
-    # → 【修正 2026-12】把「這次登入」換出來的票全刪掉（同一個 family_id），那台裝置要重新登入；
-    #   其他裝置是別次登入、別的 family，不受影響（原本是刪掉這個人所有的票）
+    # → 把「這次登入」換出來的票全刪掉（同一個 family_id），那台裝置要重新登入；
+    #   其他裝置是別次登入、別的 family，不受影響
     if rt.revoked:
         await revoke_refresh_token_family(session, rt.family_id)
         await session.commit()  # 一定要在 raise 前 commit，raise 之後的程式碼不會執行
@@ -316,7 +316,7 @@ async def refresh(
     user_id = rt.user_id
 
     # 【關卡 1】輪替：舊的作廢、發一個新的
-    # 【修正 2026-12】新票沿用舊票的 family_id：還是同一次登入，只是換了一張票
+    # 新票沿用舊票的 family_id：還是同一次登入，只是換了一張票
     rt.revoked = True
     new_refresh_token = await issue_refresh_token(session, user_id, family_id=rt.family_id)
     await session.commit()
@@ -340,14 +340,14 @@ async def logout(
     # 刪掉 DB 裡的 refresh token（一樣先雜湊再查）
     if refresh_token:
         token_hash = hash_token(refresh_token)
-        await lock_token_owner(session, token_hash)  # 【修正 2026-12】lock_user 有說明
+        await lock_token_owner(session, token_hash)  # lock_user 有說明
         result = await session.exec(
             select(RefreshToken).where(RefreshToken.token_hash == token_hash)
         )
         rt = result.first()
         if rt:
             request.state.user_id = rt.user_id  # 【關卡 20】讓 request log 記下是誰
-            # 【修正 2026-12】刪掉「這次登入」換出來的整組票，不是只刪送來的這一張。
+            # 刪掉「這次登入」換出來的整組票，不是只刪送來的這一張。
             # 票被偷、小偷先換了票的話，本人登出時送的是已經換過的舊票：只刪這張等於把證據刪掉，
             # 小偷換到的新票還能一直用。其他裝置是別次登入、別的 family，不受影響
             await revoke_refresh_token_family(session, rt.family_id)
@@ -370,11 +370,11 @@ async def logout_all(
 ):
     """【關卡 3】登出所有裝置：刪掉這個使用者的所有 refresh token
 
-    【修正 2026-12】原本的限制：其他裝置手上的 access token 在過期前（最多 JWT_EXPIRE_MINUTES 分鐘）還是能用。
-    現在把 token_version 加一，所有已經發出去的 access token 下一個請求就是 401（dependencies.py）
+    只刪 refresh token 的話，其他裝置手上的 access token 在過期前（最多 JWT_EXPIRE_MINUTES 分鐘）還是能用。
+    所以也把 token_version 加一，所有已經發出去的 access token 下一個請求就是 401（dependencies.py）
     """
     assert current_user.id is not None
-    token_version = await lock_user(session, current_user.id)  # 【修正 2026-12】lock_user 有說明
+    token_version = await lock_user(session, current_user.id)  # lock_user 有說明
     current_user.token_version = token_version + 1
     await revoke_all_refresh_tokens(session, current_user.id)
     await session.commit()
@@ -413,11 +413,11 @@ async def change_password(
     user_id = current_user.id
 
     # 3. 更新密碼
-    # 【修正 2026-12】下面要撤銷、發新票：先鎖住這個人（lock_user 有說明）。
+    # 下面要撤銷、發新票：先鎖住這個人（lock_user 有說明）。
     # 新密碼的雜湊先算好再鎖，bcrypt 那上百毫秒不佔著鎖
     new_hashed_password = await hash_password(data.new_password)
     token_version = await lock_user(session, user_id)
-    # 【修正 2026-12】get_current_user 是在驗目前密碼（bcrypt）之前驗 token 的，這段時間裡 token 可能被撤銷了
+    # get_current_user 是在驗目前密碼（bcrypt）之前驗 token 的，這段時間裡 token 可能被撤銷了
     # （別的裝置改了密碼或登出所有裝置）。鎖住之後再對一次，不然拿著已撤銷的 token 還能把密碼改掉
     if token_version != current_user.token_version:
         raise HTTPException(
@@ -425,7 +425,7 @@ async def change_password(
             detail="Invalid or expired token",
         )
     current_user.hashed_password = new_hashed_password
-    # 【修正 2026-12】所有已經發出去的 access token 立刻失效（包括這台現在用的這張），這台在最後拿新的
+    # 所有已經發出去的 access token 立刻失效（包括這台現在用的這張），這台在最後拿新的
     current_user.token_version = token_version + 1
 
     # 4. 撤銷所有 refresh token → 其他裝置之後 refresh 會失敗、被登出

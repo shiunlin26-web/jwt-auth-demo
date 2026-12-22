@@ -1,4 +1,4 @@
-/** 【修正 2026-12】改密碼表單的無障礙：兩個密碼欄位各有 label，新密碼的規則是它的說明 */
+/** 改密碼表單的無障礙：兩個密碼欄位各有 label，新密碼的規則是它的說明 */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";

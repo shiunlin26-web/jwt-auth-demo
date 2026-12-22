@@ -58,7 +58,7 @@ def test_登入不套用密碼規則():
     UserLogin(email="a@b.com", password="中文")
 
 
-# 【關卡 13】hash_password / verify_password 改成 async（bcrypt 丟到執行緒池），測試也要 await
+# 【關卡 13】hash_password / verify_password 是 async（bcrypt 丟到執行緒池），測試也要 await
 async def test_超過72bytes的密碼驗證時直接回False而不是丟錯():
     hashed = await hash_password("password123")
     assert await verify_password("密" * 30, hashed) is False  # 90 bytes
@@ -88,7 +88,6 @@ def test_access_token可以簽發並解開():
     payload = decode_access_token(token)
     assert payload["sub"] == "42"
     assert "exp" in payload and "iat" in payload
-    # 【修正 2026-12】
     assert payload["ver"] == 3
     assert payload["iss"] == settings.jwt_issuer
     assert payload["aud"] == settings.jwt_audience

@@ -1,7 +1,7 @@
 /**
  * 【關卡 15】共用的小元件：輸入框、按鈕、提示、警示
  *
- * 取代第 6 關的 styles.ts（inputStyle、hintStyle）。Tailwind 的 class 很長，同一組 class 在三個表單重複貼，
+ * Tailwind 的 class 很長，同一組 class 在三個表單重複貼，
  * 改一次要改三處，所以包成元件。這是 Tailwind 專案的慣例：重複的 class 組合 → 元件，不是 → 另外寫 CSS。
  *
  * React 19 起 ref 是普通的 prop，所以 {...register("email")}（裡面有 ref）直接展開到 <TextInput> 上就能用，
@@ -40,7 +40,7 @@ export function Button({ variant = "primary", className = "", ...props }: Button
 
 /**
  * 欄位下方的小字：規則提示（灰）或錯誤（紅）。id 給 aria-describedby 指過來用（TextField）。
- * 【修正 2026-12】錯誤加 role="alert"：出現時螢幕閱讀器會主動念（理由見 TextField）
+ * 錯誤加 role="alert"：出現時螢幕閱讀器會主動念（理由見 TextField）
  */
 export function Hint({
   id,
@@ -72,10 +72,10 @@ type TextFieldProps = ComponentProps<"input"> & {
 };
 
 /**
- * 【修正 2026-12】一個完整的表單欄位：label + 輸入框 + 提示或錯誤，三者用 id 接起來
+ * 一個完整的表單欄位：label + 輸入框 + 提示或錯誤，三者用 id 接起來
  *
- * 以前三個表單只有 placeholder，沒有 label：螢幕閱讀器念「編輯文字，空白」，不知道要填什麼；
- * 錯誤訊息只是剛好排在下面，用聽的人不知道它屬於哪個欄位。這裡接上三條線：
+ * 只有 placeholder、沒有 label 的話：螢幕閱讀器念「編輯文字，空白」，不知道要填什麼；
+ * 錯誤訊息只是剛好排在下面，用聽的人不知道它屬於哪個欄位。這裡接上這幾條線：
  *   htmlFor ↔ id         點 label 會跳到輸入框；欄位的名字就是 label 的文字
  *   aria-describedby     游標進到欄位時，提示或錯誤會接在名字後面念出來
  *   aria-invalid         告訴輔助工具「這格現在是錯的」

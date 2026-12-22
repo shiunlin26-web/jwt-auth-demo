@@ -1,4 +1,4 @@
-"""【修正 2026-12（C5）】後端只收經過 Vercel 的請求
+"""後端只收經過 Vercel 的請求
 
 為什麼：Render 的網址是公開的。有人跳過 Vercel、直接打 Render，再自己填 X-Forwarded-For，
 每個 IP 的登入上限就被繞過（rate_limit.py 假設請求一定經過 Vercel，hops=2）；Vercel 的防火牆、次數限制也一起被繞過。
@@ -90,7 +90,7 @@ def _log_rejection(reason: str, path: str, mode: str) -> None:
     logger.warning(
         "origin secret rejected",
         # mode 是固定的兩個字串：直接傳 settings.origin_secret_enforce 的話，CodeQL 會因為名字有 secret
-        # 把它當成敏感資料（PR #150 的 py/clear-text-logging 警告），雖然只是 true／false
+        # 把它當成敏感資料（py/clear-text-logging 警告），雖然只是 true／false
         extra={"reason": reason, "path": repr(path[:200]), "mode": mode},
     )
 
@@ -99,7 +99,7 @@ def _with_check_header(send: Send, check: str) -> Send:
     """只觀察模式：在回應加上 X-Origin-Secret-Check，從外面打一次就知道 Vercel 帶的對不對。
 
     為什麼不只看 log：log 同一類每分鐘只記一次，掃描器先打的話，自己那次請求不會被記，
-    「log 裡沒有＝帶對了」會判斷錯（PR #150 審查）。這個標頭只在只觀察模式加，真的擋的時候不給外人看。
+    「log 裡沒有＝帶對了」會判斷錯。這個標頭只在只觀察模式加，真的擋的時候不給外人看。
     洩漏的只有「這次帶的對不對」：秘密是 64 字的亂數，靠這個一個一個猜不出來
     """
 

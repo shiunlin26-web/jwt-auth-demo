@@ -25,8 +25,8 @@ def check_password_chars(v: str) -> str:
 def normalize_email(v: str) -> str:
     """【關卡 20】email 一律存、一律比對小寫
 
-    EmailStr 只會把 @ 後面（網域）轉小寫，前面原樣保留，所以 Test@x.com 和 test@x.com
-    原本會是兩個帳號，用另一種大小寫登入也會失敗。實務上信箱服務都不分大小寫，統一成小寫。
+    EmailStr 只會把 @ 後面（網域）轉小寫，前面原樣保留；不統一的話 Test@x.com 和 test@x.com
+    會是兩個帳號，用另一種大小寫登入也會失敗。實務上信箱服務都不分大小寫，統一成小寫。
     既有資料由遷移 0007 轉成小寫；查詢仍是 WHERE email = ...，照樣走 ix_user_email（關卡 18）
     """
     return v.lower()

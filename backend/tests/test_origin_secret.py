@@ -1,4 +1,4 @@
-"""【修正 2026-12（C5）】後端只收經過 Vercel 的請求
+"""後端只收經過 Vercel 的請求
 
 Render 的網址是公開的。有人跳過 Vercel 直接打 Render、自己填 X-Forwarded-For，每個 IP 的登入上限就被繞過
 （rate_limit.py 假設請求一定經過 Vercel）。Vercel 轉發時帶一個秘密標頭（frontend/vercel.json 的 routes），
@@ -161,7 +161,7 @@ def test_秘密太短的錯誤訊息不含輸入值(monkeypatch):
 async def test_擋下時log寫是哪一種不對_不寫秘密(
     client, configured, caplog, monkeypatch, headers, reason
 ):
-    # 2026-12-08 第一次啟用時，經過 Vercel 的請求也全部 403，從外面分不出是 Vercel 沒帶、沒代換環境變數
+    # 經過 Vercel 的請求也全部 403 時，從外面分不出是 Vercel 沒帶、沒代換環境變數
     # （送出字面上的 $ORIGIN_SECRET），還是值不一樣。擋下時在 log 記類別，Render 的 Logs 一看就知道
     import origin_secret
 
@@ -224,7 +224,7 @@ async def test_只觀察模式也會拿掉標頭(monkeypatch):
     ],
 )
 async def test_只觀察模式_回應標頭直接告訴你結果(client, configured, monkeypatch, headers, check):
-    # PR #150 審查：log 每分鐘一次，掃描器先打的話，自己那次經過 Vercel 的請求不會被記，
+    # log 每分鐘一次，掃描器先打的話，自己那次經過 Vercel 的請求不會被記，
     # 「log 裡沒有＝Vercel 帶對了」會判斷錯、切成真的擋又停站。只觀察模式把結果放進回應標頭，
     # 從外面打一次正式網址就知道，不用翻 log、也不會被別人的請求干擾。真的擋的時候不加（不給外人看）
     monkeypatch.setattr(settings, "origin_secret_enforce", False)

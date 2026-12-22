@@ -49,7 +49,7 @@ function Convert-NeonUrl($url) {
     $url = $url -replace "^postgres://", "postgresql+asyncpg://"
     $url = $url -replace "sslmode=require", "ssl=require"
     $url = $url -replace "[&?]channel_binding=require", ""
-    # 【修正 2026-12】channel_binding 排在第一個時，刪掉 ?channel_binding=require 會剩下「neondb&ssl=require」，
+    # channel_binding 排在第一個時，刪掉 ?channel_binding=require 會剩下「neondb&ssl=require」，
     # 資料庫名稱就錯了。沒有 ? 的時候，把第一個 & 換回 ?（和 setup.sh 同一個處理；[^?&] 才會停在第一個 &）
     $url = $url -replace "^([^?&]*)&", '$1?'
     return $url
@@ -183,8 +183,8 @@ if (-not (Test-Path ".env")) {
     Write-Host "backend\.env 已存在，不重建"
 }
 
-# 【修正 2026-12】ENVIRONMENT 沒設會當成正式環境（config.py），本機起不來。
-# 舊的 jwt.env、這之前建的 .env 都沒有這行，沒有就補上；其他設定一律不動。
+# ENVIRONMENT 沒設會當成正式環境（config.py），本機起不來。
+# 自己帶來的 jwt.env、早就建好的 .env 可能沒有這行，沒有就補上；其他設定一律不動。
 # 先換行再寫：檔案最後一行沒有換行字元時才不會黏在一起。用 .NET 寫，不會加 BOM（BOM 會讓第一個設定讀不到）
 if (-not (Select-String -Path ".env" -Pattern "^ENVIRONMENT=" -Quiet)) {
     [System.IO.File]::AppendAllText((Join-Path (Get-Location) ".env"), "`nENVIRONMENT=development`n")

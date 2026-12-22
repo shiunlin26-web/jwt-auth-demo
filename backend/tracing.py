@@ -8,7 +8,7 @@ log（關卡 11）告訴你「這個請求 120 毫秒、回 200」；指標（me
 收的那頭可以是本機 compose 裡的 collector（infra/otel/collector.yaml，只印到 log）、Grafana Cloud、
 Jaeger、Datadog……換廠商不用改程式，只改環境變數。這就是為什麼不直接用某家的 SDK。
 
-開關：沒設 OTEL_EXPORTER_OTLP_ENDPOINT 就完全不啟用（線上 Render 預設沒設，行為和以前一樣）。
+開關：沒設 OTEL_EXPORTER_OTLP_ENDPOINT 就完全不啟用（線上 Render 預設沒設）。
 設了就：
   1. 每個 HTTP 請求一個 span（FastAPIInstrumentor），span 名稱是「GET /api/me」這種路由樣板
   2. 每次 SQL 一個子 span（AsyncPGInstrumentor：asyncpg 是 SQLAlchemy 底下真的和 Postgres 講話的驅動；

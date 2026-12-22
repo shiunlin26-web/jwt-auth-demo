@@ -1,10 +1,9 @@
 /**
  * 【關卡 14】表單的驗證規則，用 Zod 寫成 schema
  *
- * 取代第 0 關手寫的 utils/password.ts。差別：
- * - 手寫版：一個 if 一條規則，只能回傳一句錯誤訊息；型別要另外宣告
- * - Zod：規則寫成資料（schema），同一份 schema 同時產生 TypeScript 型別（z.infer）和執行期驗證。
- *   後端 schemas.py 的 Pydantic 做的是一模一樣的事，Zod 就是前端的 Pydantic
+ * 規則寫成資料（schema），同一份 schema 同時產生 TypeScript 型別（z.infer）和執行期驗證。
+ * 自己用 if 一條一條寫的話，只能回傳一句錯誤訊息，型別還要另外宣告。
+ * 後端 schemas.py 的 Pydantic 做的是一模一樣的事，Zod 就是前端的 Pydantic
  *
  * 規則要和後端 schemas.py 一致。前端檢查只是為了即時提示，真正把關的是後端（前端檢查可以被繞過）。
  */
@@ -19,7 +18,7 @@ export const passwordSchema = z
   .min(8, "密碼至少 8 個字元")
   .max(72, "密碼最多 72 個字元");
 
-// 登入：只要有填就好。密碼規則只在「設定密碼」時檢查（關卡 0：規則改了，舊規則註冊的人還是要能登入）
+// 登入：只要有填就好。密碼規則只在「設定密碼」時檢查（關卡 0：規則會改，用舊規則註冊的人還是要能登入）
 export const loginSchema = z.object({
   email: z.string().trim().min(1, "請輸入 Email"),
   password: z.string().min(1, "請輸入密碼"),

@@ -11,7 +11,7 @@ slowapi 是 flask-limiter 的 FastAPI 版：
 
 最難的一題是「客戶端 IP 是哪個」，見 get_client_ip。
 
-【修正 2026-12】只靠 IP 擋不住：見檔案最後的 reserve_login_attempt（每個帳號的失敗次數）。
+只靠 IP 擋不住：見檔案最後的 reserve_login_attempt（每個帳號的失敗次數）。
 """
 
 import math
@@ -44,7 +44,7 @@ def get_client_ip(request: Request) -> str:
 
     ⚠️ uvicorn 自己也會讀 X-Forwarded-For：它預設相信「連線來源是 127.0.0.1 / ::1」的請求帶的這個標頭，
     在我們拿到 request 之前就把 request.client.host 改成標頭裡的值。所以本機用 localhost 打、hops=0，
-    request.client.host 其實已經是客戶端自己填的，換假 IP 就繞過（2026-10-30 帶關卡 17 時發現）。
+    request.client.host 其實已經是客戶端自己填的，換假 IP 就繞過。
     Dockerfile 與 k8s 的啟動參數加了 --no-proxy-headers，讓 IP 只由這個函式決定；
     本機要做頻率限制的實驗，啟動時也加 --no-proxy-headers。
     """
@@ -65,11 +65,11 @@ limiter = Limiter(
 
 
 # ============================================================
-# 【修正 2026-12】每個帳號的登入失敗次數
+# 每個帳號的登入失敗次數
 # ============================================================
 # 為什麼 IP 限制不夠：get_client_ip 只能相信「代理接上去的那幾段」。正式環境 hops=2 是假設請求一定經過
 # Vercel；有人跳過 Vercel 直接打 Render 的網址、自己填 X-Forwarded-For，Render 接上真 IP 之後
-# 右邊數第 2 段就是他填的值，每次換一個，以 IP 計算的限制永遠不會到（C5 之後設了 ORIGIN_SECRET 的話，
+# 右邊數第 2 段就是他填的值，每次換一個，以 IP 計算的限制永遠不會到（設了 ORIGIN_SECRET 的話，
 # 這種請求會先被 origin_secret.py 擋成 403；沒設的環境還是會這樣）。
 # 所以另外以「帳號」計算：同一個 email 在一段時間內失敗太多次，不管從哪個 IP 來都先擋。
 #
@@ -77,8 +77,8 @@ limiter = Limiter(
 # 讓本人暫時登入不了。所以是「暫時擋」（15 分鐘的移動視窗自己會解開），不是鎖帳號等管理員解鎖。
 #
 # 這一層擋不住的：同一組常見密碼輪流試很多個帳號（password spraying），每個帳號只錯一兩次。
-# 這要靠 IP 限制，前提是 X-Forwarded-For 偽造不了：2026-12 的 C5 讓 Render 只接受經過 Vercel 的請求
-# （Vercel 轉發時加一個秘密標頭，後端檢查，origin_secret.py），IP 限制才重新算數。
+# 這要靠 IP 限制，前提是 X-Forwarded-For 偽造不了：設了 ORIGIN_SECRET，後端只接受經過 Vercel 的請求
+# （Vercel 轉發時加一個秘密標頭，後端檢查，origin_secret.py），IP 限制才算數。
 #
 # 計數存在記憶體，跟上面的 limiter 一樣：只有一台時夠用，多台要改用 Redis。
 _login_failure_storage = MemoryStorage()
