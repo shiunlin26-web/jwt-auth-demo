@@ -425,7 +425,7 @@
 | 檔案 | 搬過去要改什麼 |
 | --- | --- |
 | `.github/workflows/ci.yml`、`.github/dependabot.yml`、`.editorconfig`、`.gitattributes` | 如果後端 / 前端資料夾名稱一樣就完全不用改（`ci.yml` 裡的 `jwt-backend:ci` 只是 CI 內部的 image 名，留著沒關係）。`ci.yml` 的 `hooks` job 跑 `.claude/hooks/tests`：沒搬 `.claude/` 的話它跑 0 個測試、照樣綠，等於沒測（見下面 `.claude/` 那列） |
-| `.claude/`（Claude Code 的 hook） | 程式主要由 AI 寫的專案才搬；照 `COURSE.md` 上課的練習專案不搬（2026-12-22 決定，取代 2026-12-08 的「要搬」），不搬就把 `ci.yml` 的 `hooks` job 和 `scripts/check.*` 的 `hook 的測試` 那行一起刪掉。它做的事：擋 `.env`、改已合併的遷移檔、`--no-verify`、force push main。遷移資料夾的路徑一樣就不用改；擋下時的訊息會引用本 repo 的 `AGENTS.md`、`HANDOFF.md` 條目，練習專案沒有那一條的話，把出處改成自己的 `AGENTS.md`。說明在 `docs/AI-WORKFLOW.md` 第 4 節 |
+| `.claude/`（Claude Code 的 hook） | 要搬（2026-12-08 決定，`HANDOFF.md` 第 2 節）：擋 `.env`、改已合併的遷移檔、`--no-verify`、force push main。遷移資料夾的路徑一樣就不用改；擋下時的訊息會引用本 repo 的 `AGENTS.md`、`HANDOFF.md` 條目，練習專案沒有那一條的話，把出處改成自己的 `AGENTS.md`。說明在 `docs/AI-WORKFLOW.md` 第 4 節 |
 | `.github/workflows/codeql.yml`、`audit.yml` | 不用改。公開 repo 免費；⚠️ 練習專案如果設成私有，CodeQL 要付費，那就把 `codeql.yml` 拿掉 |
 | `.github/workflows/deploy.yml` | 選配。沒設 secret `RENDER_DEPLOY_HOOK` 就自動跳過。要用的話 `HEALTH_URL` 和 `environment` 的 `url` 改成自己的後端網址（沒改會一直等舊專案的 `version`，10 分鐘後紅）；啟用步驟在檔案開頭的註解和 `LEARNING.md` 關卡 25 |
 | `.github/workflows/live-version.yml` | `HEALTH_URL` 改成自己的後端網址。每天比對線上 `version` 和 main，對不上就紅（Auto-Deploy 被關掉也會被抓到） |

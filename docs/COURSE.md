@@ -31,7 +31,7 @@
    - 為什麼：新手先看完整的解法，比自己摸索學得快、學得穩（範例學習）；熟了之後要拿掉範例，不然反而變慢（專業反轉效應）。所以只在第一次給完整範例
    - **講解不用別的語言對照**（例如「對照 Vitest」「對照 JS」）：學習者 2026-12-10 說會混亂。直接用白話和這個專案裡看得到的例子講；他問或要求時才對照
    - **搬骨架時**（學習者 2026-12-09 第 2 課要求）：原樣搬的檔案每組合成一個指令、說明一行；要刪減的直接給內容貼上，只講拿掉什麼、什麼時候加回來；省下的時間留給這課真正要學的地方。該細講的地方要講仔細，或明說「這裡停下來」「第 N 課細講」，不要讓他只是一直貼上、驗證
-   - **搬之前先分三種**（2026-12-22 定）：**要學的**（少了它網站會少功能，或 CI 會少擋一種錯）細講；**會用就好的**（`setup.*`、`check.*`、lint 和格式化的設定檔）講一句它做什麼、什麼時候跑；**只跟 AI 工具有關的**（`.claude/`、skill）不搬。學習者看到一大批檔案時，先說哪些不用讀
+   - **搬之前先分三種**（2026-12-22 定）：**要學的**（少了它網站會少功能，或 CI 會少擋一種錯）細講；**會用就好的**（`setup.*`、`check.*`、lint 和格式化的設定檔）講一句它做什麼、什麼時候跑；**管 AI 工具的**（`.claude/`）照搬、講一句它在擋什麼，內容不用讀。學習者看到一大批檔案時，先說哪些不用讀
 6. **確認懂了**：改壞再修（第 0 節第 5 條）＋1～2 題（第 1 課沒有程式，只問答）。沒過就補講、重考**一次**；還沒過就記進 `QUESTIONS.md`，照樣往下
 7. **延伸：系統設計**（10 分鐘內，可跳）：固定一題，這課的做法在「1 台變 10 台、資料量變 100 倍」時會怎樣？換到什麼、付出什麼？（學習者 2026-12-09 要求偏重後端與系統設計）
 8. **寫三句話**（5 分鐘，學習者 2026-12-22 同意）：這課解決什麼問題、怎麼做、為什麼這樣選。學習者自己寫，放練習 repo 的 `NOTES.md`；家教只指出哪裡不精確，不代寫。用途是確認自己說得出來，之後面試講專案也用得到
@@ -124,10 +124,7 @@
   - （2026-12-22）搬 CI 這一組，`check.ps1` 九項 `OK`、hook 的測試 `沒過`，和試做一樣。家教叫學習者「找開頭是 `not ok` 的那一行」，他回「我根本看不懂，你什麼時候教我看過了」：**Windows 的終端機上 `node --test` 印的是 `✔`／`✖` 開頭的格式**，最後有一段 `✖ failing tests:` 把沒過的整理一次；`ok`／`not ok`（TAP 格式）是容器裡沒有終端機時才印的，他的畫面上沒有這個字。家教照容器的輸出講、沒確認他看到的是什麼。而且 Node 的測試輸出他沒看過（練過的是 pytest、Vitest），「讀紅字練過」不等於會讀新工具的輸出。改成從他貼的輸出一段一段講才通：最下面的 `ℹ tests`／`pass`／`fail` → `✖ failing tests:` 那段的 `test at 檔案:108:1`（冒號後是第幾行、第幾個字）、測試名稱、`assert.ok(fs.existsSync(file))`（`existsSync` 問檔案在不在，`assert.ok` 是不對就失敗）、`actual: false`、`at ...:111:10` → 第 108～112 行每行一句白話 → 請他 `Ctrl`＋點 `guard-files.test.mjs:108:1` 開檔、看第 110 行的檔名、和自己的 `migrations\versions\` 比。他自己改成 `0001_initial.py`，只重跑 `node --test ".claude/hooks/tests/*.test.mjs"`（`check.ps1` 最後一項就是這行）46 個全過。順便講了「搬範本時，寫死舊專案名字的地方會壞；其他 45 個測試用臨時產生的檔案，所以只壞這一個」
   - （2026-12-22）`check.ps1` 跑完，VS Code 的 Python 擴充套件會在終端機自動跑 `(Set-ExecutionPolicy ...) ; (& ...\backend\.venv\Scripts\Activate.ps1)`，是啟用虛擬環境，不影響（都用 `uv run`）；學習者看到會疑惑，先講一句
   - （2026-12-22）推上去後（pilipala `190fb7c`）家教用唯讀 clone 確認：15 個檔，和本 repo 比只有第 110 行不同。看 Actions：用 web-fetch 子代理讀 `github.com/<帳號>/<repo>/actions/runs/<id>`，同一個網址 15 分鐘內拿到的是快取（第一次讀是 In progress），加 `?check_suite_focus=true` 換個網址才讀到 `Status Success`、`3 jobs completed`（畫面上是 backend 48 秒、frontend 19 秒，hooks 收在 `Matrix: hooks` 裡）；`api.github.com` 的 check-runs 對 WebFetch 回 403，`badge.svg` 一直是 `no status`，兩個都不能用。macOS 的 hooks 有一則排隊的 notice（`Due to capacity constraints ... longer queue times`），不是錯誤
-  - （2026-12-22，v16）推上去的 1,629 行裡有 1,303 行是 `.claude/`（Claude Code 的 hook），學習者看了問「這對我學這個專案有幫助嗎」：沒有，那是管 AI 的工具，不是網站的一部分。v16 起不搬（上面 2026-12-11 那段指令的 `.claude` 那行不用了），已經推上去的拿掉。**帶他拿掉，順便讀懂 `ci.yml`**（在 pilipala 根目錄做，2026-12-22 在容器試過）：
-    1. 只刪資料夾：`Remove-Item -Recurse -Force .claude`。刪完先猜再跑 `node --test ".claude/hooks/tests/*.test.mjs"`：`ℹ tests 0`、`ℹ fail 0`，**照樣算過**（Node 22、26 都一樣；怎麼讀這個輸出他當天學過，見上面）。要教的重點：綠燈只代表「有跑的都過」，不代表有測到東西
-    2. 學習者自己在 `ci.yml` 找到 `hooks:` 那個 job，連上面的註解整段刪掉（`# 【工具】Claude Code hook 的測試` 上面那條分隔線到檔案結尾），開頭說明裡 `hooks：` 那行也刪、「三個 job」改成兩個。順便看懂 `jobs` 底下一個名字就是一個 job、`steps` 由上往下跑、和 `check.ps1` 是同一套檢查
-    3. `scripts/check.ps1`、`check.sh` 各刪掉 `hook 的測試` 那一行；`check.ps1` 剩九項、全過，推上去後 Actions 只剩 backend、frontend 兩個 job
+  - （2026-12-22，v16）推上去的 1,629 行裡有 1,303 行是 `.claude/`，學習者問「這對我學這個專案有幫助嗎」。答案是：**內容不用學，檔案要留著**。它只在 pilipala 用 Claude Code 時起作用：不讓 AI 讀放密鑰的 env 檔（裡面有 Neon 的連線字串；`.gitignore` 只擋推上 GitHub，擋不住讀進對話）、不讓 AI 改跑過的遷移檔（CI 抓不到，見第 4 課）、不讓 AI 強推 `main` 或跳過檢查、要求用中文回。學習者自己的操作不受影響，網站程式也沒用到它。家教當時沒讀腳本，只看說明文件就叫他刪，被他質疑後讀完、實測才改口：**叫學習者刪東西之前，先讀完要刪的內容**
   - （2026-12-22，v16）**部署之後，把 `main` 鎖起來、走一次 PR**（約半小時；原本單獨排的「故意讓 CI 紅一次自己修」併進來）。學習者到第 2 課為止都是直接推 `main`，這步之後改成開分支：
     1. GitHub 設 ruleset：照 `docs/LEARNING.md` 關卡 11「開始前」第 3 點（Require a pull request，approvals 0；Require status checks 加 `backend`、`frontend`）
     2. 開分支，把 `test_ping.py` 預期的狀態碼改錯、推上去、開 PR：先猜再看「Merge 按鈕能不能按」「Render 有沒有部署」
@@ -157,7 +154,7 @@
 
 ## 4. 第二段：練習專案的功能（約 24～30 天，約 5～6 週）
 
-**開始前**：選好題目（第 7 節），寫好**最小範圍**：最多 3 種角色、1 條金流或 1 個 webhook、1 個排程工作，並列出明確不做的。這時 AI 才開始在練習專案裡寫程式，所以也在這時寫練習專案自己的 `AGENTS.md`，並由學習者決定要不要裝 Claude Code 的 hook（第 2 課不搬，見第 8 節）。
+**開始前**：選好題目（第 7 節），寫好**最小範圍**：最多 3 種角色、1 條金流或 1 個 webhook、1 個排程工作，並列出明確不做的。這時 AI 才開始在練習專案裡寫程式，所以也在這時寫練習專案自己的 `AGENTS.md`（第 2 課搬的 hook 擋下時會引用它），順便用 10 分鐘看 hook 實際擋一次。
 
 **參考程式從哪來**：本 repo 只有登入，所以功能階段參考的是官方文件（FastAPI、SQLModel、TanStack Query）、AI 給的計畫（`PLAN-FULLSTACK.md` 第 4 節的循環），以及家教在對話裡給的「同一個寫法、不同的東西」的小例子。功能 1 做完之後，自己的功能 1 就是後面功能的參考。
 
@@ -219,12 +216,12 @@
 - **自己寫**（第一次照第 1 節第 5 步看範例，範例不是這課的答案）：資料表、遷移、路由、密碼雜湊與通行證、schema、基本攔截器、`initializeAuth`、後端測試
 - **搬＋讀懂、接上自己的 API**（2026-12-09 起偏重後端）：前端的表單、`authStore`、`useMe`、守門員；它們的測試學習者自己寫（2026-12-14，第 2 節「前端的測試」）
 - **讀懂後搬進新專案**（第 8 課最後）：輪換與重用偵測、限制登入次數、跨分頁鎖、`origin_secret.py`。這樣功能 10 才有限流可以改
-- **不搬**：`infra/`、`outbox.py`／`worker.py`／`consumer.py`、`metrics.py`、`tracing.py`（關卡 21～24 那條，之後看需要）；`.claude/`（管 AI 的 hook，登入那段程式是學習者自己寫，用不到；功能階段開始前再決定，第 4 節）
+- **不搬**：`infra/`、`outbox.py`／`worker.py`／`consumer.py`、`metrics.py`、`tracing.py`（關卡 21～24 那條，之後看需要）
 - **什麼時候看參考**：自己寫完、測試綠了以後，只比這課的核心 20 行；例外是登入的核心（第 5～7 課），本 repo 的對應程式就是第 1 步的範例
 
 ## 附錄 A：第 2 課的骨架（搬，搬的時候講它是什麼）
 
-2026-12-09 照這份做過三次：本機跑完 `scripts/check.sh` 十項全過、正式環境的設定起得來；2026-12-22 拿掉 `.claude/` 後再跑一次，剩下的九項全過。jwt-auth-demo 之後改了這些檔案，上第 2 課前再試做一次（第 0 節第 6 條）。路徑都是相對於 jwt-auth-demo 的根目錄；新 repo 用一樣的資料夾結構。
+2026-12-09 照這份做過三次：本機跑完 `scripts/check.sh` 十項全過、hook 的測試 46 個全過、正式環境的設定起得來。jwt-auth-demo 之後改了這些檔案，上第 2 課前再試做一次（第 0 節第 6 條）。路徑都是相對於 jwt-auth-demo 的根目錄；新 repo 用一樣的資料夾結構。
 
 **後端（`backend/`）**
 - 原樣搬：`alembic.ini`、`migrations/env.py`、`migrations/script.py.mako`、`database.py`、`logging_config.py`、`security_headers.py`、`Dockerfile`、`.dockerignore`、`.python-version`、`pytest.ini`
@@ -246,11 +243,11 @@
 - 自己寫：`src/pages/HomePage.tsx`（一個標題）、`src/pages/HomePage.test.tsx`；元件測試的範例 `src/components/ui.test.tsx`（測 `Button`，家教給，留在專案）
 
 **根目錄**
-- 原樣搬：`.gitignore`（**沒搬就會把 `.env`、`node_modules` 推上去**）、`.gitattributes`、`.editorconfig`、`.vscode/settings.json`、`scripts/setup.*`
-- 刪減後搬（拿掉跑 `.claude/` 測試的部分）：`.github/workflows/ci.yml` 刪掉最後的 `hooks` job 和開頭提到它的那行；`scripts/check.*` 刪掉 `hook 的測試` 那一行。沒刪的話它跑 0 個測試、照樣綠，看起來像有檢查
+- 原樣搬：`.gitignore`（**沒搬就會把 `.env`、`node_modules` 推上去**）、`.gitattributes`、`.editorconfig`、`.vscode/settings.json`、`.claude/`、`scripts/setup.*`、`scripts/check.*`、`.github/workflows/ci.yml`
+- `.claude/hooks/tests/guard-files.test.mjs`：「這個 repo 真的遷移檔也擋」寫死了 `0001_create_user_and_refreshtoken_tables.py`，改成 `0001_initial.py`，不然 CI 的 hooks job 會紅
 - `scripts/setup.ps1`：開頭註解裡的 clone 網址和資料夾 `$HOME\jwt-auth-demo` 換成新 repo 的（指令本身不用改；學習者的 repo 在桌面，寫 `$HOME\Desktop\pilipala`）。換 VM 時可以先搬 `setup.*`，用它建置新專案（2026-12-11 這樣做）。`setup.sh` 沒有寫死 repo，不用改
 - `render.yaml`：`name` 改掉；`envVars` 只留 `DATABASE_URL`（`sync: false`）、`ENVIRONMENT=production`、`LOG_JSON=true`
-- 不搬：`.claude/`（只管 AI，第 8 節）、`dependabot.yml`（一推就開一批 PR）、`codeql.yml`、`audit.yml`、`infra.yml`、`live-version.yml`、`deploy.yml`、`docs/`、`infra/`
+- 不搬：`dependabot.yml`（一推就開一批 PR）、`codeql.yml`、`audit.yml`、`infra.yml`、`live-version.yml`、`deploy.yml`、`docs/`、`infra/`
 
 **部署：和 `LEARNING.md` 關卡 10「開始前（一次性）」不一樣的地方**
 - Neon：開一個新專案給練習用（免費方案 100 個專案）。開發用預設的資料庫，測試另建一個（SQL 編輯器 `CREATE DATABASE practice_test;`，同 `LEARNING.md` 關卡 4）；正式用另一個專案，和關卡 10 第 1 步一樣
@@ -280,4 +277,4 @@
 - v13（2026-12-14）：學習者說前端測試不熟（只大概知道單元測試和 Playwright），測試要多帶他寫。第 2 節加「前端的測試」：前端元件照樣搬＋讀懂，測試改成自己寫，每種測試寫法第一次走四步（第 5 課使用者操作、第 6 課 MSW 和守門員、第 7 課 store 與攔截器）；Playwright 待排，家教在第 7 課前提方案。第 5～7 課估計各多 0.5 天左右，上完第 5 課對照實際再調。
 - v14（2026-12-16）：第 5 課的前端測試在容器試做（範例測 `TextField`，拿掉 `await` 格子裡只剩「皮」、lint 抓不到），記在第 3 節。學習者整理了一份前端測試文件，家教照原樣跑過、修正後加成 `docs/FRONTEND-TESTING.md`（MSW 3 的 `onUnhandledRequest` 改名成 `onUnhandledFrame`，舊名字會被忽略、請求真的送出去；`tsc --noEmit` 在 Vite 專案什麼都沒檢查；E2E 漏設網址也會綠；`toLocaleString()` 跟著機器語系），第 2 節「前端的測試」指向它當複習資料。
 - v15（2026-12-22）：第 2 課搬 CI 這一組。家教照容器的格式叫學習者找 `not ok`，Windows 終端機上 `node --test` 印的是 `✔`／`✖`，他也沒讀過 Node 的測試輸出，卡住；改成從他貼的輸出一段一段講才通，記在第 3 節「第 2 課（上課時發現）」，以後換一種工具的輸出，第一次先講怎麼讀。也記下看練習專案 Actions 結果的方法（換網址避開快取）。
-- v16（2026-12-22）：學習者先問「第 2 課搬的 CI 那組看起來都是 Claude 相關的腳本，對學這個專案有幫助嗎」，再確認學習目標：**看懂並能自己改自己的 App（Python＋React Native）是主要，求職是順便，Node.js 先不管**。改了：(1) `.claude/` 不搬（取代 2026-12-08「一起搬」的決定），已推上去的帶他拿掉、順便讀懂 `ci.yml`；第 1 節第 5 步加「搬之前先分三種」；要不要裝 hook、練習專案的 `AGENTS.md` 移到功能階段開始前。(2) 補兩條課表原本沒排到的規則：第 2 課部署後鎖 `main`、走 PR；第 4 課「跑過的遷移檔不能改」（試做過：改了 CI 照樣綠，抓不到）。(3) 每課最後寫三句話（第 1 節第 8 步）。第 3 課以後的順序不動。
+- v16（2026-12-22）：學習者先問「第 2 課搬的 CI 那組看起來都是 Claude 相關的腳本，對學這個專案有幫助嗎」，再確認學習目標：**看懂並能自己改自己的 App（Python＋React Native）是主要，求職是順便，Node.js 先不管**。改了：(1) `.claude/` 照搬、內容不用讀（家教一度要改成不搬、叫他刪掉，學習者質疑後讀完腳本才發現該留，維持 2026-12-08 的決定）；第 1 節第 5 步加「搬之前先分三種」；練習專案的 `AGENTS.md` 在功能階段開始前寫。(2) 補兩條課表原本沒排到的規則：第 2 課部署後鎖 `main`、走 PR；第 4 課「跑過的遷移檔不能改」（試做過：改了 CI 照樣綠，抓不到）。(3) 每課最後寫三句話（第 1 節第 8 步）。第 3 課以後的順序不動。
