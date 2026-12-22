@@ -275,7 +275,7 @@
 - Render 建好後，到 Settings → Build & Deploy 把 Auto-Deploy 改成 **After CI Checks Pass**（新服務預設是 On Commit，CI 紅了也會部署；`HANDOFF.md` 第 5 節第 6 條）
 - 新專案的 `backend/.env` 不要和 jwt-auth-demo 的混用。學習者沒有 USB、也沒有存好的 env 檔（2026-12-09 確認），每次開機新專案的 `setup.ps1` 會問兩個連線字串（開發用、測試用）；要不要另外存一份、用 `-EnvFile` 省掉這步，到那一步再由學習者決定
 - Render 免費的 750 小時是整個 workspace 共用，兩個服務閒置都會休眠，夠用
-- **費用要先說**：Render 的對外流量超過免費額度，有綁付款方式就會收費，學習者的帳號當成有綁（`HANDOFF.md` 第 5 節第 11 條）。第 8 課以前新後端沒有 `origin_secret`，別人可以跳過 Vercel 直接打它。第 2 課部署前先跟學習者講這件事，要不要提早把 `origin_secret.py` 搬過來由他決定。**家教的建議是第 2 課先不搬**（2026-12-22 實測）：它對 `/api/ping`、`/api/health` 免檢查，而第 2～4 課只有這兩個端點，搬了等於沒擋；第 5 課有了註冊（Argon2id 每次 64 MiB）才有東西可擋，那課上線前再問一次。擋不住的那部分，保險的做法是讓 Render 沒有付款方式：超量時免費服務停到月底，不會收費（Render 文件，2026-12-22 查）。Docker build 用的 build 分鐘數也有每月額度，一樣是有綁付款方式才會多收，剩多少看 Render 的 Billing 頁
+- **費用要先說**：Render 的對外流量超過免費額度，有綁付款方式就會收費，學習者的帳號當成有綁（`HANDOFF.md` 第 5 節第 11 條）。第 8 課以前新後端沒有 `origin_secret`，別人可以跳過 Vercel 直接打它。第 2 課部署前先跟學習者講這件事，要不要提早把 `origin_secret.py` 搬過來由他決定。**家教的建議是第 2 課先不搬**（2026-12-22 實測）：它對 `/api/ping`、`/api/health` 免檢查，而第 2～4 課只有這兩個端點，搬了等於沒擋；第 5 課有了註冊（Argon2id 每次 64 MiB）才有東西可擋，那課上線前再問一次。擋不住的那部分靠看用量：Render 的 Billing 頁看得到本月流量，異常時手動把服務停掉。**不要建議他移除付款方式**：Render 文件寫沒綁的話超量是停到月底、不收費，但學習者 2026-12-22 說他移除過，沒綁就不給用免費方案，所以決定保留。Docker build 用的 build 分鐘數也有每月額度，一樣是有綁付款方式才會多收，剩多少看 Render 的 Billing 頁
 - 驗收：開 `自己的.vercel.app/api/health`，看到 `"db":"ok"`、`"migration":"0001"`，`version` 是剛推的 commit
 
 **怎麼試做（給家教）**：在暫存區開一個空資料夾，照上面搬、改、寫，`git init` 後跑 `scripts/check.sh`（後端測試要一個本機 Postgres 和兩個資料庫，用環境變數給 `DATABASE_URL`、`TEST_DATABASE_URL`、`ENVIRONMENT=development`，不碰 `.env`）。雲端容器抓不到 `ghcr.io`，`docker build` 會在第一行失敗：Dockerfile 和 jwt-auth-demo 一字不差、它的 CI 每次都 build 得過，所以改成在本機用正式環境的設定跑 Dockerfile 最後那行的啟動指令，打 `/api/ping`、`/api/health`、`/docs`。
