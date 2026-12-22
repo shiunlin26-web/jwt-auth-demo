@@ -1,6 +1,6 @@
 # COURSE.md：新練習專案的課表
 
-> 狀態：v18（2026-12-22）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
+> 狀態：v19（2026-12-22）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
 > 走到哪記在 `HANDOFF.md` 第 2 節的「走到哪」，不記在這裡。
 > 時間都用「天」算，一天 = 4 小時；週數以一週上 5 天換算。
 
@@ -11,7 +11,7 @@
 3. **第 1 課開頭先聊 11 月為什麼停**，找出會讓這次再停的原因，先處理。
 4. **複習清單放在練習 repo 的 `QUESTIONS.md`**（VM 每次開機會清空，放 repo 才留得住）。第 1 課時還沒有練習 repo：沒過的題目先記在 `HANDOFF.md` 第 2 節「走到哪」那句後面，第 2 課開 repo 時放進去。
 5. **「改壞再修」怎麼做**：家教在對話裡給一段 patch（帶的人只讀、不推，`HANDOFF.md` 第 5 節第 14 條）。學習者在練習 repo 開 `drill/課號` 分支，不先看內容直接 `git apply`，只靠錯誤訊息、log、測試找原因、修好，最後刪掉分支。
-6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把**下一課**在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現（v17 起只試做下一課；原本是這課和後面 2～3 課，準備的時間比上課還多）。**已經試做過、之後沒有異動的課不用重做**（學習者 2026-12-09 補充）：只做還沒試過的課，和上次試做之後「課表裡那一課的內容」或「那一課要搬、要參考的本 repo 檔案」有改過的課。判斷方法：`git log <上次試做時的 main>..origin/main -- docs/COURSE.md <那幾課用到的檔案>`，沒有輸出就不用重做。**最近一次試做：第 2～5 課，對照 main 的 `ac954c6`；2026-12-14 確認到 `6bca97c` 程式和要搬的檔案都沒有異動，只重試了 v13 改的第 5 課前端測試**（每次試做完改這句；結果在第 3 節「第 5 課前端測試」）。2026-12-11 換對話前確認到 `8456be5` 為止程式和要搬的檔案都沒有異動，不用重做；第 2 課的範例、前端、CI 那一組在新容器又跑過一次，結果記在第 3 節「第 2 課（上課時發現）」。v10、v11 只改帶法（怎麼講、給不給範例），沒改步驟和要搬的檔案，不算異動。第 1～5 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
+6. **上課前先試做**（學習者 2026-12-09 要求）：家教在每課開始前，把**下一課**在自己的環境照這份實際做一次（搬檔、指令、測試、會看到的輸出），跑不通就先改這份，不要上課時才發現（v17 起只試做下一課；原本是這課和後面 2～3 課，準備的時間比上課還多）。**已經試做過、之後沒有異動的課不用重做**（學習者 2026-12-09 補充）：只做還沒試過的課，和上次試做之後「課表裡那一課的內容」或「那一課要搬、要參考的本 repo 檔案」有改過的課。判斷方法：`git log <上次試做時的 main>..origin/main -- docs/COURSE.md <那幾課用到的檔案>`，沒有輸出就不用重做。**最近一次試做：第 2～5 課，對照 main 的 `ac954c6`；2026-12-14 確認到 `6bca97c` 程式和要搬的檔案都沒有異動，只重試了 v13 改的第 5 課前端測試**（每次試做完改這句；結果在第 3 節「第 5 課前端測試」）。**2026-12-22 對照 `e3e9b1c` 試做第 2 課剩下的步驟（同站、部署的設定、走一次 PR），結果在第 3 節標 v19 的那條**；`ac954c6` 之後要搬的檔案只有 `f0b5337` 動過，改的是註解和一個測試的名稱，程式沒變。2026-12-11 換對話前確認到 `8456be5` 為止程式和要搬的檔案都沒有異動，不用重做；第 2 課的範例、前端、CI 那一組在新容器又跑過一次，結果記在第 3 節「第 2 課（上課時發現）」。v10、v11 只改帶法（怎麼講、給不給範例），沒改步驟和要搬的檔案，不算異動。第 1～5 課的結果在第 3 節表格下面和附錄 A；試做的方法見附錄 A 最後一段。
 
 ## 1. 每一課的流程
 
@@ -134,6 +134,18 @@
     2. 開分支，把 `test_ping.py` 預期的狀態碼改錯、推上去、開 PR：先猜再看「Merge 按鈕能不能按」「Render 有沒有部署」
     3. 看 Actions 的 log 找到紅的那步，在**同一個分支**改回來再推，變綠才合併，看 Render 這時才部署
     4. 講兩句：`--no-verify` 是跳過本機檢查、force push 是改寫別人已經拿到的歷史，兩個都是在繞過這道門
+  - （2026-12-22，v19）**剩下的步驟在容器試做的結果**（pilipala `190fb7c` 的複本；Render、Vercel、GitHub 的畫面試不到，那幾步照附錄 A 和關卡 10、11）。順序：先做同站實驗 → `render.yaml` 推上去 → Neon 正式專案 → Render → 拿到網址才改 `vercel.json`、`vercel.test.ts` → Vercel → 驗收 → 鎖 `main`：
+    1. **同站，先在本機做給他看**：後端 `uvicorn`（8000）和前端 `npm run dev`（5173）都開著，在 `http://localhost:5173` 的 Console 先猜再跑。`fetch("/api/ping").then(r => r.json()).then(console.log)` 印 `{message: 'pong'}`（Vite 轉給 8000）；`fetch("http://localhost:8000/api/ping")` 是 `blocked by CORS policy` 加 `TypeError: Failed to fetch`。**後端的 log 兩次都是 `status=200`**：請求有到、後端有回，是瀏覽器不把回應交給 JS。講的時候分清楚兩件事：擋讀回應的是「來源」（origin，連埠號都算），cookie 帶不帶看的是「站」（site，不看埠號）；`localhost:5173` 和 `localhost:8000` 不同來源但同站，`vercel.app` 和 `onrender.com` 兩個都不同
+    2. 只改 `vercel.json`、不改 `vercel.test.ts`：8 個測試紅 2 個（`/api 的轉發在 routes 裡`、`用 set 加 x-origin-secret`），可以當讀紅字的練習。照附錄 A 改完是 3 個測試檔、9 個測試，lint、typecheck、prettier 都過。`routes` 沒有 `transforms` 時和 `rewrites`、`headers` 並存，用 Vercel 的 `@vercel/routing-utils` 6.6.6 檢查沒有錯誤
+    3. 正式環境的設定（`ENVIRONMENT=production`、`LOG_JSON=true`、給 `PORT`）跑啟動指令：log 有 `Running upgrade  -> 0001, initial`、`Uvicorn running on`；`/api/health` 的 `version` 是 `RENDER_GIT_COMMIT` 的值，`/docs` 是 404
+    4. 連線字串忘了改格式時 Render 的 log 會看到：整段沒改是 `No module named 'psycopg'`；只改了開頭是 `connect() got an unexpected keyword argument 'sslmode'`。用下面這行轉剪貼簿裡的字串，**不會把密碼印出來**，只印 `True`／`False`（複製成 `psql '...'` 那種整行指令、或剪貼簿是空的會是 `False`）。規則和 `setup.ps1` 一樣，在 PowerShell 7 用假的剪貼簿試過五種輸入：
+
+       ```powershell
+       $u = "$(Get-Clipboard)".Trim() -replace "^postgres(ql)?://", "postgresql+asyncpg://" -replace "sslmode=", "ssl=" -replace "[&?]channel_binding=require", "" -replace "^([^?&]*)&", '$1?'; Set-Clipboard $u; $u -match '^postgresql\+asyncpg://[^&\s]+\?ssl=require$'
+       ```
+
+    5. 走 PR 那步把 `200` 改成 `201`：ruff、format、pyright、遷移檢查都過，紅在「測試（pytest）」，`assert 200 == 201`，後面 Docker 的步驟不會跑。`ci.yml` 在 `push` 和 `pull_request` 都會跑，所以 PR 上 `backend`、`frontend` 各出現兩次。「Render 有沒有部署」的答案是沒有，而且有兩層原因：`render.yaml` 只看 `main`，加上 CI 沒綠
+    6. 線上看到一次：jwt-auth-demo 的 Render 休眠時，經過 Vercel 打 `/api/ping` 回 **429**，回應標頭有 `x-render-routing: hibernate-rate-limited`；直接打 Render 的網址叫醒它之後，經過 Vercel 就是 200。只碰到一次，Render 文件查不到這個標頭，原因沒確認。驗收時看到 429 先直接開一次 Render 的 `/api/ping`，再試 Vercel 的
 - 第 2 課：照附錄 A 搬完、寫完兩個測試，`scripts/check.sh` 十項全過；用正式環境的設定跑啟動指令，`/api/health` 回 `{"status":"ok","db":"ok","migration":"0001",...}`，`/docs` 回 404。原本那份清單照搬會起不來（少了 `models.py`、`package-lock.json`、`index.html`、`vitest.config.ts`、`pytest.ini`，`main.tsx` 和 `setup.ts` 會 import 還沒有的登入程式），也沒有 `.gitignore`（`.env` 會被推上去），已經改成附錄 A。
 - 第 3 課：在 `get_session` 的 `yield` 前後、middleware 進出、`/api/health` 函式開頭各加一行 log，用 `uvicorn` 跑、`curl /api/health`，順序是：middleware 進 → `yield` 之前 → 路由函式 → middleware 出 → request 那行 log → **`yield` 之後**。`yield` 之後的收尾在回應送出後才跑（FastAPI 的 `Depends` 預設 `scope="request"`；要在回應前收尾用 `Depends(scope="function")`）。這是「先猜再跑」的好題目，多數人會猜在 middleware 出之前。
 - 第 3 課：`pytest --setup-show` 要加 `-s` 才看得到 log 夾在中間；會多出 `event_loop_policy`、`_asyncio_loop_factory`、`_function_scoped_runner` 這些 pytest-asyncio 自己的 fixture，先說可以略過，看 `clean_database`、`client` 就好。跑 `test_health.py`：看得到路由函式那行，卻看不到 `get_session` 的兩行 log，因為被換成 `get_test_session` 了，正好證明 `dependency_overrides`。只跑 `test_ping.py` 的話本來就不會經過 `get_session`，證明不了（第二次試做發現，所以第 3 課加了 `test_health.py`）。測試裡 `/api/health` 的 `migration` 是 `"unknown"`（測試資料庫用 `create_all` 建表，沒有 `alembic_version`），可以當「先猜再跑」。
@@ -247,7 +259,7 @@
 - `src/app/router.tsx`：只有 `{ path: "/", element: <HomePage /> }`
 - `src/test/setup.ts`：只留 jest-dom 和 `afterEach(cleanup)`。MSW、`queryClient`、`authStore` 到用到的那課再加
 - `vercel.json`：`vite.config.ts` 會讀它，要和前端一起搬；可以先原樣搬，講同站、建好 Render 後再改（2026-12-11）。`routes` 的 `dest` 換成自己的 Render 網址（結尾保留 `/api/$1`）；`transforms`（`x-origin-secret`）先拿掉，第 8 課搬 `origin_secret.py` 時加回。`rewrites`、`headers` 照搬
-- `vercel.test.ts`：網址的正規表示式換成自己的；「用 set 加 x-origin-secret」那個測試先拿掉，第 8 課加回
+- `vercel.test.ts`：網址的正規表示式換成自己的；「用 set 加 x-origin-secret」那個測試、只有它用到的 `Transform` 型別（和 `routes` 型別裡的 `transforms?`）先拿掉，那段的說明和 `describe` 的名稱改成只講轉發，第 8 課加回
 - 自己寫：`src/pages/HomePage.tsx`（一個標題）、`src/pages/HomePage.test.tsx`；元件測試的範例 `src/components/ui.test.tsx`（測 `Button`，家教給，留在專案）
 
 **根目錄**
@@ -263,7 +275,7 @@
 - Render 建好後，到 Settings → Build & Deploy 把 Auto-Deploy 改成 **After CI Checks Pass**（新服務預設是 On Commit，CI 紅了也會部署；`HANDOFF.md` 第 5 節第 6 條）
 - 新專案的 `backend/.env` 不要和 jwt-auth-demo 的混用。學習者沒有 USB、也沒有存好的 env 檔（2026-12-09 確認），每次開機新專案的 `setup.ps1` 會問兩個連線字串（開發用、測試用）；要不要另外存一份、用 `-EnvFile` 省掉這步，到那一步再由學習者決定
 - Render 免費的 750 小時是整個 workspace 共用，兩個服務閒置都會休眠，夠用
-- **費用要先說**：Render 的對外流量超過免費額度，有綁付款方式就會收費，學習者的帳號當成有綁（`HANDOFF.md` 第 5 節第 11 條）。第 8 課以前新後端沒有 `origin_secret`，別人可以跳過 Vercel 直接打它。第 2 課部署前先跟學習者講這件事，要不要提早把 `origin_secret.py` 搬過來由他決定
+- **費用要先說**：Render 的對外流量超過免費額度，有綁付款方式就會收費，學習者的帳號當成有綁（`HANDOFF.md` 第 5 節第 11 條）。第 8 課以前新後端沒有 `origin_secret`，別人可以跳過 Vercel 直接打它。第 2 課部署前先跟學習者講這件事，要不要提早把 `origin_secret.py` 搬過來由他決定。**家教的建議是第 2 課先不搬**（2026-12-22 實測）：它對 `/api/ping`、`/api/health` 免檢查，而第 2～4 課只有這兩個端點，搬了等於沒擋；第 5 課有了註冊（Argon2id 每次 64 MiB）才有東西可擋，那課上線前再問一次。擋不住的那部分，保險的做法是讓 Render 沒有付款方式：超量時免費服務停到月底，不會收費（Render 文件，2026-12-22 查）。Docker build 用的 build 分鐘數也有每月額度，一樣是有綁付款方式才會多收，剩多少看 Render 的 Billing 頁
 - 驗收：開 `自己的.vercel.app/api/health`，看到 `"db":"ok"`、`"migration":"0001"`，`version` 是剛推的 commit
 
 **怎麼試做（給家教）**：在暫存區開一個空資料夾，照上面搬、改、寫，`git init` 後跑 `scripts/check.sh`（後端測試要一個本機 Postgres 和兩個資料庫，用環境變數給 `DATABASE_URL`、`TEST_DATABASE_URL`、`ENVIRONMENT=development`，不碰 `.env`）。雲端容器抓不到 `ghcr.io`，`docker build` 會在第一行失敗：Dockerfile 和 jwt-auth-demo 一字不差、它的 CI 每次都 build 得過，所以改成在本機用正式環境的設定跑 Dockerfile 最後那行的啟動指令，打 `/api/ping`、`/api/health`、`/docs`。
@@ -288,3 +300,4 @@
 - v16（2026-12-22）：學習者先問「第 2 課搬的 CI 那組看起來都是 Claude 相關的腳本，對學這個專案有幫助嗎」，再確認學習目標：**看懂並能自己改自己的 App（Python＋React Native）是主要，求職是順便，Node.js 先不管**。改了：(1) `.claude/` 照搬、內容不用讀（家教一度要改成不搬、叫他刪掉，學習者質疑後讀完腳本才發現該留，維持 2026-12-08 的決定）；第 1 節第 5 步加「搬之前先分三種」；練習專案的 `AGENTS.md` 在功能階段開始前寫。(2) 補兩條課表原本沒排到的規則：第 2 課部署後鎖 `main`、走 PR；第 4 課「跑過的遷移檔不能改」（試做過：改了 CI 照樣綠，抓不到）。(3) 每課最後寫三句話（第 1 節第 8 步）。第 3 課以後的順序不動。
 - v17（2026-12-22）：學習者請另一個對話把兩個專案整個看過。發現：兩週裡學習者在新專案自己寫的程式約 25 行，時間花在搬骨架和維護文件；本 repo 只有登入，沒有一般功能（關聯、增刪查改、每筆資料的授權）可以對照。學習者同意重排：(1) 加第 6.5 課「筆記的增刪查改」（原本第二段的前測，改在新專案做）；(2) 第 8 課改成搬進來＋跑測試，不重構；(3) OAuth 移到選做、系統設計基礎移到功能 3 之後、每課的系統設計延伸第一段先停；(4) 功能 1～4 必做、5～10 選做；(5) 第 3 課加 VS Code 中斷點、每天 15 分鐘純 Python 小題、Playwright 放第 10 課只讀懂；(6) 上課前只試做下一課。課號不重編（別的文件用課號互相指）。估計從 38.5～44.5 天變成約 27～30 天。
 - v18（2026-12-22）：對照 roadmap.sh 的 Full Stack、Backend Beginner、Backend 三張路線圖（GitHub 上 2026-12-21 的資料）找課表缺的，學習者逐題決定：(1) 第 6.5 課維持在第 6 課之後；(2) 加資料表設計與 N+1（併進 6.5，半天）、網站安全基本盤（新的第 8.5 課，半天）、監控（併進第 10 課，半天），Linux 基礎延到要在 Mac 跑 Docker 時；(3) 選做照他的 App 排順序：串 AI 模型最前、金流最後，功能 4 做完時再確認；(4) 維持只用免費方案，AWS 之後可能要、不急；(5) 前端測試自己寫的從五種縮成三種（畫面、使用者操作、MSW），守門員和攔截器的測試改成搬＋讀懂。第一段從約 12 天變成約 13.5 天。
+- v19（2026-12-22）：第 2 課剩下的步驟（同站、部署的設定、走一次 PR）在容器試做，沒有跑不通的。補了：同站的本機實驗（同一頁打 `/api` 和直接打 8000）、`vercel.test.ts` 要一起拿掉的型別、轉連線字串又不印出密碼的指令、故意紅會停在哪一步、休眠時經過 Vercel 可能是 429。附錄 A 更正：`origin_secret.py` 在第 2 課提早搬擋不到東西（只有兩個免檢查的端點），改成建議第 5 課上線前再決定。課的順序和天數不動。
