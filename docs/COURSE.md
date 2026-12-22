@@ -1,6 +1,6 @@
 # COURSE.md：新練習專案的課表
 
-> 狀態：v14（2026-12-16）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
+> 狀態：v15（2026-12-22）。**課表、每課流程、怎麼參考本 repo，以這份為準**（`HANDOFF.md` 第 2 節「上課方式」只放為什麼和決定，不重抄）。學習者說：先照這份走，過程中隨時可能調整；調整時直接改這份，最後的「版本紀錄」記一行原因。
 > 走到哪記在 `HANDOFF.md` 第 2 節的「走到哪」，不記在這裡。
 > 時間都用「天」算，一天 = 4 小時；週數以一週上 5 天換算。
 
@@ -118,7 +118,10 @@
     powershell -ExecutionPolicy Bypass -File "$P\scripts\check.ps1"
     ```
 
-    `guard-files.test.mjs` **先不改**的話，hook 的測試有一項紅：`not ok 7 - 遷移：這個 repo 真的遷移檔也擋`、`assert.ok(fs.existsSync(file))`（第 111 行），因為第 110 行寫死 `0001_create_user_and_refreshtoken_tables.py`。讓學習者在 `check.ps1` 的表看到「沒過」、自己讀輸出找到第 110 行，改成 `0001_initial.py`（讀紅字的方法他前端、後端都練過）。改完 46 個全過、`check.sh` 十項全過；空的資料庫上 `alembic upgrade head` 加 `alembic check` 是 `No new upgrade operations detected.`。容器沒有 Docker，CI 的 Docker 那段沒試（Dockerfile 和本 repo 一字不差）
+    `guard-files.test.mjs` **先不改**的話，hook 的測試有一項紅：`not ok 7 - 遷移：這個 repo 真的遷移檔也擋`、`assert.ok(fs.existsSync(file))`（第 111 行），因為第 110 行寫死 `0001_create_user_and_refreshtoken_tables.py`。讓學習者在 `check.ps1` 的表看到「沒過」、自己讀輸出找到第 110 行，改成 `0001_initial.py`（讀紅字的方法他前端、後端都練過。【2026-12-22 上課時發現這不夠：Node 測試的輸出他沒看過，要先講怎麼讀，見下面 2026-12-22 那條】）。改完 46 個全過、`check.sh` 十項全過；空的資料庫上 `alembic upgrade head` 加 `alembic check` 是 `No new upgrade operations detected.`。容器沒有 Docker，CI 的 Docker 那段沒試（Dockerfile 和本 repo 一字不差）
+  - （2026-12-22）搬 CI 這一組，`check.ps1` 九項 `OK`、hook 的測試 `沒過`，和試做一樣。家教叫學習者「找開頭是 `not ok` 的那一行」，他回「我根本看不懂，你什麼時候教我看過了」：**Windows 的終端機上 `node --test` 印的是 `✔`／`✖` 開頭的格式**，最後有一段 `✖ failing tests:` 把沒過的整理一次；`ok`／`not ok`（TAP 格式）是容器裡沒有終端機時才印的，他的畫面上沒有這個字。家教照容器的輸出講、沒確認他看到的是什麼。而且 Node 的測試輸出他沒看過（練過的是 pytest、Vitest），「讀紅字練過」不等於會讀新工具的輸出。改成從他貼的輸出一段一段講才通：最下面的 `ℹ tests`／`pass`／`fail` → `✖ failing tests:` 那段的 `test at 檔案:108:1`（冒號後是第幾行、第幾個字）、測試名稱、`assert.ok(fs.existsSync(file))`（`existsSync` 問檔案在不在，`assert.ok` 是不對就失敗）、`actual: false`、`at ...:111:10` → 第 108～112 行每行一句白話 → 請他 `Ctrl`＋點 `guard-files.test.mjs:108:1` 開檔、看第 110 行的檔名、和自己的 `migrations\versions\` 比。他自己改成 `0001_initial.py`，只重跑 `node --test ".claude/hooks/tests/*.test.mjs"`（`check.ps1` 最後一項就是這行）46 個全過。順便講了「搬範本時，寫死舊專案名字的地方會壞；其他 45 個測試用臨時產生的檔案，所以只壞這一個」
+  - （2026-12-22）`check.ps1` 跑完，VS Code 的 Python 擴充套件會在終端機自動跑 `(Set-ExecutionPolicy ...) ; (& ...\backend\.venv\Scripts\Activate.ps1)`，是啟用虛擬環境，不影響（都用 `uv run`）；學習者看到會疑惑，先講一句
+  - （2026-12-22）推上去後（pilipala `190fb7c`）家教用唯讀 clone 確認：15 個檔，和本 repo 比只有第 110 行不同。看 Actions：用 web-fetch 子代理讀 `github.com/<帳號>/<repo>/actions/runs/<id>`，同一個網址 15 分鐘內拿到的是快取（第一次讀是 In progress），加 `?check_suite_focus=true` 換個網址才讀到 `Status Success`、`3 jobs completed`（畫面上是 backend 48 秒、frontend 19 秒，hooks 收在 `Matrix: hooks` 裡）；`api.github.com` 的 check-runs 對 WebFetch 回 403，`badge.svg` 一直是 `no status`，兩個都不能用。macOS 的 hooks 有一則排隊的 notice（`Due to capacity constraints ... longer queue times`），不是錯誤
 - 第 2 課：照附錄 A 搬完、寫完兩個測試，`scripts/check.sh` 十項全過；用正式環境的設定跑啟動指令，`/api/health` 回 `{"status":"ok","db":"ok","migration":"0001",...}`，`/docs` 回 404。原本那份清單照搬會起不來（少了 `models.py`、`package-lock.json`、`index.html`、`vitest.config.ts`、`pytest.ini`，`main.tsx` 和 `setup.ts` 會 import 還沒有的登入程式），也沒有 `.gitignore`（`.env` 會被推上去），已經改成附錄 A。
 - 第 3 課：在 `get_session` 的 `yield` 前後、middleware 進出、`/api/health` 函式開頭各加一行 log，用 `uvicorn` 跑、`curl /api/health`，順序是：middleware 進 → `yield` 之前 → 路由函式 → middleware 出 → request 那行 log → **`yield` 之後**。`yield` 之後的收尾在回應送出後才跑（FastAPI 的 `Depends` 預設 `scope="request"`；要在回應前收尾用 `Depends(scope="function")`）。這是「先猜再跑」的好題目，多數人會猜在 middleware 出之前。
 - 第 3 課：`pytest --setup-show` 要加 `-s` 才看得到 log 夾在中間；會多出 `event_loop_policy`、`_asyncio_loop_factory`、`_function_scoped_runner` 這些 pytest-asyncio 自己的 fixture，先說可以略過，看 `clean_database`、`client` 就好。跑 `test_health.py`：看得到路由函式那行，卻看不到 `get_session` 的兩行 log，因為被換成 `get_test_session` 了，正好證明 `dependency_overrides`。只跑 `test_ping.py` 的話本來就不會經過 `get_session`，證明不了（第二次試做發現，所以第 3 課加了 `test_health.py`）。測試裡 `/api/health` 的 `migration` 是 `"unknown"`（測試資料庫用 `create_all` 建表，沒有 `alembic_version`），可以當「先猜再跑」。
@@ -258,3 +261,4 @@
 - v12（2026-12-11）：第 2 課上到一半換對話。換新 VM 時把 `setup.*` 提早搬進新專案、用它建置（只填新專案的兩個連線字串）；前端元件測試學習者也要範例，第 2 節表格加一列；`vercel.json` 要和前端一起搬（`vite.config.ts` 會讀它）；第 3 節記下讀路由函式、`-> None` 的講法、確認推上去的檔案要看檔案清單，和 CI 那一組在容器試做的結果（本機會有一項 hook 測試紅，當讀紅字的練習）。
 - v13（2026-12-14）：學習者說前端測試不熟（只大概知道單元測試和 Playwright），測試要多帶他寫。第 2 節加「前端的測試」：前端元件照樣搬＋讀懂，測試改成自己寫，每種測試寫法第一次走四步（第 5 課使用者操作、第 6 課 MSW 和守門員、第 7 課 store 與攔截器）；Playwright 待排，家教在第 7 課前提方案。第 5～7 課估計各多 0.5 天左右，上完第 5 課對照實際再調。
 - v14（2026-12-16）：第 5 課的前端測試在容器試做（範例測 `TextField`，拿掉 `await` 格子裡只剩「皮」、lint 抓不到），記在第 3 節。學習者整理了一份前端測試文件，家教照原樣跑過、修正後加成 `docs/FRONTEND-TESTING.md`（MSW 3 的 `onUnhandledRequest` 改名成 `onUnhandledFrame`，舊名字會被忽略、請求真的送出去；`tsc --noEmit` 在 Vite 專案什麼都沒檢查；E2E 漏設網址也會綠；`toLocaleString()` 跟著機器語系），第 2 節「前端的測試」指向它當複習資料。
+- v15（2026-12-22）：第 2 課搬 CI 這一組。家教照容器的格式叫學習者找 `not ok`，Windows 終端機上 `node --test` 印的是 `✔`／`✖`，他也沒讀過 Node 的測試輸出，卡住；改成從他貼的輸出一段一段講才通，記在第 3 節「第 2 課（上課時發現）」，以後換一種工具的輸出，第一次先講怎麼讀。也記下看練習專案 Actions 結果的方法（換網址避開快取）。
