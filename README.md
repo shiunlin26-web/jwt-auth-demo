@@ -57,7 +57,7 @@ jwt-auth-demo/
 ├── render.yaml                # Render 部署設定（後端）
 ├── AGENTS.md                  # 給 AI 工具（與人）看的專案規矩；CLAUDE.md 指向它
 ├── .editorconfig              # 編輯器共用的縮排、換行規則
-├── .github/workflows/ci.yml   # CI：每次 push / PR 自動跑 ruff、pyright、alembic check、pytest、Docker build；前端 prettier / lint / vitest / build；Claude Code hook 的測試（三個作業系統）
+├── .github/workflows/ci.yml   # CI：每個 PR 和 main 自動跑 ruff、pyright、alembic check、pytest、Docker build；前端 prettier / lint / vitest / build；Claude Code hook 的測試（三個作業系統）
 ├── .github/workflows/infra.yml  # 只在 PR 跑（也能手動跑）：compose、e2e（Playwright）、observability、k8s（kind）、messaging（Redpanda）
 ├── .github/workflows/codeql.yml # CodeQL 靜態分析（SAST）：PR 與每週一掃程式碼的漏洞模式；公開 repo 免費
 ├── .github/workflows/audit.yml  # 每週一：pip-audit、npm audit 掃套件的已知漏洞（不擋 PR）

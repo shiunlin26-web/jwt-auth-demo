@@ -1,6 +1,6 @@
 # 【關卡 21】基礎設施的 CI：和 ci.yml 分開
 #
-# ci.yml 是每次 push 都跑的「程式對不對」；這個檔案是「基礎設施能不能跑起來」：compose（21）、指標與追蹤（22）、
+# ci.yml 是每個 PR 和 main 都跑的「程式對不對」；這個檔案是「基礎設施能不能跑起來」：compose（21）、指標與追蹤（22）、
 # Kubernetes（23）、訊息（24）各一個 job。分開的原因：
 # 1. 這些 job 比較慢（要 build image、拉好幾個 image），不想改一行文件也跑
 # 2. 只在 PR 和手動觸發跑，而且只有 infra/、backend/、前端程式、前端 E2E 或這個檔案本身有改動才跑（docs/PLAN-INFRA.md 第 2 節第 1 條）

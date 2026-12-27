@@ -150,7 +150,7 @@
 
 **給 AI 的任務**
 
-> 加 GitHub Actions：push 和 PR 都跑。後端 job：起一個 Postgres service container 當測試資料庫 → 照 lock 檔嚴格安裝 → lint → 遷移升級 + 遷移檢查（schema 和遷移檔一致）→ 測試 → Docker build → `docker run`（注入環境變數和 `PORT`）→ curl `/api/ping` 和 `/api/health` → 印 `docker logs`。前端 job：照 lock 檔安裝 → lint → build。然後：Render 設成 CI 綠了才部署；GitHub 對 main 開 branch protection，要走 PR 且兩個 job 綠才能合併。
+> 加 GitHub Actions：PR 和推到 main 都跑（`push` 限 main，不然有 PR 的分支每推一次會跑兩遍）。後端 job：起一個 Postgres service container 當測試資料庫 → 照 lock 檔嚴格安裝 → lint → 遷移升級 + 遷移檢查（schema 和遷移檔一致）→ 測試 → Docker build → `docker run`（注入環境變數和 `PORT`）→ curl `/api/ping` 和 `/api/health` → 印 `docker logs`。前端 job：照 lock 檔安裝 → lint → build。然後：Render 設成 CI 綠了才部署；GitHub 對 main 開 branch protection，要走 PR 且兩個 job 綠才能合併。
 
 **驗收標準**
 
@@ -428,7 +428,7 @@
 | `.claude/`（Claude Code 的 hook） | 要搬（2026-12-08 決定，`HANDOFF.md` 第 2 節）：擋 `.env`、改已合併的遷移檔、`--no-verify`、force push main。遷移資料夾的路徑一樣就不用改；擋下時的訊息會引用本 repo 的 `AGENTS.md`、`HANDOFF.md` 條目，練習專案沒有那一條的話，把出處改成自己的 `AGENTS.md`。說明在 `docs/AI-WORKFLOW.md` 第 4 節 |
 | `.github/workflows/codeql.yml`、`audit.yml` | 不用改。公開 repo 免費；⚠️ 練習專案如果設成私有，CodeQL 要付費，那就把 `codeql.yml` 拿掉 |
 | `.github/workflows/deploy.yml` | 選配。沒設 secret `RENDER_DEPLOY_HOOK` 就自動跳過。要用的話 `HEALTH_URL` 和 `environment` 的 `url` 改成自己的後端網址（沒改會一直等舊專案的 `version`，10 分鐘後紅）；啟用步驟在檔案開頭的註解和 `LEARNING.md` 關卡 25 |
-| `.github/workflows/live-version.yml` | `HEALTH_URL` 改成自己的後端網址。每天比對線上 `version` 和 main，對不上就紅（Auto-Deploy 被關掉也會被抓到） |
+| `.github/workflows/live-version.yml` | `HEALTH_URL` 改成自己的前端網址（經過 Vercel；直接打休眠中的 Render 會拿到 429，誤報）。每天比對線上 `version` 和 main，對不上就紅（Auto-Deploy 被關掉也會被抓到） |
 | `render.yaml` | 改 `name`（Render 的網址跟著它，`frontend/vercel.json` 要對上）；其他不用改 |
 | `.gitignore`、`CLAUDE.md` | 不用改 |
 | `README.md` | 自己寫，不要複製（本 repo 的 README 是學習專案的說明） |

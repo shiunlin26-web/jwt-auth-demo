@@ -10,7 +10,7 @@ Vercel 轉發時帶一個只有兩邊知道的秘密標頭（frontend/vercel.jso
 - 用 hmac.compare_digest 比對：一般的 == 遇到第一個不同的字就停，從回應快慢可以一個字一個字猜出秘密
 - 比對完一律把這個標頭從請求拿掉：Sentry 只過濾 Authorization、Cookie 這類它認得的標頭，
   自訂標頭會跟著錯誤一起送出去。這層放在最外面（main.py 最後加），後面的 log、Sentry、路由都看不到它
-- /api/ping（Render 的健康檢查）、/api/health（live-version.yml）直接打 Render、不經過 Vercel，不檢查
+- /api/ping（Render 的健康檢查）、/api/health（出事時分段確認後端，RUNBOOK.md 第 1 節）會直接打 Render、不經過 Vercel，不檢查
 - 被偷了的後果：別人又能直接打 Render，回到沒有這層的狀態；拿不到使用者的資料。換法見 RUNBOOK.md
 """
 

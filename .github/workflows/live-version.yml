@@ -13,7 +13,12 @@
 #   Render → Events（有沒有部署、失敗了嗎）、Settings → Build & Deploy → Auto-Deploy（是不是 After CI Checks Pass），
 #   以及 main 最新 commit 的 GitHub 檢查（有一個沒過，Render 就不部署那個 commit）。
 #
-# 搬到別的專案：HEALTH_URL 改成自己的後端網址。公開 repo 免費；每天叫醒一次 Render 與 Neon，用的是免費額度的幾分鐘。
+# 為什麼打 Vercel 的網址、不直接打 Render：後端休眠時，從雲端機器直接打 Render 會馬上拿到 429
+# （標頭 x-render-routing: hibernate-rate-limited），叫不醒它，網站好好的也會紅（2026-12-20 起常常誤報）。
+# 經過 Vercel 就叫得醒，走的也是使用者真正走的那條路。這是 2026-12-27 從另一台雲端機器實測的；
+# Render 文件沒寫這個 429，GitHub 這邊當時的 log 也沒印狀態碼，所以下面改成會印。
+#
+# 搬到別的專案：HEALTH_URL 改成自己的前端網址。公開 repo 免費；每天叫醒一次 Render 與 Neon，用的是免費額度的幾分鐘。
 # GitHub 對公開 repo 的排程有個規矩：repo 60 天沒有任何活動，排程會被自動停用（Actions 分頁可以再打開）。
 name: Live version
 
@@ -30,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      HEALTH_URL: https://jwt-auth-demo-backend.onrender.com/api/health
+      HEALTH_URL: https://jwt-auth-demo-zeta.vercel.app/api/health
       GRACE_MINUTES: "60" # CI（含 Docker build）加上 Render 部署，一小時內一定做完
       BRANCH: ${{ github.event.repository.default_branch }}
       GH_TOKEN: ${{ github.token }}
@@ -49,9 +54,12 @@ jobs:
           # Render 免費方案閒置 15 分鐘會休眠，第一次打要等它醒（可能半分鐘以上），沒回應就多試幾次
           body=""
           for i in 1 2 3 4 5 6; do
-            body=$(curl -s --max-time 60 "$HEALTH_URL" || true)
+            # 狀態碼接在最後一行：沒拿到 JSON 時印出來，才分得出是被擋（429）、代理逾時（502）還是連不上（000）
+            out=$(curl -s --max-time 60 -w '\n%{http_code}' "$HEALTH_URL" || true)
+            code=${out##*$'\n'}
+            body=${out%$'\n'*}
             if echo "$body" | jq -e . > /dev/null 2>&1; then break; fi
-            echo "第 $i 次沒有拿到 JSON，10 秒後再試"
+            echo "第 $i 次沒有拿到 JSON（HTTP $code），10 秒後再試"
             body=""
             sleep 10
           done

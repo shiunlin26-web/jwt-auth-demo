@@ -78,12 +78,12 @@
 
 ## 7. GitHub Actions 分鐘數與省法
 
-**決定（2026-10-22）：repo 公開**（選項 A）。公開 repo 用標準 runner 不計分鐘，本 repo 的 CI 不再有額度問題；其餘選項留著，把這套搬到私有專案時用。
+**決定（2026-10-22）：repo 公開**（選項 A）。公開 repo 用標準 runner 不計分鐘，本 repo 的 CI 不再有額度問題；其餘選項留著，把這套搬到私有專案時用。**2026-12-27 補做 B**：不是為了分鐘數，是有 PR 的分支每推一次就跑兩遍一樣的 CI，通知太多。
 
 事實：
 
 - 私有 repo 的分鐘數是**整個帳號一池**，GitHub Free 每月 2000 分鐘、GitHub Pro 3000 分鐘；公開 repo 用標準 runner **不計分鐘**。macOS runner 計 10 倍。帳單頁的 View details 可以看每個 repo、每種 runner 各用多少。
-- 本 repo `ci.yml` 有三個 job：backend、frontend 各約 1.5 分鐘並行，加上 2026-12 的 hooks（ubuntu、windows、macos 各跑一次，各不到 1 分鐘）。公開 repo 不計分鐘；私有的話 Windows 計 2 倍、macOS 計 10 倍，hooks 的 macOS 那格會是最貴的一項；`on: push` 加 `pull_request` 讓每次推 PR 分支跑兩次；Dependabot 每週三組 PR。
+- 本 repo `ci.yml` 有三個 job：backend、frontend 各約 1.5 分鐘並行，加上 2026-12 的 hooks（ubuntu、windows、macos 各跑一次，各不到 1 分鐘）。公開 repo 不計分鐘；私有的話 Windows 計 2 倍、macOS 計 10 倍，hooks 的 macOS 那格會是最貴的一項；`on: push` 不限分支的話，加上 `pull_request`，每次推 PR 分支會跑兩次（2026-12-27 起 `push` 只跑 main）；Dependabot 每週三組 PR。
 
 選項（私有專案可以複選；A 最省、其餘加起來約省一半）：
 

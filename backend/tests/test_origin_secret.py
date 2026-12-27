@@ -59,7 +59,7 @@ async def test_換秘密時新舊兩組都收(client, monkeypatch, configured):
 
 
 async def test_健康檢查不用秘密(client, configured):
-    # Render 的健康檢查（render.yaml 的 healthCheckPath）和每天的 live-version.yml 直接打 Render，不經過 Vercel
+    # Render 的健康檢查（render.yaml 的 healthCheckPath）和出事時分段確認後端（RUNBOOK.md 第 1 節）直接打 Render，不經過 Vercel
     assert (await client.get("/api/ping")).status_code == 200
     r = await client.get("/api/health")
     assert r.status_code != 403

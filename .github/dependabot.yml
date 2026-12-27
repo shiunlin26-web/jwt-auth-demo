@@ -32,3 +32,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      # init 和 analyze 的版本一定要一樣，不一樣 CodeQL 直接報錯。沒合成一組的話會各開一個 PR，兩個都紅、都不能合
+      codeql-action:
+        patterns: ["github/codeql-action/*"]

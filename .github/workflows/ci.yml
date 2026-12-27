@@ -1,4 +1,4 @@
-# 【關卡 9】CI：每次 push 或開 PR，GitHub 自動幫你跑這些檢查
+# 【關卡 9】CI：開 PR、PR 有新 commit、合併到 main，GitHub 自動幫你跑這些檢查
 #
 # CI = Continuous Integration（持續整合）。
 # 意思是「每一次改動都自動驗證」，而不是等到要上線才發現壞掉。
@@ -14,11 +14,13 @@
 
 name: CI
 
-# 什麼時候跑：推任何分支、任何 PR 有新 commit、或在 Actions 分頁手動按「Run workflow」。
-# 一個人練習時「每次 push 都跑」最有用：在分支上做動手玩，馬上就能看到紅綠。
-# 多人專案通常只跑 main 和 PR，避免重複（PR 分支的 push 會跑兩次）。
+# 什麼時候跑：任何 PR 有新 commit、推到 main（合併 PR）、或在 Actions 分頁手動按「Run workflow」。
+# push 只留 main：不限制分支的話，有 PR 的分支每推一次，push 和 pull_request 會各跑一次一樣的檢查。
+# main 不能拿掉：Render 的 After CI Checks Pass 和 deploy.yml 看的是 main 那個 commit 的 CI。
+# 代價：還沒開 PR 的分支推上去不會跑。想先看紅綠就開 draft PR，或到 Actions 手動選那個分支跑
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
